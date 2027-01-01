@@ -397,7 +397,7 @@ for (const tel of fai("proposte") ? FORME : []) {
   await nienteTagliato(m, "#cndPan", "pannello coi ruoli"); await dentro(m, "#cndPan", "pannello coi ruoli");
 
   /* chi propone */
-  const ct = await contesto(TOMMASO, tel), t = await pagina(ct, "/app/?condiviso=" + PID); await t.waitForSelector("#cndVista [data-cnd=prpModo]"); await foto(t, `41 Chi collabora, ${D}`); prova(D + ": «Esci» resta", (await t.locator("#cndVista [data-cnd=esci]").count()) === 1);
+  const ct = await contesto(TOMMASO, tel), t = await pagina(ct, "/app/?condiviso=" + PID); await t.waitForSelector("#cndVista [data-cnd=prpModo]"); await dentro(t, "#cndVista", "chi collabora"); await nienteTagliato(t, "#cndVista", "chi collabora"); await foto(t, `41 Chi collabora, ${D}`); prova(D + ": «Esci» resta", (await t.locator("#cndVista [data-cnd=esci]").count()) === 1);
   const vai = (v) => t.locator(`#cndVista .cnd-tb [data-v="${v}"]`).click(); await vai("logistica"); prova(D + ": in Logistica niente «Proponi»", !(await t.locator("[data-cnd=prpModo]").count())); await vai("orari");
   await t.click("[data-cnd=prpModo]"); prova(D + ": un «Cambia» per riga, «Manda» spento", (await t.locator("[data-cnd=prpCambia]").count()) === 5 && (await t.isDisabled("[data-cnd=prpManda]")), await testo(t, "#cndVista"));
   const riga = (n) => t.locator("#cndVista .cnd-r", { hasText: n }); await riga("Soundcheck").locator("[data-cnd=prpCambia]").click(); await riga("Soundcheck").locator("[data-cnd=prpPiu]").click();
@@ -414,7 +414,7 @@ for (const tel of fai("proposte") ? FORME : []) {
   prova(D + ": proporre non cambia il concerto", JSON.stringify(VIVA) === testiPrima); prova(D + ": nei Pasti si legge in attesa", /Hai proposto 12 persone · in attesa di Marta/.test(await testo(t, "#cndVista")), await testo(t, "#cndVista")); await vai("orari");
   prova(D + ": negli Orari si legge in attesa", /Hai proposto le 15:20 · in attesa di Marta/.test(await riga("Soundcheck").innerText()) && !/Hai proposto/.test(await riga("Cena").innerText()), await testo(t, "#cndVista")); await foto(t, `44 In attesa, ${D}`);
   /* il concerto cambia fra «Cambia» e «Manda» */
-  await t.click("[data-cnd=prpModo]"); await riga("Scarico").locator("[data-cnd=prpCambia]").click(); await riga("Scarico").locator("input.ora").fill("10:30"); scriviProposta("Scarico e montaggio", { ora: "12:00" }); await t.click("[data-cnd=prpManda]"); await t.waitForSelector("#cndVista .prp-st.am");
+  await t.click("[data-cnd=prpModo]"); await riga("Scarico").locator("[data-cnd=prpCambia]").click(); await riga("Scarico").locator("input.ora").click(); await t.keyboard.press("ControlOrMeta+A"); await t.keyboard.type("10.30"); /* col cursore ancora nel campo: il tocco su «Manda» deve valere */ scriviProposta("Scarico e montaggio", { ora: "12:00" }); await t.click("[data-cnd=prpManda]"); await t.waitForSelector("#cndVista .prp-st.am");
   prova(D + ": cambiato nel frattempo: si dice e non si manda", /adesso le 12:00/.test(await riga("Scarico").innerText()) && PROP.length === 2, await riga("Scarico").innerText()); await t.waitForFunction(() => !CND.V.inVolo); await t.waitForTimeout(500);
   await t.click("[data-cnd=prpManda]"); await t.waitForFunction(() => !CND.V.prp.modo && CND.V.prp.mie.length === 3); prova(D + ": rimandata, passa", PROP[0].voluto.ora === "10:30" && PROP[0].prima.ora === "12:00", JSON.stringify(PROP[0]));
   /* un no del server: la bozza resta */

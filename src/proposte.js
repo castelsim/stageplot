@@ -91,15 +91,17 @@ function prpFondo(p){
   return '<div class="prp-m"><label for="prpMsg">'+esc(uiT("prp.messaggioPer",{chi:chi}))+'</label><input class="cnd-f" type="text" id="prpMsg" maxlength="300" autocomplete="off" value="'+esc(S.messaggio)+'"></div><p class="cnd-no">'+esc(uiT("prp.nienteCambia",{chi:chi}))+'</p>';
 }
 function prpPuo(p){ var S=prpSua(); return !!(S && (p==="orari"||p==="pasti") && S.righe.some(function(x){ return x.sez===p; })); }
+function prpQuanteMie(n){ return n===1?uiT("prp.unaModifica"):n?uiT("prp.nModifiche",{n:n}):uiT("prp.nessunaModifica"); }
 function prpPieHtml(){   /* il piè mentre si propone */
   var S=prpSua(), n=prpPronte(S).length;
-  return '<small role="status">'+esc(S.msg||(n===1?uiT("prp.unaModifica"):n?uiT("prp.nModifiche",{n:n}):uiT("prp.nessunaModifica")))+'</small><button type="button" class="cnd-bt n" data-cnd="prpAnnulla"'+(S.busy?" disabled":"")+'>'+esc(uiT("cnd.annulla"))+'</button><button type="button" class="cnd-bt p" data-cnd="prpManda"'+(S.busy||!n?" disabled":"")+'>'+esc(uiT("prp.manda"))+'</button>';
+  return '<small role="status">'+esc(S.msg||prpQuanteMie(n))+'</small><button type="button" class="cnd-bt n" data-cnd="prpAnnulla"'+(S.busy?" disabled":"")+'>'+esc(uiT("cnd.annulla"))+'</button><button type="button" class="cnd-bt p" data-cnd="prpManda"'+(S.busy||!n?" disabled":"")+'>'+esc(uiT("prp.manda"))+'</button>';
 }
 /* un tocco o una lettera: si aggiornano solo l'ora a sinistra e il piè, così il campo in cui si scrive resta dov'è */
 function prpRitocca(id){
   var S=prpSua(), b=S && S.boz[id], e=document.getElementById("cndVista"), i=document.getElementById("prpO-"+id); if(!b || !e) return;
   var o=i && i.closest(".cnd-r") && i.closest(".cnd-r").querySelector(".cnd-o"); if(o) o.innerHTML=prpOraHtml(b, b.prima.ora)||(b.prima.ora?esc(b.prima.ora):'<i>'+esc(uiT("cnd.oraManca"))+'</i>');
-  S.msg=""; var f=e.querySelector(".cnd-ft"); if(f) f.innerHTML=prpPieHtml();
+  /* i due tasti restano gli stessi: uscendo dal campo dell'ora con un tocco su «Manda», un tasto rifatto in quel momento perderebbe il tocco */
+  S.msg=""; var n=prpPronte(S).length, f=e.querySelector(".cnd-ft small"), m=e.querySelector('.cnd-ft [data-cnd="prpManda"]'); if(f) f.textContent=prpQuanteMie(n); if(m) m.disabled=S.busy||!n;
 }
 function prpScrive(e){
   var i=e.target, k=i && i.getAttribute && i.getAttribute("data-prp"), S=prpSua(); if(i && i.id==="prpAltra"){ if(PRP && PRP.ora) PRP.ora.v=i.value; return; }

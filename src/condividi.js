@@ -216,7 +216,7 @@ function cndVistaDisegna(){
   e.innerHTML='<div class="cnd-hd">'+(V.prova?"":'<button type="button" class="cnd-bk" data-cnd="'+(modo?"prpAnnulla":"elenco")+'" aria-label="'+esc(uiT("cnd.indietro"))+'">'+CND_INDIETRO+'</button>')+'<div class="cnd-ht"><h1>'+esc(ev.titolo||"")+'</h1><p>'+esc(sotto)+'</p></div></div>'+
     cndTabHtml(cndSchedeDi(d).map(function(p){ return [p, cndSchedaTitolo(p)]; }), V.scheda)+
     (palcoSu?'<p class="cnd-zoom">'+esc(uiT("cnd.ingrandisci"))+'</p>':'<div class="cnd-c media" role="tabpanel">'+(V.scheda?cndCorpoHtml(d,V.scheda):"")+'</div>')+
-    (V.prova?"":'<div class="cnd-ft">'+(modo?prpPieHtml():'<small id="cndFresco">'+esc(cndFresco(V.ricevuti,Date.now(),V.fallita))+'</small><button type="button" class="cnd-lnk" data-cnd="esci">'+esc(uiT("cnd.esci"))+'</button>'+(prpPuo(V.scheda)?'<button type="button" class="cnd-bt" data-cnd="prpModo">'+esc(uiT("prp.proponi"))+'</button>':""))+'</div>');
+    (V.prova?"":'<div class="cnd-ft'+(!modo && prpPuo(V.scheda)?" prp-due":"")+'">'+(modo?prpPieHtml():'<small id="cndFresco">'+esc(cndFresco(V.ricevuti,Date.now(),V.fallita))+'</small><button type="button" class="cnd-lnk" data-cnd="esci">'+esc(uiT("cnd.esci"))+'</button>'+(prpPuo(V.scheda)?'<button type="button" class="cnd-bt" data-cnd="prpModo">'+esc(uiT("prp.proponi"))+'</button>':""))+'</div>');
   c=e.querySelector(".cnd-c"); if(c && su) c.scrollTop=su; V.ultima=V.scheda; fuoco();
   cndMisura();
 }

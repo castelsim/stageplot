@@ -6839,6 +6839,10 @@ body.dark .cnd-r.prp-su{background:#18243b;box-shadow:-18px 0 0 #18243b,18px 0 0
 .prp-num{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;margin-left:6px;padding:0 4px;border-radius:3px;background:#fff;color:#17233d;font:700 12px/1 Barlow,var(--font-ui)}
 .mrow .prp-num{background:#1d56cf;color:#fff;margin-left:auto}
 body.dark #bShareHdr .prp-num{background:#111a2b;color:#e8edf5}
+/* il contorno di fuoco è uno: quello di .cnd */
+.prp-c input:focus-visible,#prpMsg:focus-visible,#prpAltra:focus-visible{box-shadow:none}
+/* sul telefono stretto «Aggiornato…» sta sopra i due tasti: in fila non ci stanno */
+@media (max-width:430px){ .cnd-ft.prp-due{flex-wrap:wrap;gap:6px 10px} .cnd-ft.prp-due small{flex:1 0 100%} .cnd-ft.prp-due .cnd-lnk{margin-right:auto} }
 </style>
 <style id="vesteTavola">
 /* VESTE «TAVOLA» (lotto 3, 25/12/2026). SPENTA DI SERIE: vale solo con la classe html.veste-tavola, che mette lo script in testa
