@@ -3058,9 +3058,11 @@ t("una funzione SQL a cui si toglie l'execute lo ridà alla service_role", () =>
   eTrigger["public.rls_auto_enable"] = true;
   /* Funzioni INTERNE chiuse apposta anche a service_role: le chiama solo un'altra funzione SQL, che gira coi permessi dell'owner (0164: `app_leggi_per`
      → `app_concerto`). Se una Edge Function le chiamasse prenderebbe un errore di permessi: l'eccezione vale finché nessuna le nomina in una rpc. */
-  const interne = ["public.app_concerto"], fdir = join(root, "supabase/functions");
+  /* 0170: `prp_ruolo` la chiamano solo `cnd_dati` e `cnd_miei`; `prp_vista` è del proprietario e passa dal SUO token (`mio` in proposte-porta.ts), mai dalla chiave di
+     servizio: lo tengono fermo oauth-guard-funzioni.test.mjs (elenco delle chiamate con la chiave) e supabase/tests/proposte/tests.sql (permessi veri). */
+  const interne = ["public.app_concerto", "public.prp_ruolo", "public.prp_vista"], fdir = join(root, "supabase/functions");
   const funzioni = readdirSync(fdir, { recursive: true }).filter((x) => /\.ts$/.test(x)).map((x) => readFileSync(join(fdir, x), "utf8")).join("\n");
-  for (const fn of interne) if (!new RegExp("rpc\\(\\s*[\"'`]" + fn.replace("public.", "") + "[\"'`]").test(funzioni)) eTrigger[fn] = true;
+  for (const fn of interne) if (!new RegExp("(?:rpc|servizio)(?:\\(|,)\\s*[\"'`]" + fn.replace("public.", "") + "[\"'`]").test(funzioni)) eTrigger[fn] = true;
   for (const f of file) {
     const sql = readFileSync(join(dir, f), "utf8");
     /* i nomi delle funzioni a cui questa migrazione toglie l'execute */
