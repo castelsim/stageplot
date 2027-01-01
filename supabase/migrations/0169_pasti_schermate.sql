@@ -185,10 +185,10 @@ begin
       end loop;
       continue;
     end if;
-    v_sopra := coalesce(nullif(public.cnd_pasto_quando(c[1]), ''), v_sopra);   -- il giorno di una riga vale per quelle sotto
+    if c[1] !~ '\d{4}-\d\d-\d\d' then v_sopra := coalesce(nullif(public.cnd_pasto_quando(c[1]), ''), v_sopra); end if;   -- il giorno di una riga vale per quelle sotto (come sul sito: «2027-01-17 10:00» no)
     v_n := public.cnd_pasto_nome(c[v_cosa]); v_c := public.cnd_pasto_nome(c[v_chi]);
     nome := case when v_c <> '' and v_c !~ '^(tutti|tutte|all|everyone|\d+( (persone|pax|coperti))?)$' and not string_to_array(v_c, ' ') <@ string_to_array(v_n, ' ') then public.cnd_pasto_nome(coalesce(c[v_cosa], '') || ' ' || c[v_chi]) else v_n end;
-    giorno := case when public.cnd_pasto_nome(r) ~ parole then '?' else coalesce(nullif(public.cnd_pasto_quando(array_to_string(c[2:], ' | ')), ''), v_sopra) end; largo := false;
+    giorno := case when public.cnd_pasto_nome(r) ~ parole then '?' else coalesce(nullif(public.cnd_pasto_quando(array_to_string(case when c[1] ~ '\d{4}-\d\d-\d\d' then c else c[2:] end, ' | ')), ''), v_sopra) end; largo := false;
     if nome <> '' then return next; end if;
   end loop;
 end $$;
