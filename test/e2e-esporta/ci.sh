@@ -23,6 +23,7 @@ BASE="$BASE tastiera"   # scorciatoie: menu e finestre aperti, ⌘Z nei campi, p
 BASE="$BASE invii-riquadro"   # il riquadro «L'hai mandato a qualcuno?» se ne va da solo, toccando altrove, con Chiudi ed Esc (29/12/2026)
 BASE="$BASE avvisi-chiudi"   # «Chiudi» in parole negli avvisi che avevano la sola ✕ (29/12/2026)
 BASE="$BASE linguetta-produzione"   # «Produzione» c’è da qualunque strada si apra il progetto, e sparisce sul progetto nuovo (30/12/2026)
+BASE="sola-lettura $BASE"   # chi può solo guardare (e progetto bloccato, versione chiusa) non cambia il palco con nessun gesto (31/12/2026). In TESTA: è il più lungo, se parte per ultimo allunga il job
 if [ "${E2E_TUTTI:-0}" = "1" ]; then BASE="$BASE $LUNGHI"; fi
 BANCHI=(${E2E_BANCHI:-$BASE})
 OUT="${TMPDIR:-/tmp}/e2e-esporta-ci"; rm -rf "$OUT"; mkdir -p "$OUT"

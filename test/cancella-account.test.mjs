@@ -87,7 +87,7 @@ test("il lavoro non ancora salvato online si riconosce", () => {
 });
 
 test("la pagina è pubblicata, mai dalla copia del service worker, e raggiungibile anche senza app", () => {
-  assert.match(leggi(".github/workflows/pages.yml"), /\baccedi account alternative\b/);
+  assert.match(leggi(".github/workflows/pages.yml"), /\baccedi account aiuto\b/);
   assert.match(leggi("sw.js"), /indexOf\("\/account\/"\) === 0\) return;/);
   const h = leggi("account/cancella/index.html");
   assert.match(h, /connect-src https:\/\/vsodplqkuvnsdiikvmjb\.supabase\.co/);
