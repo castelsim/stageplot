@@ -65345,8 +65345,11 @@ t("PASTI PER PERSONA · un tocco vale per quel giorno e basta; senza giorno = il
   const scritta = PP.di(PP.sez("Cena 16/01: 20:00, Lanterna"), "pasti", "cena"); eq(scritta.segni, [S("cena", "16/01")]); eq(PP.acceso(scritta, S("cena")), false, "scritta con la data vuole il segno con la data");
   /* il giorno nel testo, e quello che non si legge */
   eq(PP.di(PP.sez("Cena: 17/01, 20:00, Lanterna"), "pasti", "cena").segni, [S("cena", "17/01")]); eq(PP.di(PP.sez("Cena: 20:00, confermata il 12/01, via Roma 12/3"), "pasti", "cena").segni, [S("cena")]);
-  for (const x of ["Cena domenica: 20:00", "Cena 17 gennaio: 20:00", "Cena: domani alle 20:00", "Cena: 16/01 o 17/01"]) { const p = A.pastoDelFoglio(PP.sez(x), { sez: "pasti", n: 0 }, PP.iso); eq([p.incerto, PP.acceso(p, ...p.segni)], [true, false], x); }
+  for (const x of ["Cena domenica: 20:00", "Cena: domani alle 20:00", "Cena: 16/01 o 17/01"]) { const p = A.pastoDelFoglio(PP.sez(x), { sez: "pasti", n: 0 }, PP.iso); eq([p.incerto, PP.acceso(p, ...p.segni)], [true, false], x); }
   eq(A.pastoDelFoglio(PP.sez("Cena sabato: 20:00"), { sez: "pasti", n: 0 }, PP.iso).incerto, false, "il giorno del concerto");
+  /* le forme che legge condiviso-leggi le legge anche lo schermo: dire «non lo vede» di un pasto che esce sarebbe falso (seconda rilettura) */
+  for (const x of ["Cena 17 gennaio: 20:00", "Cena: 17 gen., 20:00", "Cena: Jan 17, 20:00", "Cena: 2027-01-17 ore 20:00", "Cena: 17th January"]) { const p = A.pastoDelFoglio(PP.sez(x), { sez: "pasti", n: 0 }, PP.iso); eq([p.incerto, PP.acceso(p, S(p.nome, "17/01")), PP.acceso(p, S(p.nome))], [false, true, false], x); }
+  eq(PP.di(PP.sez("Cena: 20:00, entro il 10/01, 2 set da 40"), "pasti", "cena").segni, [S("cena")], "una scadenza e «2 set» non sono il giorno");
   /* senza la data del concerto non si indovina: la riga aperta e basta */
   eq(A.pastoDelFoglio(due, { sez: "pasti", n: 0 }, "").segni, [S("cena", "17/01")]); eq(A.pastoVede({ parti: ["pasti"], pasti_solo: true, pasti_segnati: [S("cena", "17/01")] }, A.pastoDelFoglio(due, { sez: "convocazioni", n: 2 }, "")), false);
 });
@@ -65374,8 +65377,20 @@ t("PASTI PER PERSONA · schermo e server d'accordo anche con la rete lenta: lett
     su([PP.S("cena")]); salva("Cena 17/01"); eq(coda.map((x) => x.a.p_pasti), [[PP.S("cena", "17/01")]], "stesso nome, un giorno nuovo: il segno lo segue");
     su([PP.S("cena")]); salva("La cena"); eq(coda.length, 0, "stesso pasto: niente da mandare");
     su([PP.S("cena")]); salva("Cena domenica"); eq([coda.length, avvisi.length], [0, 1], "un giorno che non si legge si dice");
+    const riga = (testo, campi) => { const e = A.SC.ed; e.campi = Object.assign({}, e.campi0, campi || {}); A.pastoPrimaDiSalvare(A.SC, e); A.SC.sezioni = PP.sez(testo); A.pastoDopoSalvato(A.SC, e); return coda.map((x) => x.a.p_pasti); };
+    su([PP.S("cena")]); eq(riga("Cena: 17/01, 19:00, Lanterna"), [[PP.S("cena", "17/01")]], "il giorno scritto nel testo e non nel nome: il segno lo segue");
+    su([PP.S("cena")]); eq(riga("Cena: 20:00, via Roma 12/3, confermata il 12/01"), [], "un civico e una conferma non sono un giorno");
+    su([], "Cena domenica"); A.pastoChiTocca("i1"); eq(coda.length, 0, "un giorno che non si legge non si tocca");
     su([]); rifiuta = "pasto_sparito"; A.pastoChiTocca("i1"); vai("cnd_pasto_tocca"); eq(A.PASTI_CHI.msg, "Questo pasto non c’è più: riapri la scheda."); eq(schermo(), false);
   } finally { A.window.__cloud = eraC; [A.CND.attivo, A.CND.pasti, A.CND.uid] = eraCND; A.SC = eraSC; A.setTimeout = eraT; A.schedaAvviso = eraA; A.PASTI_CHI = null; }
+});
+t("PASTI PER PERSONA · due versioni del palco in giorni diversi: il pasto senza giorno è di quello che l'invitato vede (seconda rilettura)", () => {
+  const era = [A.window.__cloud, A.state.evDate, A.activeVar, A.VARIANTS], sez = PP.sez("Cena: 19:00, Lanterna"), c = (v) => ({ id: "i", email: "a@x.it", parti: ["pasti"], pasti_solo: true, pasti_segnati: [PP.S("cena", "17/01")], vede: v && { id: v } });
+  try {
+    A.window.__cloud = { currentId: () => "p" }; A.state.evDate = "2027-01-16"; A.activeVar = "A"; A.VARIANTS = [{ id: "A", name: "A", state: { evDate: "2027-01-16" } }, { id: "B", name: "B", state: { evDate: "2027-01-17" } }];
+    eq([A.pastiData(sez, "p"), A.pastiData(sez, "p", c("A")), A.pastiData(sez, "p", c("B")), A.pastiData(sez, "altro", c("B"))], ["2027-01-16", "2027-01-16", "2027-01-17", ""]);
+    const s = { id: "p", sezioni: sez }, e = { sez: "pasti", n: 0 }; eq([c("A"), c("B")].map((x) => A.pastoVede(x, A.pastoPer(s, e, x))), [false, true], "lo stesso segno, due versioni");
+  } finally { [A.window.__cloud, A.state.evDate, A.activeVar, A.VARIANTS] = era; }
 });
 t("PASTI PER PERSONA · rubrica e «Rifai» a interruttore riportato a spento: chi era su «dove è segnato» non torna con tutti i pasti", () => {
   const era = A.CND.pasti; A.CND.pasti = false; eq(A.cndPartiDi({ parti: ["orari", "pasti"], pasti_solo: true }), ["orari"]); eq(A.cndPartiDi({ parti: ["orari", "pasti"], pasti_solo: false }), ["orari", "pasti"]);

@@ -4,7 +4,7 @@
 -- permessi, firma per firma: una funzione nuova senza riga qui è rossa
 do $$
 declare r record; n integer := 0; attesi jsonb := '{"cnd_invita/5":"authenticated", "cnd_invita/6":"authenticated", "cnd_cambia/4":"authenticated", "cnd_cambia/5":"authenticated", "cnd_anteprima/4":"service_role", "cnd_anteprima/5":"service_role",
-  "cnd_rubrica_salva/4":"authenticated", "cnd_rubrica_salva/5":"authenticated", "cnd_pasto_tocca/3":"authenticated", "cnd_pasto_scritto/4":"", "cnd_pasti_scritti/2":"", "cnd_pasti_casa/1":"", "cnd_pasti_spariti/0":"", "cnd_miei/0":"authenticated", "cnd_rubrica/0":"authenticated"}';
+  "cnd_rubrica_salva/4":"authenticated", "cnd_rubrica_salva/5":"authenticated", "cnd_pasto_tocca/3":"authenticated", "cnd_pasto_scritto/3":"", "cnd_pasto_quando/1":"", "cnd_pasti_scritti/2":"", "cnd_pasti_casa/1":"", "cnd_pasti_spariti/0":"", "cnd_miei/0":"authenticated", "cnd_rubrica/0":"authenticated"}';
 begin
   for r in select p.proname || '/' || p.pronargs as k, coalesce((select string_agg(ru, ',' order by ru) from unnest(array['anon', 'authenticated', 'service_role']) ru where has_function_privilege(ru, p.oid, 'execute')), '') as chi
              from pg_proc p where p.pronamespace = 'public'::regnamespace and exists (select 1 from jsonb_object_keys(attesi) a where split_part(a, '/', 1) = p.proname) loop
@@ -17,7 +17,7 @@ begin
 end $$;
 
 do $$
-declare p uuid := gen_random_uuid(); tit uuid := gen_random_uuid(); col uuid := gen_random_uuid(); alt uuid := gen_random_uuid(); c uuid; c2 uuid; c3 uuid; r jsonb; v integer; n integer;
+declare p uuid := gen_random_uuid(); tit uuid := gen_random_uuid(); col uuid := gen_random_uuid(); alt uuid := gen_random_uuid(); c uuid; c2 uuid; c3 uuid; r jsonb; v integer; n integer; altro text; quando timestamptz;
   cena jsonb := '[{"nome":"Cena"}]'; pranzo jsonb := '[{"nome":"Pranzo · 5"}]';
 begin
   insert into auth.users (id, email, email_confirmed_at) values (tit, 'st@esempio.test', now()), (col, 'sc@esempio.test', now()), (alt, 'sa@esempio.test', now());
@@ -144,10 +144,27 @@ begin
   perform t.ok(r -> 'segnati' = '[{"nome":"cena","giorno":null}]' and (select x.pasti_segnati = r -> 'segnati' from public.stageplot_condivisi x where x.id = c), 'tolta quella del 17 resta quella di stasera: ' || r::text);
   r := public.cnd_pasto_tocca(c, '[{"nome":"Cena","giorno":"16/01"}]', false);
   perform t.ok(r -> 'segnati' = '[]', 'quella del concerto si toglie anche se il segno era senza giorno: ' || r::text);
+  -- seconda rilettura: un civico, una conferma, una scadenza o un telefono non sono il giorno del pasto, e il segno resta
+  perform t.ok((select bool_and(public.cnd_pasto_quando(x.a) = x.b) from (values ('via Roma 12/3, Lanterna', ''), ('confermato il 12/01', ''), ('prenotata 10/01, 8 coperti', ''), ('entro il 10/01/2027', ''), ('tel 0424/12345', ''), ('tel 24/12345', ''), ('Piazza Duomo, 3/b', ''),
+      ('17/01, via Roma 12/3', '17/01'), ('7/1/2027', '07/01'), ('16/01 o 17/01', '?'), ('', ''), (null, '')) x(a, b)), 'il giorno scritto in una riga');
+  foreach altro in array array['Cena: 19:00, via Roma 12/3', 'Cena: 19:00, confermata il 12/01', 'Cena: 19:00, prenotata 10/01', 'Cena: 19:00, tel 0424/12345'] loop
+    update public.stageplot_scheda_sezioni s set testo = 'Cena: 19:00, Lanterna' where s.project_id = p and s.sezione = 'pasti'; perform public.cnd_pasto_tocca(c, cena, true);
+    update public.stageplot_scheda_sezioni s set testo = altro where s.project_id = p and s.sezione = 'pasti';
+    perform t.ok((select x.pasti_segnati = '[{"nome":"cena","giorno":null}]' from public.stageplot_condivisi x where x.id = c), 'il segno resta con: ' || altro);
+  end loop;
+  -- una riga libera degli Orari tiene il segno solo se comincia col pasto
+  perform t.ok(public.cnd_pasto_scritto('{"nome":"cena"}', '[{"nome":"cena al volo","giorno":"?","largo":true}]', '{}') and not public.cnd_pasto_scritto('{"nome":"cena"}', '[{"nome":"smontaggio dopo la cena","giorno":"?","largo":true}]', '{}'), 'riga libera');
+  -- una scheda enorme si salva in fretta: la lettura è una sola, per quanti segni ci siano
+  update public.stageplot_condivisi x set pasti_segnati = (select jsonb_agg(jsonb_build_object('nome', 'pasto ' || g, 'giorno', null)) from generate_series(1, 40) g) where x.id in (c, c2);
+  insert into public.stageplot_scheda_sezioni(project_id, user_id, sezione, testo) values (p, tit, 'convocazioni', '') on conflict do nothing;
+  quando := clock_timestamp();
+  update public.stageplot_scheda_sezioni s set testo = E'| Ora | Cosa | Chi |\n|---|---|---|\n' || (select string_agg('| 20:00 | Pasto ' || g || ' | |', E'\n') from generate_series(1, 400) g) where s.project_id = p and s.sezione = 'convocazioni';
+  perform t.ok((select jsonb_array_length(x.pasti_segnati) = 40 from public.stageplot_condivisi x where x.id = c) and clock_timestamp() - quando < interval '1500 ms', 'scheda enorme: ' || (clock_timestamp() - quando));
+  delete from public.stageplot_scheda_sezioni s where s.project_id = p and s.sezione = 'convocazioni'; update public.stageplot_condivisi x set pasti_segnati = '[]' where x.id in (c, c2);
   -- che cosa si legge nella scheda: le stesse righe di `pastiScritti` nel sito
   perform t.ok((select string_agg(z.giorno || '/' || z.nome || case when z.largo then '*' else '' end, ', ') from public.cnd_pasti_scritti(E'- **Cena tecnici**: 19:00\nCena 17/01: Faro\nCena: 18/01, Faro\nCena domenica: Faro\nsenza due punti\nPranzo:13:00',
       E'| Orario | Chi | Cosa | Dove |\n| --- | --- | --- | --- |\n| 20:00 | orchestra | Cena | A \\| B |\n| 17/01 13:00 | tutti | La pausa pranzo | |\n| 20:00 | 8 persone | Cena | |\n20:30 cena al volo') z)
-    = '/cena tecnici, 17/01/cena, 18/01/cena, ?/cena domenica, /cena orchestra, 17/01/pranzo, 17/01/cena, ?/20 30 cena al volo*', 'pasti scritti: ' || (select string_agg(z.giorno || '/' || z.nome || case when z.largo then '*' else '' end, ', ') from public.cnd_pasti_scritti(E'- **Cena tecnici**: 19:00\nCena 17/01: Faro\nCena: 18/01, Faro\nCena domenica: Faro\nsenza due punti\nPranzo:13:00',
+    = '/cena tecnici, 17/01/cena, 18/01/cena, ?/cena domenica, /cena orchestra, 17/01/pranzo, 17/01/cena, ?/cena al volo*', 'pasti scritti: ' || (select string_agg(z.giorno || '/' || z.nome || case when z.largo then '*' else '' end, ', ') from public.cnd_pasti_scritti(E'- **Cena tecnici**: 19:00\nCena 17/01: Faro\nCena: 18/01, Faro\nCena domenica: Faro\nsenza due punti\nPranzo:13:00',
       E'| Orario | Chi | Cosa | Dove |\n| --- | --- | --- | --- |\n| 20:00 | orchestra | Cena | A \\| B |\n| 17/01 13:00 | tutti | La pausa pranzo | |\n| 20:00 | 8 persone | Cena | |\n20:30 cena al volo') z));
   update public.stageplot_scheda_sezioni s set testo = E'Pranzo: 13:30, mensa' where s.project_id = p and s.sezione = 'pasti';
   -- la scheda si salva anche se togliere il segno non riesce
