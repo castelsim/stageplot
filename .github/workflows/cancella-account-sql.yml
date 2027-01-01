@@ -1,0 +1,47 @@
+# «Cancella il mio account» (0165) provato davvero: database con tutta la catena delle migrazioni, autenticazione e storage
+# veri, due account finti. Uno si cancella (con guasti a metà) e non deve restare niente; l'altro non deve perdere niente.
+# Fuori da pages.yml come orchestre-rls.yml: il deploy del sito non dipende dal download delle immagini Docker.
+
+name: Cancella account (database vero)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/functions/_shared/cancella-account.ts"
+      - "supabase/functions/_shared/file-utente.ts"
+      - "supabase/tests/cancella_account/**"
+      - ".github/workflows/cancella-account-sql.yml"
+  pull_request:
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/functions/_shared/cancella-account.ts"
+      - "supabase/functions/_shared/file-utente.ts"
+      - "supabase/tests/cancella_account/**"
+      - ".github/workflows/cancella-account-sql.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cancella-account-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prova:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
+        with:
+          version: 2.109.0
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2
+        with:
+          deno-version: v2.7.5
+      - name: Avvia Supabase con le migrazioni applicate
+        run: supabase start -x studio,imgproxy,realtime,vector,analytics,edge-runtime,functions,inbucket
+      - name: Un account nasce e sparisce, gli altri non perdono niente
+        run: sh supabase/tests/cancella_account/prova.sh

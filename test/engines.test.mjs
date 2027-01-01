@@ -22718,7 +22718,7 @@ t("la privacy racconta i conteggi, e la data lo dice", () => {
   ok(/aggregat/i.test(p) && /nessun cookie/i.test(p), "dice che sono aggregati e senza cookie");
   ok(/Do Not Track/.test(p), "dichiara il rispetto del Do Not Track");
   ok(/impronta \(hash\) non reversibile dell'indirizzo IP/.test(p) && !/impronta anonima/.test(p), "dichiara l'impronta dell'IP per il rate limit");
-  ok(/Ultimo aggiornamento: 29 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (29/12: chi ha quale versione, sezione 5; connettore, telefoni, Cestino e link vivi; 25/12: cronologia del palco, sezione 10; 24/12: connettore per assistenti; 23/12: contatori anonimi degli errori)");
+  ok(/Ultimo aggiornamento: 31 dicembre 2026/.test(p), "la data dell'ultimo aggiornamento è quella giusta (31/12: contatto info@; 29/12: chi ha quale versione, sezione 5; connettore, telefoni, Cestino e link vivi; 25/12: cronologia del palco, sezione 10; 24/12: connettore per assistenti; 23/12: contatori anonimi degli errori)");
   ok(/Contatori anonimi degli errori:<\/strong>/.test(p) && /elenco chiuso di sei voci/.test(p) && /«Conteggi d'uso dell'editor» e «Contatori anonimi degli errori»/.test(p), "c'è la sezione sui contatori anonimi degli errori e il rimando in «Uso senza login»");
   ok(/registro tecnico temporaneo dei cambiamenti/.test(p) && /codice pseudonimo al posto del tuo account/.test(p) && /mai testi, nomi, titoli o contatti; il registro viene cancellato dopo 8 settimane/.test(p), "§ 2: il registro pseudonimo temporaneo è dichiarato (8 settimane, niente testi)");
   ok(/registro tecnico pseudonimo[^<]*conservato per un massimo di 8 settimane/.test(p), "§ 5: registro pseudonimo conservato al massimo 8 settimane");
@@ -40591,8 +40591,9 @@ t("Lotto 6 Cestino: la conferma di «Sposta nel Cestino» nomina il progetto e d
   ok(A.cestinaProgettoTesto(undefined).title.includes("Senza titolo") && A.eliminaProgettoTesto(undefined).title.includes("Senza titolo"), "progetto non trovato: nessun errore");
 });
 t("Lotto 1 elenco: nella riga resta in vista solo «Apri» + «⋯»; rinomina, duplica, link, blocca ed elimina stanno nel menu", () => {
-  const riga = appjs.slice(appjs.indexOf('class="cloudAzioni"'), appjs.indexOf('class="cloudAzioni"') + 9000);
-  const iApri = riga.indexOf('class="cloudOpen"'), iMore = riga.indexOf('class="cloudMore"'), iMenu = riga.indexOf('class="cloudMenu"');
+  const da = appjs.lastIndexOf('class="cloudAzioni"', appjs.indexOf('class="cloudOpen cloudApri"'));   /* le azioni di «I miei»: ha la stessa classe anche «Condivisi con me» */
+  const riga = appjs.slice(da, da + 9000);
+  const iApri = riga.indexOf('class="cloudOpen cloudApri"'), iMore = riga.indexOf('class="cloudMore"'), iMenu = riga.indexOf('class="cloudMenu"');
   ok(iApri > 0 && iMore > iApri && iMenu > iMore, "ordine: Apri, ⋯, menu");
   const dopoMenu = riga.slice(iMenu);
   ["cloudRename", "cloudDup", "cloudShareRow", "cloudLock", "cloudDel"].forEach((c) => {
@@ -46809,13 +46810,33 @@ t("Versioni L1 · versione chiusa: la scena è in sola lettura, i campi del docu
   eq(A.proteggiVersioneChiusa(), false, "chiave diversa: nessun ripristino fuori posto"); eq(A.state.items[0].x, 321, "la modifica resta");
   reset();
 }));
+t("Sola lettura · a progetto bloccato e a versione chiusa le funzioni che scrivono non cambiano il palco, anche se chiamate dal codice (telefono)", () => {
+  for (const flag of ["__projLocked", "__verChiusa"]) senzaForeign(() => {
+    reset();
+    const a = add("cantante", 100, 100), b = add("cantante", 500, 300), c = add("cantante", 900, 200);
+    A.selectMany([a.id]); A.copySel();
+    A.selectMany([a.id, b.id, c.id]);
+    const prima = JSON.stringify(A.state.items);
+    A.window[flag] = true;
+    try {
+      for (const [nome, fn] of [["deleteSel", () => A.deleteSel()], ["duplicateSel", () => A.duplicateSel()], ["pasteClip", () => A.pasteClip()], ["rotateSel", () => A.rotateSel(45)],
+        ["distributeSelInLine", () => A.distributeSelInLine()], ["groupSel", () => A.groupSel()], ["mutSel", () => A.mutSel((x) => { x.rot = 90; })], ["mutSelAll", () => A.mutSelAll((x) => { x.rot = 90; })],
+        ["mutSelSoon", () => A.mutSelSoon((x) => { x.label = "X"; })], ["ordinaSel", () => A.ordinaSel("su")], ["addItem", () => A.addItem("pedana", { x: 100, y: 100 })]]) {
+        fn(); eq(JSON.stringify(A.state.items), prima, flag + ": " + nome + " non cambia il palco");
+      }
+    } finally { A.window[flag] = false; reset(); }
+  });
+});
 t("Versioni L1 · versione chiusa: Annulla/Ripeti, tasti, trascinamenti e interfaccia sono fermi (stesso schema del blocco progetto)", () => {
   senzaForeign(() => { reset(); docVersioni([{ versione: 1, status: "approvato" }]); A.applicaVersioneChiusa();
     const u0 = A.undoStack.length; A.undo(); A.redo(); eq(A.undoStack.length, u0, "undo/redo non fanno niente"); reset(); });
   ok(/function undo\(\)\{ if\(window\.__verChiusa\)\{ verChiusaAvviso\(\); return; \}/.test(appjs) && /function redo\(\)\{ if\(window\.__verChiusa\)\{ verChiusaAvviso\(\); return; \}/.test(appjs), "undo e redo guardano __verChiusa");
   ok(/var _soloLettura = window\.__projLocked \|\| window\.__verChiusa \|\| document\.body\.classList\.contains\("viewmode"\)/.test(appjs), "i tasti (frecce, Canc, r, d, ⌘V…) come nel viewer");
-  ok(/if\(window\.__verChiusa && drag\.mode!=="pan" && drag\.mode!=="marquee" && drag\.mode!=="cabmarquee" && drag\.mode!=="none" && drag\.mode!=="calibnav"\)\{ drag\.moved=false;/.test(appjs), "il trascinamento: solo vista e selezione a riquadro");
-  ok(/if\(window\.__projLocked \|\| window\.__verChiusa\) return null;/.test(appjs) && /if\(window\.__projLocked \|\| window\.__verChiusa\) return \[\];/.test(appjs), "i punti d'ingresso (addItem, posa modello)");
+  ok(/if\(scenaSolaLettura\(\) && !trascinamentoSoloVista\(drag\.mode\)\)\{ drag\.moved=false;/.test(appjs), "il trascinamento: solo vista e selezione a riquadro");
+  senzaForeign(() => { reset(); A.window.__verChiusa = true;
+    try { eq(["pan", "marquee", "cabmarquee", "none", "calibnav", "move", "rotate", "resize", "frame"].filter((m) => A.trascinamentoSoloVista(m)), ["pan", "marquee", "cabmarquee", "none", "calibnav"], "a versione chiusa passano solo vista e selezione");
+      eq(A.addItem("pedana", { x: 100, y: 100 }), null, "addItem non aggiunge"); } finally { A.window.__verChiusa = false; reset(); } });
+  ok(/if\(window\.__projLocked \|\| window\.__verChiusa\) return \[\];/.test(appjs), "il punto d'ingresso della posa di un modello");
   ok(/if\(window\.__verChiusa\) proteggiVersioneChiusa\(\);/.test(appjs), "la rete scatta in syncActiveVariant, cioè prima di salvare, esportare, condividere");
   const css = stylesCss.slice(stylesCss.indexOf("body.ver-chiusa #catalog"));
   ok(/body\.ver-chiusa #catalog\{pointer-events:none/.test(css) && /body\.ver-chiusa #props input[\s\S]*#inRows input[\s\S]*#outRows input[\s\S]*#rdSedie[\s\S]*\{pointer-events:none/.test(css), "catalogo, proprietà, channel list e rider non si toccano");
@@ -58566,7 +58587,7 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       A.SC.mod = A.schedaRigaAggiungi(A.SC.mod); A.SC.mod.rows[1][0] = "19:00"; A.SC.mod.rows[1][1] = "Cena"; A.SC.bozza = A.schedaModelloMd(A.SC.mod); A.schedaSalva();
       const c = salvaCalls(b); eq(c.length, 1); eq(c[0][1].p_versione, 2);
       eq(c[0][1].p_testo, "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 18:00 | Prova | | | |\n| 19:00 | Cena | | | |");
-      A.schedaModifica("info"); eq(A.SC.mod, null, "Info è testo libero"); eq(A.SC.tab, "testo");
+      A.schedaModifica("info"); eq(A.SC.mod, null, "Info è testo libero"); eq(A.SC.tab, "voci", "31/12: si apre a due colonne");
     } finally { b.fine(); }
   });
   t("S3 righe · interfaccia: lista senza bottoni di testo, icone con area 44 px, focus al titolo, nome intero, testo libero non monospazio", () => {
@@ -59083,11 +59104,13 @@ t("PDP · telefono: la testata cresce solo con la pastiglia, «Chiama» parte da
       ok(c && c.ora === A.pianoSmista(scritta).ora.split("-")[0], scritta + " → " + riga + " → " + JSON.stringify(c));
     }
   });
-  t("RIGA VELOCE · un pasto va nei Pasti solo se il foglio lo divide e la Giornata lo mostra: altrimenti resta negli orari, come prima", () => {
+  t("RIGA VELOCE · ciò che non è un pasto, o che la Giornata non mostrerebbe, resta negli orari", () => {
     for (const x of ["19:00 cena?", "19:00 cena, da prenotare", "19:00 cena da confermare", "19:00 cena tecnici, orchestra a leggio", "19:00 orchestra cena e band prove", "19:00 cena, 20:30 inizio",
-      "19:00 cena tecnici, 20:00 cena orchestra", "19:00 cena (12 persone, vegetariani)", "19:00 cena. Se ne occupa Ada", "12:00 lunch break", "19:00 cena-buffet", "19:00 snack bar chiuso", "00:30 cena", "19:00 cena prima del concerto", "19:00 cena, poi prove", "19:00 cena, al termine concerto", "19:00 cena, accordatura pianoforte", "13:00 pranzo, puntamento luci", "18:00 dinner, changeover"]) {
+      "19:00 cena tecnici, 20:00 cena orchestra", "12:00 lunch break", "19:00 cena-buffet", "19:00 snack bar chiuso", "00:30 cena", "19:00 cena prima del concerto", "19:00 cena, poi prove", "19:00 cena, al termine concerto", "19:00 cena, accordatura pianoforte", "13:00 pranzo, puntamento luci", "18:00 dinner, changeover"]) {
       const s = A.pianoSmista(x); eq([x, s.sez, A.pianoScritta(x, s.sez)], [x, "convocazioni", x]);
     }
+    eq(A.pianoSmista("19:00 cena (12 persone, vegetariani)").sez, "pasti", "31/12: ora e pasto bastano, qualunque cosa segua");
+    eq(A.pianoSmista("19:00 cena. Se ne occupa Ada").sez, "pasti");
     eq(A.pianoScritta("19 cena da confermare", A.pianoSmista("19 cena da confermare").sez), "19:00 cena da confermare");
     eq(A.pianoSmista("19 cena da confermare").sez, "convocazioni");
   });
@@ -65262,6 +65285,53 @@ t("CONDIVISIONE 1b · quello che arriva da fuori resta testo; interruttore spent
   ok(!/<img/.test(h) && h.includes("&lt;img"), h.slice(0, 200)); ok(!/"a\(\)"/.test(h), "virgolette");
   ok(!/<img/.test(A.cndElencoHtml({ inviti: [{ id: B, titolo: B, luogo: B, titolare: { nome: B } }], concerti: [{ id: B, titolo: B, data: B, titolare: { email: B } }] })));
   eq(A.CND.attivo, false); eq(A.cndApri(), false, "spento: Condividi apre la finestra di sempre"); eq(A.CND.P, null);
+});
+t("INVITI · rubrica: si trova per nome o indirizzo, l'indirizzo nuovo si può salvare, un tocco rimette le parti dell'ultima volta", () => {
+  const R = [{ id: "1", nome: "Anna Prova", email: "anna@esempio.test", parti: ["orari"] }, { id: "2", nome: "Bruno Finto", email: "bf@esempio.test", parti: null }].concat([3, 4, 5, 6, 7].map((n) => ({ id: "" + n, nome: "Zeta " + n, email: "z" + n + "@esempio.test", parti: [] })));
+  eq(A.cndTrova(R, "").length, 5, "a campo vuoto i primi cinque"); eq(A.cndTrova(R, "  ANN ").map((c) => c.id), ["1"]); eq(A.cndTrova(R, "bf@").map((c) => c.id), ["2"]); eq(A.cndTrova(R, "prova").map((c) => c.id), ["1"]); eq(A.cndTrova(R, "nessuno"), []);
+  const P = (x) => Object.assign({ rubrica: R, email: "", nome: "", parti: ["palco"], lista: [] }, x);
+  eq(A.cndSuggHtml(P({ rubrica: null })), "", "senza rubrica (spenta, o database vecchio) non compare niente");
+  ok(/data-cnd="scegli" data-id="1"/.test(A.cndSuggHtml(P({ email: "ann" }))));
+  ok(!/data-id="1"/.test(A.cndSuggHtml(P({ email: "", lista: [{ email: "anna@esempio.test", stato: "attivo" }] }))), "chi ha già accesso non si ripropone");
+  const nuovo = A.cndSuggHtml(P({ email: "Carla@esempio.test" })); ok(/id="cndNome"/.test(nuovo) && /data-cnd="salvaNuovo"/.test(nuovo), "indirizzo nuovo: nome e «Salva collaboratore»");
+  ok(!/id="cndNome"/.test(A.cndSuggHtml(P({ email: "anna@esempio.test" }))), "già salvata: non si richiede il nome");
+  ok(/data-cnd="nuovoNome"/.test(A.cndSuggHtml(P({ email: "Carla Nuova" }))), "un nome che non c'è diventa un collaboratore nuovo");
+  const x = P({ email: "bru", parti: ["palco", "orari"] }); A.cndUsa(x, R[0]); eq([x.email, x.parti], ["anna@esempio.test", ["orari"]]); A.cndUsa(x, R[1]); eq([x.email, x.parti], ["bf@esempio.test", ["orari"]], "senza parti ricordate restano quelle scelte");
+});
+t("INVITI · la mail: esito in chiaro, «Copia il messaggio» resta, «Rimanda la mail» solo se accesa; il codice di «Non scrivermi più» è un indirizzo suo", () => {
+  const base = { email: "", nome: "", parti: ["palco"], lista: [{ id: "9", email: "anna@esempio.test", stato: "invitato", parti: ["palco"] }], aperta: "9", rubrica: null, gest: false };
+  const html = (mail, esito) => A.cndProntoHtml(Object.assign({}, base, { mail, pronto: { email: "anna@esempio.test", testo: "Ciao", mail: esito } }));
+  ok(/non scrive a nessuno/.test(html(false, undefined)) && /id="cndTesto"/.test(html(false, undefined)), "spenta: come prima");
+  ok(/Sto mandando la mail/.test(html(true, "invio")));
+  ok(/Inviata a anna@esempio\.test/.test(html(true, { inviata: true })) && !/non scrive a nessuno/.test(html(true, { inviata: true })) && /data-cnd="copiaTesto"/.test(html(true, { inviata: true })));
+  for (const [m, re] of [["destinatario", /a questo indirizzo per ora non possiamo scrivere/], ["troppe", /numero massimo di mail/], ["presto", /fra dieci minuti/], ["spento", /non è attivo/], ["errore", /non è stato possibile spedirla/], ["boh", /non è stato possibile spedirla/]]) {
+    const h = html(true, { inviata: false, motivo: m }); ok(re.test(h) && /non è partita/.test(h) && /L’invito vale lo stesso/.test(h) && /id="cndTesto"/.test(h), m + ": " + h.slice(0, 300));
+  }
+  ok(/data-cnd="rimanda"/.test(A.cndChiHtml(Object.assign({}, base, { mail: true })))); ok(!/data-cnd="rimanda"/.test(A.cndChiHtml(Object.assign({}, base, { mail: false }))));
+  ok(!/data-cnd="rimanda"/.test(A.cndChiHtml(Object.assign({}, base, { mail: true, lista: [{ id: "9", email: "a@b.it", stato: "attivo", parti: ["palco"] }] }))));
+  const c = "ab".repeat(64); eq(A.cndIndirizzo("?basta=" + c), { basta: c }); eq(A.cndIndirizzo("?basta=abc"), null); eq(A.cndIndirizzo("?view=1&basta=" + c), null);
+  ok(/condivisi:\s*\{[\s\S]{0,400}rubrica\|rubrica_salva\|rubrica_togli/.test(appjs), "l'app può chiamare le tre porte della rubrica");
+});
+t("INVITI · con «Pasti» spento si dice che la cena non compare negli orari: a chi invita e a chi guarda, senza dire quali né a che ora (punto 7, 31/12)", () => {
+  ok(/pranzi e cene non compaiono negli orari/.test(A.cndCaselle(["palco", "orari"], "invito"))); ok(!/non compaiono/.test(A.cndCaselle(["orari", "pasti"], "invito"))); ok(!/non compaiono/.test(A.cndCaselle(["palco"], "invito")), "senza orari non c'è niente da spiegare");
+  const d = (parti, orari) => ({ parti, orari, titolare: { nome: "Marta" } }), no = /I pasti non sono condivisi con te\./;
+  ok(no.test(A.cndCorpoHtml(d(["orari"], [{ ora: "15:00", cosa: "Prove" }]), "orari"))); ok(no.test(A.cndCorpoHtml(d(["orari"], []), "orari")), "anche a orari vuoti");
+  ok(!no.test(A.cndCorpoHtml(d(["orari", "pasti"], [{ ora: "15:00", cosa: "Prove" }]), "orari"))); ok(!no.test(A.cndCorpoHtml(d(["orari"], []), "scaletta")));
+});
+t("INVITI · dopo l'invito le parti scelte restano", () => {
+  const corpo = /function cndInvita\(\)\{[\s\S]*?\n\}/.exec(appjs)[0]; ok(!/P\.parti=\[/.test(corpo), "le caselle non tornano a quelle di partenza");
+});
+t("I TUOI PROGETTI 31/12 · «I miei» e «Condivisi con me» hanno le stesse righe: stesso «Apri» alto quanto «Esci», ruolo come testo, «Senza data» discreto", () => {
+  const h = A.cndElencoHtml({ inviti: [{ id: "i", titolo: "Invito", titolare: { nome: "Marta" } }], concerti: [{ id: "c", titolo: "Prova", data: "2027-01-16", luogo: "Teatro", titolare: { nome: "Ada" } }] });
+  eq((h.match(/class="cloudRiga /g) || []).length, 2, "le righe di «I miei»"); eq((h.match(/class="cloudTitolo"/g) || []).length, 2); eq((h.match(/class="cloudApri"/g) || []).length, 2);
+  ok(!/cnd-tag|Guarda|data\?/.test(h), "niente che sembri un secondo pulsante, niente «data?»: " + h);
+  ok(/di Ada · Sola lettura/.test(h), "il ruolo sta sotto il titolo"); ok(/di Marta · Invito da accettare/.test(h)); ok(/cloudData vuota[^>]*><small>Senza data</.test(h), h); ok(/cloudData"><b>16<\/b><small>/.test(h));
+  ok(/class="cloudOpen cloudApri"/.test(appjs), "«Apri» di «I miei» usa lo stesso stile");
+  const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+  ok(/\n\.cloudApri,\.cloudSignout\{[^}]*height:32px[^}]*min-width:64px/.test(css), "una regola sola per «Apri» e «Esci»");
+  ok(/@media \(max-width:560px\)\{ ?\.cloudApri,\.cloudSignout\{height:44px\}/.test(css), "sul telefono 44 px tutti e due");
+  ok(/\.cloudClose\{[^}]*width:32px;height:32px/.test(css), "la ✕ è quadrata");
+  ok(/id="cloudModal"[^\n]*\n\s*<div[^>]*data-fuoco/.test(appjs + readFileSync(new URL("../index.template.html", import.meta.url), "utf8")), "all'apertura il fuoco va alla finestra, non alla ✕");
 });
 t("DEMO · la spia del pianista (MIX 3) sta a 1-1,5 m dalla sua testa e la punta (29/12)", () => {
   reset(); A.demo();

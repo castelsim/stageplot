@@ -75,9 +75,9 @@ test("la funzione mcp NON usa il guard (altrimenti il connettore non funziona)",
   for (const f of sorgenti("mcp")) assert.equal(GUARD.test(f.s) || /rifiuta-token-oauth/.test(f.s), false, `${f.p} importa il guard`);
 });
 
-test("il censimento coincide con le funzioni protette dell'O1b (11) e della condivisione (1), delle app (2) e le non toccate (8)", () => {
+test("il censimento coincide con le funzioni protette dell'O1b (11) e della condivisione (2), delle app (2) e le non toccate (8)", () => {
   const protette = nomi.filter((n) => !(n in NON_TOCCATE));
-  assert.deepEqual(protette.sort(), ["app-leggi", "app-scrivi", "bgl-account", "bgl-avvisa", "bgl-prenota", "condiviso-leggi", "create-consultation", "get-shared-project", "my-feedback-replies",
+  assert.deepEqual(protette.sort(), ["app-leggi", "app-scrivi", "bgl-account", "bgl-avvisa", "bgl-prenota", "condiviso-invita", "condiviso-leggi", "create-consultation", "get-shared-project", "my-feedback-replies",
     "orc-invite-notify", "orc-quote-notify", "orc-request-notify", "save-shared-project", "submit-feedback"]);
   assert.equal(Object.keys(NON_TOCCATE).length, 8);
 });
@@ -90,7 +90,7 @@ const CON_GUARD_NEL_FILE = ["create-consultation", "get-shared-project", "my-fee
 const FORMA_GUARD = /const\s+(\w+)\s*=\s*rifiutaTokenOAuth\(\s*(\w+)\s*,\s*corsHeaders\s*\)\s*;\s*if\s*\(\s*\1\s*\)\s*return\s+\1\s*;/;
 
 test("il guard ha la forma completa (risultato restituito) e lo stesso token arriva a getUser", () => {
-  const protette = nomi.filter((n) => !(n in NON_TOCCATE) && !n.startsWith("bgl-") && n !== "condiviso-leggi" && n !== "app-leggi" && n !== "app-scrivi");   // la condivisione e le app hanno la porta in _shared: prove sotto
+  const protette = nomi.filter((n) => !(n in NON_TOCCATE) && !n.startsWith("bgl-") && n !== "condiviso-leggi" && n !== "condiviso-invita" && n !== "app-leggi" && n !== "app-scrivi");   // la condivisione e le app hanno la porta in _shared: prove sotto
   assert.deepEqual([...protette].sort(), CON_GUARD_NEL_FILE, "l'elenco delle funzioni con guard nel file è cambiato: aggiornalo qui");
   for (const n of CON_GUARD_NEL_FILE) {
     const s = senzaCommenti(leggi(`${n}/index.ts`));

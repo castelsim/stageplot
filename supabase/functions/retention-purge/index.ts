@@ -24,6 +24,9 @@ import { serviceRoleKey, usingLegacyKey } from "../_shared/service-role-key.ts";
 import { chunks, esitoPurgaFallita, expiredDayFolders, lastExpiredDay, SHOT_BUCKET } from "../_shared/retention.ts";
 import { eliminaFileUtente, fileDepsDaStorage } from "../_shared/file-utente.ts";
 import { pulisciAccount, pulisciLocandine } from "../_shared/bgl-pulizia.ts";
+import { eseguiCancellazioni } from "../_shared/cancella-account.ts";
+import { sendEmail } from "../_shared/email.ts";
+import { tentaInvio } from "../_shared/tenta-invio.ts";
 
 const PAGE = 1000;
 const REMOVE_BATCH = 100;
@@ -71,6 +74,28 @@ async function purgeShots(supabase: SupabaseClient, now: Date) {
   return { folders: expired.length, shots_removed: removed, refs_cleared: typeof n === "number" ? n : 0, until_day };
 }
 
+/** «Cancella il mio account» (0165): le richieste scadute. A interruttore spento il database non ne dà nessuna. */
+async function cancellaAccount(supabase: SupabaseClient) {
+  const c = await supabase.rpc("account_cancella_pota");
+  if (c.error?.code === "PGRST202") return {};   // funzione pubblicata prima della migrazione: niente da fare
+  const apiKey = Deno.env.get("RESEND_API_KEY") ?? "";
+  return await eseguiCancellazioni({
+    rpc: async (fn, args) => {
+      const r = await supabase.rpc(fn, args);
+      return { data: r.data as unknown, error: r.error ? { message: r.error.message } : null };
+    },
+    file: fileDepsDaStorage(supabase),
+    elimina: async (uid) => {
+      const { error } = await supabase.auth.admin.deleteUser(uid);
+      /* già cancellato da un giro interrotto: è quello che si voleva */
+      if (!error || error.status === 404) return { error: null };
+      return { error: { message: error.message } };
+    },
+    manda: (mail) => apiKey ? tentaInvio(() => sendEmail({ apiKey, ...mail })) : Promise.resolve(false),
+    log: (riga) => console.error(riga),
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
   // un segreto per worker (20/12/2026, B16): RETENTION_WORKER_SECRET, con ripiego temporaneo sul vecchio finché non è impostato
@@ -80,6 +105,16 @@ Deno.serve(async (req) => {
   if (!roleKey) return json({ error: "service role key missing" }, 503);
   if (usingLegacyKey(Deno.env)) console.info("retention-purge: chiave service_role legacy in uso");
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, roleKey, { auth: { persistSession: false } });
+  /* Per prime e per conto loro: un guasto qui non ferma la pulizia, e un guasto della pulizia non le rimanda */
+  let cancellazioni: Record<string, number> = {};
+  let cancellazioniRotte = false;
+  try {
+    cancellazioni = await cancellaAccount(supabase);
+    cancellazioniRotte = (cancellazioni.cancellazioni_fallite ?? 0) > 0;
+  } catch (e) {
+    cancellazioniRotte = true;
+    console.error("cancellazione account:", e instanceof Error ? e.message : "unknown");
+  }
   try {
     const { data: tables, error } = await supabase.rpc("stageplot_purge_expired");
     if (error) throw new Error(`tabelle: ${error.message}`);
@@ -108,7 +143,9 @@ Deno.serve(async (req) => {
         return { error: error ? { message: error.message } : null };
       },
     });
-    return json({ ok: true, tables, ...shots, ...locandine, ...account });
+    const esito = { tables, ...shots, ...locandine, ...account, ...cancellazioni };
+    if (cancellazioniRotte) return json({ ok: false, error: "cancellazione account non riuscita", ...esito }, 500);
+    return json({ ok: true, ...esito });
   } catch (e) {
     /* rosso vero: il workflow fallisce e se ne accorge qualcuno, invece di un avviso che nessuno legge.
        La risposta è generica (B15, 20/12/2026): il dettaglio degli errori sta solo nel log della funzione. */
