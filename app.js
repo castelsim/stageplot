@@ -16097,7 +16097,7 @@ function conflittoPuntoMio(v){ return !!v && v.uscita===true && v.ram!==true && 
 function recuperoConflittoSalva(occasione){
   if(!window.__localConflict || paloTemporaneoAttivo()) return false;
   var fatto=false, prima=null;
-  try{ prima=localStorage.getItem(VER_KEY); fatto=saveVersion(RECUPERO_NOME,true,"conflitto",{soloCloud:true, senzaPotare:!!occasione && occasione!=="uscita" && occasione!=="riprova", togli:conflittoPuntoMio, marca:{uscita:true, vivo:true, scheda:recuperoScheda}})/* marchi PRIMA del tetto dei 30: `uscita` = da proporre, `vivo` = la scheda è aperta */===true; }catch(e2){ conflittoEsito(false); return false; }
+  try{ prima=localStorage.getItem(VER_KEY); fatto=saveVersion(RECUPERO_NOME,true,"conflitto",{soloCloud:true, senzaPotare:!!occasione && occasione!=="uscita" && occasione!=="riprova", margine:occasione==="periodico"||occasione==="nascosta", togli:conflittoPuntoMio, marca:{uscita:true, vivo:true, scheda:recuperoScheda}})/* marchi PRIMA del tetto dei 30: `uscita` = da proporre, `vivo` = la scheda è aperta */===true; }catch(e2){ conflittoEsito(false); return false; }
   if(!fatto){ conflittoEsito(false); return false; }
   try{   /* il punto nuovo è in testa; i vecchi con lo stesso nome si tolgono DOPO (se il salvataggio fallisce non si perde niente) */
     /* i vecchi punti d'uscita si tolgono solo se non c'è più lavoro da perdere: già proposti (`offerto`) o con lo stesso identico contenuto. Con DUE schede in
@@ -16156,12 +16156,15 @@ function soloRamTimer(){ soloRamT=null; ramPunto(); }
 function ramPrimaDellEditor(){ if(soloRamT!=null){ soloRamFermaTimer(); ramPunto(); } }
 function soloRamRevAttuale(){ var C=window.__cloud; return (C && typeof C.currentRev==="function" && C.currentRev())||null; }
 /* C'è ancora posto per riscrivere lo spazio di lavoro? Si prova davvero, con una stringa grande quanto il documento più grande fra lo slot e il nostro. */
-function soloRamMargine(){
+function soloRamPeso(){ return Math.max((localStorage.getItem(LS_KEY)||"").length, docToJSON().length); }
+function ciStanno(n,scrivi){   /* ci stanno ancora n caratteri? */
   var k=LS_KEY+"_margine", ok=false;
-  var peso="", scrivi=function(){ localStorage.setItem(k,peso); };
-  try{ peso=new Array(Math.max((localStorage.getItem(LS_KEY)||"").length, docToJSON().length)+1).join("x"); scrivi(); ok=true; }catch(e){ ok=daParteChiavi().length>0 && faiPosto(scrivi,peso.length); }
+  try{ var x=new Array(n+1).join("x"); if(scrivi) ok=scrivi(k,x); else { localStorage.setItem(k,x); ok=true; } }catch(e){}
   try{ localStorage.removeItem(k); }catch(e2){}
   return ok;
+}
+function soloRamMargine(){
+  try{ var n=soloRamPeso(); return ciStanno(n) || (daParteChiavi().length>0 && ciStanno(n,function(k,x){ return faiPosto(function(){ localStorage.setItem(k,x); },n,false,false,[k,x]); })); }catch(e){ return false; }
 }
 /* il punto non entra: si dice una volta, a scheda in vista (in secondo piano l'avviso non lo leggerebbe nessuno) */
 var spazioPienoDetto=false;
@@ -16175,7 +16178,7 @@ function soloRamPunto(occasione){
   if(!soloRamARischio() || window.__localConflict || paloTemporaneoAttivo()) return false;
   try{
     var prima=localStorage.getItem(VER_KEY), rev=soloRamRevAttuale();
-    if(saveVersion(uiT("recupero.nomePunto",{titolo:String(state.titolo||state.luogo||"").trim().slice(0,60)||uiT("uscita.senzaTitolo")}),true,"conflitto",{soloCloud:true, senzaPotare:occasione!=="uscita", togli:soloRamMio, senzaUnire:true, marca:{uscita:true, ram:true, scheda:recuperoScheda}})!==true){ if(!occasione) dilloSpazioPieno(uiT("recupero.spazioPieno")); return false; }
+    if(saveVersion(uiT("recupero.nomePunto",{titolo:String(state.titolo||state.luogo||"").trim().slice(0,60)||uiT("uscita.senzaTitolo")}),true,"conflitto",{soloCloud:true, senzaPotare:occasione!=="uscita", margine:occasione!=="uscita" && occasione!=="chiede", togli:soloRamMio, senzaUnire:true, marca:{uscita:true, ram:true, scheda:recuperoScheda}})!==true){ if(!occasione) dilloSpazioPieno(uiT("recupero.spazioPieno")); return false; }
     if(occasione!=="uscita" && occasione!=="chiede" && !soloRamMargine()){
       if(prima==null) localStorage.removeItem(VER_KEY); else localStorage.setItem(VER_KEY, prima);
       renderVersionPanel(); if(!occasione) dilloSpazioPieno(uiT("recupero.spazioPieno")); return false;
@@ -16750,7 +16753,7 @@ function persistLocalState(forceLockedMetadata){
     localDoc._local.localRevision=localRevision;
     payload=JSON.stringify(localDoc);
     try{ localStorage.setItem(LS_KEY,payload); }
-    catch(eQ){ if(!faiPosto(function(){ localStorage.setItem(LS_KEY,payload); },payload.length)) throw eQ; }   /* i punti vecchi non hanno la precedenza sul progetto aperto */
+    catch(eQ){ if(!faiPosto(function(){ localStorage.setItem(LS_KEY,payload); },payload.length,false,false,[LS_KEY,payload])) throw eQ; }   /* i punti vecchi non hanno la precedenza sul progetto aperto */
     localExpectedRevision=localRevision; documentoMaiScritto=false;
     var eraPiena=window.__localStorageUnavailable===true;
     window.__localStorageUnavailable=false; __localSaveWarned=false;
@@ -16802,7 +16805,7 @@ function avvisaSoloMemoria(mode){
   if(mode==="rejected") setTimeout(di,3400); else di();   /* il motivo del rifiuto è a schermo per 3,2 secondi: prima si legge quello */
 }
 window.addEventListener("storage",function(e){
-  if(e && conflittoSenza && (e.key===VER_KEY || e.newValue==null)) recuperoConflittoSalva("riprova");   /* un'altra scheda ha tolto un punto o una chiave: forse adesso c'è posto */
+  if(e && conflittoSenza && (e.key===VER_KEY || e.newValue==null) && !/^sp_daparte_|_margine$/.test(e.key||"")) recuperoConflittoSalva("riprova");   /* un'altra scheda ha tolto un punto o una chiave: forse adesso c'è posto. Non per le prove di spazio (daParteFaiPosto, soloRamMargine): due schede si rincorrerebbero */
   if(!e || e.key!==LS_KEY || foreignDoc()) return;
   var incoming=localRevisionFromRaw(e.newValue);
   if(localExpectedRevision==null || incoming===localExpectedRevision) return;
@@ -16910,7 +16913,8 @@ function pulisciDatiAccount(ls, ss, diChi){
   try{ if(!ss) ss=window.sessionStorage; }catch(e){ ss=null; }
   try{ spzDimentica(); }catch(e){}   /* la scaletta in memoria è dell'account che esce */
   azzeraMemoriaDocumento();
-  var tolte=[], vs=loadVersions(), restano=vs.filter(function(v){ return puntoMaiOnline(v,vs) && v.uid!==diChi; });
+  var tolte=[], vs=loadVersions(); if(!Array.isArray(vs)) vs=[];
+  var restano=vs.filter(function(v){ return puntoMaiOnline(v,vs) && v.uid!==diChi; });
   if(diChi) daParteChiavi(diChi).forEach(function(k){ try{ localStorage.removeItem(k); tolte.push(k); }catch(e){} });
   var piante=restano.concat(daParteChiavi().map(daParteTesta)).map(function(v){ return v && v.venueKey; });
   /* prima il segnale per le altre schede, poi le chiavi: così l'altra scheda si azzera PRIMA di vedere
@@ -16984,10 +16988,10 @@ function puntoVisibile(v){
    usciva da solo (entra un altro account, 14 giorni, «Inizia senza account») e online non risulta passa in una chiave SUA, una per copia: due schede non si
    coprono. Non torna nell'elenco: il proprietario la legge da lì (puntiTutti). Valore: una riga di testa, a capo, il punto com'era; `visto` e `avvisato`
    sono a larghezza fissa, così si riscrivono anche a browser pieno. */
-var DAPARTE="sp_daparte_", daParteInUso=null;   /* daParteInUso = la copia che si sta ripristinando: finché il ripristino non parte non si tocca */
+var DAPARTE="sp_daparte_", daParteInUso=null;   /* daParteInUso = la copia di cui si è premuto «Ripristina»: a browser pieno si cede per ultima */
 function daParteOra(t){ return ("000000000000"+(t||0)).slice(-13); }
 function daParteChiave(v){ return DAPARTE+v.uid+"_"+venueDataHash(chiavePunto(v)+"|"+(v.venueKey||"")+"|"+v.data).replace(":","_"); }
-function daParteChiavi(uid){ return uscitaChiavi(localStorage).filter(function(k){ return k.indexOf(DAPARTE+(uid?uid+"_":""))===0; }); }
+function daParteChiavi(uid){ try{ return uscitaChiavi(localStorage).filter(function(k){ return k.indexOf(DAPARTE+(uid?uid+"_":""))===0; }); }catch(e){ return []; } }
 function daParteTesta(k){ try{ var g=localStorage.getItem(k); return JSON.parse(g.slice(0,g.indexOf("\n"))); }catch(e){ return null; } }
 function daParteScrivi(k,testa,v){ var g=JSON.stringify(testa)+"\n"+JSON.stringify(v); try{ localStorage.setItem(k,g); return localStorage.getItem(k)===g; }catch(e){ return false; } }
 function daParteSegna(k,campo){ var g=localStorage.getItem(k), t=daParteTesta(k); if(!t) return; t[campo]=daParteOra(Date.now()); try{ localStorage.setItem(k,JSON.stringify(t)+g.slice(g.indexOf("\n"))); }catch(e){} }
@@ -17007,23 +17011,24 @@ function puntiTutti(){
   return vs.concat(mie.filter(function(m){ return !vs.some(function(v){ return v && chiavePunto(v)===chiavePunto(m) && v.data===m.data; }); }));
 }
 function puntoMaiOnline(v,vs){ return !!v && !!v.uid && typeof v.data==="string" && v.online!==2 && !puntoGiaOnline(v,vs); }
-/* i punti che escono dall'elenco da soli: scaduti, o di un altro account (uidAttuale = chi è dentro; null = nessuno: solo gli scaduti) */
-function puntoInUscita(v,uidAttuale){ return !!(v && v.uid && (puntoScaduto(v) || (uidAttuale && v.uid!==uidAttuale))); }
-/* browser pieno: un punto rimasto nell'elenco perché la copia non entrava (-1 = nessuno): di un altro account (solo se si sa chi è dentro: senza, potrebbe
-   essere del proprietario) o, per ultimo (`mio`), uno di chi è dentro, che questa scheda ha già provato a mettere da parte */
-var nonEntrati={};
-function puntoAltrui(vs,mio){ var u=uidAccountCorrente(); if(u) for(var i=vs.length-1;i>=0;i--) if(vs[i] && vs[i].uid && (mio ? vs[i].uid===u && nonEntrati[chiavePunto(vs[i])] : vs[i].uid!==u)) return i; return -1; }
+/* i punti che escono dall'elenco da soli: scaduti, o di un altro account (uidAttuale = chi è dentro; null = nessuno: solo gli scaduti). `fuori` = doveva
+   già uscire ma la copia non entrava: si ritenta, e chiunque può cederlo per scrivere il proprio lavoro. Prende il posto di `aMano` (2 = a mano, 1 = no,
+   3 = non si sapeva): è più corto, quindi entra anche a browser pieno fino all'ultimo carattere */
+function puntoInUscita(v,uidAttuale){ return !!(v && v.uid && (v.fuori || puntoScaduto(v) || (uidAttuale && v.uid!==uidAttuale))); }
+/* browser pieno: un punto rimasto nell'elenco perché la copia non entrava (-1 = nessuno): prima quelli di altri, per ultimo (`mio`) quello di chi è dentro.
+   Solo col segno: uno senza segno può essere lavoro vivo del suo proprietario, entrato adesso in un'altra scheda */
+function puntoAltrui(vs,mio){ var u=uidAccountCorrente(); for(var i=vs.length-1;i>=0;i--) if(vs[i] && vs[i].uid && vs[i].fuori && (mio || vs[i].uid!==u)) return i; return -1; }
 /* toglie dall'elenco i punti scelti da `esce`. Quelli mai online prima si copiano, UNO ALLA VOLTA: copia, rilettura, elenco riletto (un'altra scheda può
-   averlo appena scritto), via solo quel punto. Se la copia non entra il punto resta dov'è, e si riprova al giro dopo. */
+   averlo appena scritto), via solo quel punto. Se la copia non entra il punto resta dov'è, col segno `fuori`, e si riprova al giro dopo. */
 function puntiEscono(esce){
   var vs=loadVersions(), escono=vs.filter(esce), salva=escono.filter(function(v){ return puntoMaiOnline(v,vs) && !(v.offerto===true && puntoScaduto(v)); });
   if(!escono.length) return 0;
   var prima=vs.length, tenuti=vs.filter(function(v){ return escono.indexOf(v)<0 || salva.indexOf(v)>=0; });
   if(tenuti.length!==vs.length) localStorage.setItem(VER_KEY, JSON.stringify(tenuti));
   salva.forEach(function(v){
-    var io=chiavePunto(v); if(!daParteCopia(v)){ nonEntrati[io]=true; return; }
-    var ora=loadVersions(), r=ora.filter(function(x){ return !(x && chiavePunto(x)===io && x.uid===v.uid && x.data===v.data); });
-    if(r.length!==ora.length) localStorage.setItem(VER_KEY, JSON.stringify(r));
+    var io=chiavePunto(v), entrata=daParteCopia(v), ora=loadVersions(), lui=function(x){ return !!x && chiavePunto(x)===io && x.uid===v.uid && x.data===v.data; };
+    if(entrata){ var r=ora.filter(function(x){ return !lui(x); }); if(r.length!==ora.length) localStorage.setItem(VER_KEY, JSON.stringify(r)); }
+    else if(!v.fuori) try{ ora.forEach(function(x){ if(lui(x)){ x.fuori=x.aMano===true ? 2 : x.aMano===false ? 1 : 3; delete x.aMano; } }); localStorage.setItem(VER_KEY, JSON.stringify(ora)); }catch(e){}
   });
   return prima-loadVersions().length;
 }
@@ -17034,18 +17039,29 @@ function purgaPuntiAccount(uidAttuale){
     return puntiEscono(function(v){ return puntoInUscita(v,uidAttuale); });
   }catch(e){ return 0; }
 }
-/* BROWSER PIENO: il lavoro aperto viene prima di tutto. Finito ciò che si può togliere, si tolgono le copie da parte, una alla volta: prima quelle di altri
-   account, poi le proprie, dalla più vecchia; in fondo i punti scaduti che `ancora` toglie dall'elenco. Se `prova` non riesce nemmeno così tornano tutte. */
-function daParteFaiPosto(prova,ancora){
-  var u=uidAccountCorrente(), tolte=[], mia=function(k){ return u && k.indexOf(DAPARTE+u+"_")===0 ? 1 : 0; };
-  var ks=daParteChiavi().filter(function(k){ return k!==daParteInUso; }).map(function(k){ return {k:k, mia:mia(k), date:(daParteTesta(k)||{}).date||0}; })
-    .sort(function(a,b){ return a.mia-b.mia || a.date-b.date; });
+/* BROWSER PIENO: il lavoro aperto viene prima di tutto. Finito ciò che si può togliere si cedono le copie da parte, una alla volta: prima quelle di altri
+   account, poi le proprie, dalla più vecchia; in fondo i punti `fuori` che `ancora` toglie dall'elenco. `cosa` = [chiave, valore, caratteri che devono
+   avanzare]: PRIMA si guarda, con una scrittura sola, se cederle tutte basterebbe; se no non se ne tocca nessuna. Se poi `prova` non riesce lo stesso
+   tornano tutte, e con lo stesso archivio non si ritenta se non per qualcosa di più piccolo: un'altra scheda vedrebbe le chiavi sparire e farebbe altrettanto, all'infinito. */
+var daParteNegato=null;
+function pesoLargo(t){ t=String(t||""); return t.length*(/[^\x00-\xff]/.test(t)?2:1); }   /* WebKit conta doppio un testo con caratteri fuori da Latin-1, Chromium no: si tiene il conto più favorevole */
+function daParteFaiPosto(prova,ancora,cosa){
+  var u=uidAccountCorrente(), tolte=[], occupato=0, libera=0, serve=0;
+  var ks=daParteChiavi().map(function(k){ var t=daParteTesta(k)||{}; libera+=100+pesoLargo(localStorage.getItem(k))+(t.venueKey?pesoLargo(localStorage.getItem(t.venueKey)):0);
+      return {k:k, ordine:k===daParteInUso ? 2 : u && k.indexOf(DAPARTE+u+"_")===0 ? 1 : 0, date:t.date||0}; })
+    .sort(function(a,b){ return a.ordine-b.ordine || a.date-b.date; });
+  var fuori=loadVersions().filter(function(v){ return v && v.uid && v.fuori; }); if(!ks.length && !fuori.length) return false;
+  fuori.forEach(function(v){ libera+=100+2*pesoLargo(JSON.stringify(v))+(v.venueKey?pesoLargo(localStorage.getItem(v.venueKey)):0); });
+  if(cosa){ var era=localStorage.getItem(cosa[0])||""; serve=Math.min(cosa[1].length-era.length, pesoLargo(cosa[1])-pesoLargo(era))+(cosa[2]||0); if(serve>libera && !ciStanno(serve-libera)) return false; }
+  uscitaChiavi(localStorage).forEach(function(k){ occupato+=k.length+String(localStorage.getItem(k)||"").length; });
+  var stato=[cosa?cosa[0]:"",ks.length,occupato].join("|"); if(cosa && daParteNegato && daParteNegato.stato===stato && serve>=daParteNegato.serve) return false;
   for(var i=0;i<ks.length;i++){
     try{ tolte.push([ks[i].k,localStorage.getItem(ks[i].k)]); localStorage.removeItem(ks[i].k); sweepVenueBlobs(tolte); }catch(e){}
     if(prova()){ avvisaPotati(uiT("spazio.quasiPieno")); return true; }
   }
   while(ancora()) if(prova()){ avvisaPotati(uiT("spazio.quasiPieno")); return true; }
   tolte.forEach(function(t){ try{ localStorage.setItem(t[0],t[1]); }catch(e){} });
+  daParteNegato={stato:stato,serve:serve};
   return false;
 }
 /* al rientro del proprietario, una volta sola per copia; non conta come «visto» */
@@ -17054,7 +17070,7 @@ function daParteAvvisa(){
   var nuove=daParteMie().filter(function(v){ var t=daParteTesta(v.daParte); return !v.visto && t && !(+t.avvisato); }); if(!nuove.length) return;
   nuove.forEach(function(v){ daParteSegna(v.daParte,"avvisato"); });
   window.__toast(nuove.length>1 ? uiT("recupero.daParteTanti") : uiT("recupero.daParte",{titolo:titoloDelPunto(nuove[0])||uiT("uscita.senzaTitolo")}), false,
-    {label:uiT("punti.apri"), neutra:true, resta:true, run:function(){ if(window.__toastVia) window.__toastVia(); if(!versEdit) toggleVersionEdit(); }});
+    {label:uiT("punti.apri"), neutra:true, run:function(){ if(!versEdit) toggleVersionEdit(); }});
 }
 /* chiamata da setCloudUser quando l'account cambia (accesso, uscita, cambio) */
 function accountCambiato(nextId){
@@ -17232,10 +17248,10 @@ window.addEventListener("beforeunload",function(e){
 /* Persistenza dedicata dell'immagine planimetria: NON entra in LS_KEY (riscritto ad alta frequenza durante la
    digitazione), ma in una chiave separata scritta SOLO quando la planimetria cambia. Così sopravvive a reload e
    login senza riscrivere MB ad ogni carattere. */
-function stageVenueImg(){
+function stageVenueImg(aMano){
   if(window.__custEditor || foreignDoc() || window.__docLoadBlocked) return;   /* editor aperto: niente scritture */
   var bundle=venueImageBundle(), hasImages=Object.keys(bundle.images).length>0, sig=venueImageBundleSig();
-  if(sig && sig===venueStageFailedSig) return false;   /* non riscrivere MB a ogni tasto dopo una quota failure */
+  if(sig && sig===venueStageFailedSig && !aMano) return false;   /* non riscrivere MB a ogni tasto dopo una quota failure */
   try{
     var key=hasImages?venueStorageKey(sig):null;
     if(key) localStorage.setItem(key, JSON.stringify(compactVenueImageBundle(bundle)));
@@ -17248,7 +17264,7 @@ function stageVenueImg(){
     try{
       var peso=key?JSON.stringify(compactVenueImageBundle(bundle)):"";
       /* una planimetria che online c'è già non fa togliere punti: si riprende da lì */
-      if(key && faiPosto(function(){ localStorage.setItem(key, peso); }, peso.length, sig===window.__bootCloudImgSig, true)){   /* `true`: dopo la planimetria c'è ancora da scrivere il documento o il punto, che può non entrare: i «Salva» superati non si tolgono per niente */
+      if(key && faiPosto(function(){ localStorage.setItem(key, peso); }, peso.length, sig===window.__bootCloudImgSig && (aMano ? 2 : true), true, [key,peso])){   /* `true`: dopo la planimetria c'è ancora da scrivere il documento o il punto, che può non entrare: i «Salva» superati non si tolgono per niente */
         venueStageFailedSig=null;
         return {sig:sig,key:key,changed:sig!==venuePersistedSig||key!==venuePersistedKey};
       }
@@ -55685,9 +55701,9 @@ function loadVersions(){ try{ return JSON.parse(localStorage.getItem(VER_KEY)||'
 /* Riferimento al blob della planimetria, quando esiste ed è raggiungibile. La chiave è indirizzata
    dal CONTENUTO (venueStorageKey = hash della firma), quindi due documenti con la stessa immagine
    condividono lo stesso blob e una versione può puntarci senza duplicare megabyte. */
-function venueRefForVersion(sig){
+function venueRefForVersion(sig,aMano){
   if(!sig) return null;
-  var staged=(sig===venuePersistedSig&&venuePersistedKey)?{sig:sig,key:venuePersistedKey}:stageVenueImg();
+  var staged=(sig===venuePersistedSig&&venuePersistedKey)?{sig:sig,key:venuePersistedKey}:stageVenueImg(aMano);
   if(!staged||!staged.key||staged.sig!==sig) return null;
   try{ if(!localStorage.getItem(staged.key)) return null; }catch(_venueReadErr){ return null; }
   return {sig:sig,key:staged.key};
@@ -55769,23 +55785,23 @@ function chiaveLocale(k){ try{ if(typeof localStorage.length!=="number") return 
    Se alla fine non entra lo stesso, i punti tolti tornano al loro posto: non si perde storia per niente. */
 var postoNegato=null, puntiConfermati=0;
 function quantePlanimetrie(){ var n=0; try{ for(var i=0;i<localStorage.length;i++) if(String(localStorage.key(i)).indexOf(LS_KEY_VENUE+".")===0) n++; }catch(e){} return n; }
-function faiPosto(scrivi,peso,senzaPunti,soloOnline){
+function faiPosto(scrivi,peso,senzaPunti,soloOnline,cosa){
   if(foreignDoc() || window.__docLoadBlocked) return false;
   function prova(){ try{ scrivi(); return true; }catch(e){ return false; } }
   var grezzi=null, vs, via, altrui=false, n=0, zitti=0, tolti=[]; try{ grezzi=localStorage.getItem(VER_KEY); }catch(e){}
   /* già provato con gli stessi punti, le stesse conferme, la stessa revisione e le stesse planimetrie: a ogni tasto si rileggerebbero e riscriverebbero megabyte */
-  function stato(){ return [(grezzi||"").length,puntiConfermati,window.__bootCloudRev||"",senzaPunti?1:0,soloOnline?1:0,daParteChiavi().length,quantePlanimetrie(),venueImageBundleSig()].join("|"); }
+  function stato(){ return [(grezzi||"").length,puntiConfermati,window.__bootCloudRev||"",+senzaPunti||0,soloOnline?1:0,daParteChiavi().length,quantePlanimetrie(),venueImageBundleSig()].join("|"); }
   if(postoNegato && postoNegato.stato===stato() && peso>postoNegato.peso-1000) return false;
   if(sweepVenueBlobs()>0 && prova()) return true;
-  if(senzaPunti){ postoNegato={stato:stato(),peso:peso}; return false; }   /* online c'è già: non vale né un punto né una copia da parte */
-  vs=grezzi ? loadVersions() : [];
+  if(senzaPunti && senzaPunti!==2){ postoNegato={stato:stato(),peso:peso}; return false; }   /* online c'è già: non vale né un punto né una copia da parte (2 = è per un punto salvato a mano: le copie sì) */
+  vs=grezzi && !senzaPunti ? loadVersions() : [];
   while((via=puntoSacrificabile(vs))>=0 || (!soloOnline && (via=salvaSuperato(vs))>=0) || (altrui=(via=puntoAltrui(vs))>=0)){
     vs.splice(via,1); if(altrui) zitti++; else n++;
     try{ localStorage.setItem(VER_KEY,JSON.stringify(vs)); }catch(e){ break; }
     sweepVenueBlobs(tolti);
     if(prova()){ postoNegato=null; avvisaPotati(zitti ? uiT("spazio.quasiPieno") : uiT("punti.potati",{n:n})); renderVersionPanel(); return true; }
   }
-  if(daParteFaiPosto(prova, function(){ via=puntoAltrui(vs,true); if(via<0) return false; vs.splice(via,1); zitti++; try{ localStorage.setItem(VER_KEY,JSON.stringify(vs)); sweepVenueBlobs(tolti); return true; }catch(e){ return false; } })){ postoNegato=null; renderVersionPanel(); return true; }
+  if(daParteFaiPosto(prova, function(){ via=puntoAltrui(vs,true); if(via<0) return false; vs.splice(via,1); zitti++; try{ localStorage.setItem(VER_KEY,JSON.stringify(vs)); sweepVenueBlobs(tolti); return true; }catch(e){ return false; } }, cosa)){ postoNegato=null; renderVersionPanel(); return true; }
   if(n || zitti) try{ localStorage.setItem(VER_KEY,grezzi); tolti.forEach(function(t){ localStorage.setItem(t[0],t[1]); }); }catch(e){}
   postoNegato={stato:stato(),peso:peso};
   return false;
@@ -55807,6 +55823,7 @@ function puntiConfermaOnline(id,firma){
 /* salvato dal pannello «Punti di ripristino», col nome scelto da chi lo fa. Quelli nati prima del segno si riconoscono dal nome; nel dubbio sono fatti a mano */
 function puntoAMano(v){
   if(typeof v.aMano==="boolean") return v.aMano;
+  if(v.fuori===1 || v.fuori===2) return v.fuori===2;
   return !v.uscita && !v.ram && !/^(Salvato il |Prima d|Before |Conflitto tra schede |Recupero consulenza |Modifiche non salvate |Changes not saved |Unsaved changes )/.test(v.name||"");
 }
 function saveVersion(name,includeImages,tipo,opz){
@@ -55823,7 +55840,7 @@ function saveVersion(name,includeImages,tipo,opz){
   /* true = il disegno viene LASCIATO qui (`lascia`: «Prima di…») e nessuno è dentro l'account: online non può esserci, chi esce va avvisato (puntoSenzaAccount).
      «Salva» no: il disegno resta aperto, e dopo l'accesso va online lui. L'ultimo account visto (uidAccountNoto) non conta: a sessione chiusa online non ci va niente. */
   if(!tipo && !cid) row.senzaAccount=!!(opz&&opz.lascia) && !uidAccountCorrente();
-  var sig=venueImageBundleSig(), ref=venueRefForVersion(sig);
+  var sig=venueImageBundleSig(), ref=venueRefForVersion(sig,row.aMano);
   /* PRIMA il riferimento, POI la copia. Il recovery dev'essere autosufficiente solo dove non può
      esistere un blob locale (consulenza/viewer: stageVenueImg() non scrive). Bug del 03/08/2026:
      con una planimetria da 8,3 MB già in archivio il punto di recupero ne pretendeva una SECONDA
@@ -55875,7 +55892,9 @@ function saveVersion(name,includeImages,tipo,opz){
       if(opz&&opz.senzaPotare && !(row.tipo==="conflitto" && (daParteChiavi().length || puntoAltrui(vs)>0 || puntoAltrui(vs,true)>0))) return false;
       if((via=puntoDaTogliere(vs,true))>0){ vs.splice(via,1); potate++; continue; }
       if((via=puntoAltrui(vs))>0){ vs.splice(via,1); continue; }
-      if(row.online!==1 && daParteFaiPosto(function(){ try{ localStorage.setItem(VER_KEY, JSON.stringify(vs)); return true; }catch(e2){ return false; } }, function(){ via=puntoAltrui(vs,true); if(via>0) vs.splice(via,1); return via>0; })) break;
+      if((row.online!==1 || row.aMano) && daParteFaiPosto(function(){ var era=localStorage.getItem(VER_KEY);
+        try{ localStorage.setItem(VER_KEY, JSON.stringify(vs)); if(!(opz&&opz.margine) || ciStanno(soloRamPeso())) return true; if(era==null) localStorage.removeItem(VER_KEY); else localStorage.setItem(VER_KEY,era); }catch(e2){} return false;
+      }, function(){ via=puntoAltrui(vs,true); if(via>0) vs.splice(via,1); return via>0; }, [VER_KEY,JSON.stringify(vs),opz&&opz.margine ? soloRamPeso() : 0])) break;
       return false;
     }
   }
@@ -55907,7 +55926,7 @@ function rigaElimina(n){ var vs=puntiTutti(), i=trovaPunto(vs,versRighe[n]); if(
   deleteVersion(vs[i].daParte ? -1 : i); }
 /* un punto di un ALTRO progetto online passa da «Riprendi», che prima apre quel progetto: sopra quello aperto ne nascerebbe un doppione */
 function rigaRipristina(n){ var i=trovaPunto(puntiTutti(),versRighe[n]); if(i<0){ puntoSparito(); return; }
-  var v=puntiTutti()[i], C=window.__cloud, k=daParteInUso=v.daParte||null; if(k) setTimeout(function(){ if(daParteInUso===k) daParteInUso=null; }, 300000);   /* rinuncia alla conferma: dopo cinque minuti torna come le altre */
+  var v=puntiTutti()[i], C=window.__cloud; daParteInUso=v.daParte||null;
   if(v.cloudId && puntoVisibile(v) && C && C.user && C.user() && C.currentId()!==v.cloudId) recuperoRiprendi(i); else restoreVersion(i); }
 function deleteVersion(idx){
   var vs=loadVersions();   /* -1 = era una copia da parte: l'elenco non cambia */
@@ -69393,12 +69412,12 @@ function maybeAskStageSize(explicit){
   /* `azione.resta`: un avviso che protegge il lavoro non sparisce da solo. Un altro messaggio può coprirlo per qualche secondo, poi torna; lo chiudono
      «OK» o window.__toastVia (la copia è riuscita). */
   var fisso=null;
-  function toastChiudi(){ toastEl.hidden=true; if(toastT) clearTimeout(toastT); if(fisso) toast(fisso.msg, fisso.err, fisso.azione); }
+  function toastChiudi(){ toastEl.hidden=true; if(toastT) clearTimeout(toastT); if(fisso) toast(fisso.msg, true, fisso.azione); }
   function toast(msg, isErr, azione){
     if(!toastEl) return;
     if(coda.passa(msg, isErr, azione)) return;
     if(fisso && msg===fisso.msg) azione=fisso.azione;   /* lo stesso avviso, ridetto da «Nuovo» o «Ripristina»: resta quello, col suo «OK» */
-    var resta=!!(azione && azione.resta); if(resta) fisso={msg:msg, azione:azione, err:isErr};
+    var resta=!!(azione && azione.resta); if(resta) fisso={msg:msg, azione:azione};
     toastEl.removeAttribute("data-scaricato");
     toastEl.textContent=msg;
     if(azione && typeof azione.run==="function"){
