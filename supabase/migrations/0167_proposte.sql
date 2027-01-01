@@ -85,7 +85,9 @@ begin
   elsif new.parti is distinct from old.parti then
     update public.stageplot_proposte x set stato = 'chiusa', motivo = 'parte', decisa_il = now() where x.condiviso_id = old.id and x.stato = 'in_attesa' and not x.parti <@ new.parti;
   end if;
-  if old.user_id is not null and new.user_id is null then   -- account cancellato: ciò che aveva scritto si svuota
+  -- account cancellato, o invito chiuso da un mese (`cnd_pota`): la riga non è più di nessuno, quindi il passo della cancellazione non la troverebbe. Ciò che non è mai entrato sparisce qui
+  if old.user_id is not null and new.user_id is null then
+    delete from public.stageplot_proposte x where x.condiviso_id = old.id and x.stato not in ('accettata', 'entrata', 'annullata') and (x.presa_il is null or x.presa_il < now() - interval '30 seconds');
     update public.stageplot_proposte x set messaggio = null where x.condiviso_id = old.id;
   end if;
   return new;

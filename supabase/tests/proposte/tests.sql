@@ -71,12 +71,13 @@ begin
     delete from public.stageplot_condivisi where id = c;
     perform t.ok(not exists (select 1 from public.stageplot_proposte where condiviso_id = c), caso.nome || ': la proposta resta senza invito');
   end loop;
-  -- account del collaboratore cancellato: la riga si chiude e il messaggio si svuota
+  -- account del collaboratore cancellato: ciò che non è mai entrato sparisce, ciò che è entrato resta senza messaggio
   insert into public.stageplot_condivisi (project_id, email, user_id, livello, parti, stato, auto_accetta) values (p, 'col@esempio.test', col, 'propone', array['orari'], 'attivo', true) returning id into c;
   insert into public.stageplot_proposte (invio, project_id, condiviso_id, gesto, campi, parti, prima, voluto, messaggio) values (gen_random_uuid(), p, c, '{}', array['ora'], array['orari'], '{}', '{}', 'il mio messaggio');
+  insert into public.stageplot_proposte (invio, project_id, condiviso_id, gesto, campi, parti, prima, voluto, messaggio, stato) values (gen_random_uuid(), p, c, '{}', array['ora'], array['orari'], '{}', '{}', 'un altro messaggio', 'entrata');
   delete from auth.users where id = col;
-  select stato, messaggio into st, msg from public.stageplot_proposte where condiviso_id = c;
-  perform t.ok(st = 'chiusa' and msg is null, 'account cancellato: ' || st || ' / ' || coalesce(msg, ''));
+  select string_agg(stato, ' '), string_agg(messaggio, ' ') into st, msg from public.stageplot_proposte where condiviso_id = c;
+  perform t.ok(st = 'entrata' and msg is null, 'account cancellato: ' || coalesce(st, '') || ' / ' || coalesce(msg, ''));
   delete from public.stageplot_projects where id = p;
   perform t.ok(not exists (select 1 from public.stageplot_proposte), 'col progetto cancellato restano proposte');
 end $$;
@@ -120,6 +121,16 @@ begin
   perform t.ok((select string_agg(x.stato, ' ' order by x.stato) from public.stageplot_proposte x where x.condiviso_id = c[2]) = 'accettata annullata entrata', 'passo: anche dove era stato tolto');
   perform t.ok((select count(*) from public.stageplot_proposte where condiviso_id = any (c) and messaggio is not null) = 0, 'passo: nessun suo messaggio');
   perform t.ok((select messaggio from public.stageplot_proposte where condiviso_id = ca) = 'di un altro', 'passo: quelle di un altro non si toccano');
+  -- mandata fra il passo e la cancellazione vera; e l'invito chiuso da più di un mese, che la pulizia stacca dalla persona prima che cancelli l'account
+  insert into public.stageplot_proposte (invio, project_id, condiviso_id, gesto, campi, parti, prima, voluto, messaggio) values (gen_random_uuid(), p[1], c[1], '{}', array['ora'], array['orari'], '{}', '{}', 'ultima');
+  insert into public.stageplot_proposte (invio, project_id, condiviso_id, gesto, campi, parti, prima, voluto, messaggio, stato) values (gen_random_uuid(), p[2], c[2], '{}', array['ora'], array['orari'], '{}', '{}', 'vecchia', 'rifiutata');
+  update public.stageplot_condivisi set chiuso_il = now() - interval '31 days' where id = c[2];
+  perform public.cnd_pota();
+  perform t.ok((select string_agg(x.stato, ' ' order by x.stato) from public.stageplot_proposte x where x.condiviso_id = c[2]) = 'accettata annullata entrata', 'pulizia: via la riga non entrata di un invito chiuso da un mese');
+  update public.stageplot_proposte set presa_il = null where condiviso_id = c[1];
+  delete from auth.users where id = col;
+  perform t.ok((select string_agg(x.stato, ' ' order by x.stato) from public.stageplot_proposte x where x.condiviso_id = c[1]) = 'accettata annullata entrata', 'account cancellato: via anche quella mandata dopo il passo');
+  perform t.ok((select count(*) from public.stageplot_proposte where condiviso_id = any (c) and messaggio is not null) = 0, 'account cancellato: nessun suo messaggio');
   foreach f in array array['account_cancella_passo_proposte(uuid, text)', 'account_cancella_scarico_proposte(uuid)'] loop
     perform t.ok(not (has_function_privilege('anon', 'public.' || f, 'execute') or has_function_privilege('authenticated', 'public.' || f, 'execute') or has_function_privilege('service_role', 'public.' || f, 'execute')), 'non la chiama nessuno: ' || f);
   end loop;

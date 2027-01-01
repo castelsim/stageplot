@@ -36,6 +36,8 @@ const ROTTURE = [
   ["account cancellato: il passo tocca le proposte di tutti", SQL, "where c.id = x.condiviso_id and c.user_id = p_uid\n     and x.stato", "where c.id = x.condiviso_id\n     and x.stato"],
   ["account cancellato: i messaggi restano", SQL, "and c.user_id = p_uid and x.messaggio is not null", "and c.user_id = p_uid and false"],
   ["account cancellato: toglie quella che si sta accettando", SQL, "and x.stato not in ('accettata', 'entrata', 'annullata') and (x.presa_il is null or x.presa_il < now() - interval '30 seconds');", "and x.stato not in ('accettata', 'entrata', 'annullata');"],
+  ["account cancellato: resta la proposta mandata all'ultimo", SQL, "delete from public.stageplot_proposte x where x.condiviso_id = old.id and x.stato", "delete from public.stageplot_proposte x where false and x.condiviso_id = old.id and x.stato"],
+  ["account cancellato: il trigger toglie le modifiche entrate", SQL, "where x.condiviso_id = old.id and x.stato not in ('accettata', 'entrata', 'annullata') and", "where x.condiviso_id = old.id and"],
   ["lo scarico prende le proposte di tutti", SQL, "where c.user_id = p_uid\n  ), viste", "where true\n  ), viste"],
   ["lo scarico dà il nome di una riga che non si vede più", SQL, "'voluto', m.voluto, 'messaggio', m.messaggio)) || coalesce(v.v", "'voluto', m.voluto, 'nome', m.nome, 'messaggio', m.messaggio)) || coalesce(v.v"],
   ["i pezzi della cancellazione li chiama chiunque", SQL, "p.proname in ('account_cancella_passo_proposte', 'account_cancella_scarico_proposte')", "false"],
