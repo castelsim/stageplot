@@ -31,8 +31,10 @@ function pastoGiorno(t, iso){
   var date={}, n=0, re=/(^|\D)(\d{1,2})\/(\d{1,2})(\/\d{2,4})?(?!\d)/g, m, g="";
   while((m=re.exec(t))){ g=pianoDue(+m[2])+"/"+pianoDue(+m[3]); if(!date[g]){ date[g]=1; n++; } }
   var resto=pastoPiega(t.replace(/\d{1,2}\/\d{1,2}(\/\d{2,4})?/g," ")), oggi=iso?PASTO_SETTIMANA[new Date(iso+"T00:00:00Z").getUTCDay()]:"";
+  /* «sab 23», «il 17»: un numero che non è il giorno del concerto */
+  var num=new RegExp("\\b(?:(?:"+PASTO_SETTIMANA.join("|")+")\\.?,?|il)\\s+(\\d{1,2})(?![\\d./]|:\\d|\\s*(?:persone|pax|coperti|posti)\\b)","g"), altro=false, crudo=t.replace(/\d{1,2}\/\d{1,2}(\/\d{2,4})?/g," ").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,""); while((m=num.exec(crudo))) if(pianoDue(+m[1])!==String(iso||"").slice(8,10)) altro=true;
   if(oggi) resto=resto.replace(new RegExp("\\b("+oggi+")\\b","g")," ");
-  return n>1 || new RegExp("\\b("+PASTO_SETTIMANA.join("|")+"|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|domani|dopodomani|ieri|(mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow)\\b|\\b\\d{1,2} (gen|feb|apr|mag|giu|lug|ago|ott|nov|dic)\\b").test(resto) ? "?" : g;
+  return n>1 || altro || new RegExp("\\b("+PASTO_SETTIMANA.join("|")+"|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|domani|dopodomani|ieri|(mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow)\\b|\\b\\d{1,2} (gen|feb|apr|mag|giu|lug|ago|ott|nov|dic)\\b").test(resto) ? "?" : g;
 }
 function pastoPiega(t){ return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim(); }
 /* la data del concerto, «aaaa-mm-gg» o "": la stessa che legge condiviso-leggi, cioè quella della versione del palco che QUELL'invitato vede. Due versioni possono avere giorni diversi */
