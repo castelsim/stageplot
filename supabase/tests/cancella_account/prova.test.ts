@@ -140,7 +140,7 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
   await sql(progetto(A.id, "Vecchio di Anna", "deleted_at=now()"));
   await sql(progetto(A.id, "Bloccato di Anna", "is_locked=true"));
   const aOrg = crypto.randomUUID(), aProd = crypto.randomUUID(), aEv = crypto.randomUUID(), aInv = crypto.randomUUID(),
-    aReq = crypto.randomUUID(), bart = crypto.randomUUID(), shot = `2026-12-30/${crypto.randomUUID()}.jpg`, aCont = crypto.randomUUID();
+    aReq = crypto.randomUUID(), bart = crypto.randomUUID(), aart = crypto.randomUUID(), shot = `2026-12-30/${crypto.randomUUID()}.jpg`, aCont = crypto.randomUUID();
   await carica("bgl-locandine", `${A.id}/locandina.webp`, "image/webp");
   await carica("prg-immagini", `${A.id}/foto.webp`, "image/webp");
   await carica("orc-files", `profiles/${A.id}/cv/cv.pdf`, "application/pdf");
@@ -167,6 +167,9 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     insert into public.prg_programmi (slug, user_id, dati) values ('${slug()}', '${A.id}', '{"v":1}');
     insert into public.inv_inventari (id, user_id, nome, slug) values ('${aInv}', '${A.id}', 'Magazzino Anna', '${slug()}');
     insert into public.inv_membri (inventario_id, email) values ('${aInv}', '${B.email}');
+    insert into public.inv_tipi (inventario_id, prefisso, singolare, plurale) values ('${aInv}', 'CAV', 'cavo', 'cavi');
+    insert into public.inv_articoli (id, inventario_id, tipo, numero, codice) values ('${aart}', '${aInv}', 'CAV', 1, 'CAV-001');
+    insert into public.inv_movimenti (inventario_id, articolo_id, tipo, autore) values ('${aInv}', '${aart}', 'consegna', '${A.email}'), ('${aInv}', '${aart}', 'rientro', '${B.email}');
     insert into public.inv_membri (inventario_id, email) values ('${bInv}', '${A.email}');
     insert into public.inv_tipi (inventario_id, prefisso, singolare, plurale) values ('${bInv}', 'CAV', 'cavo', 'cavi');
     insert into public.inv_articoli (id, inventario_id, tipo, numero, codice) values ('${bart}', '${bInv}', 'CAV', 1, 'CAV-001');
@@ -314,7 +317,17 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     uguale((await rpcA("account_cancella_esporta", { p_id: bP })).errore, "non_trovato", "il progetto di un altro");
     ok(!JSON.stringify(e).includes(B.id), "nell'elenco non ci sono dati di altri");
     uguale((e.stageplot_collaboratori as { nome: string; email: string }[]).map((c) => `${c.nome} ${c.email}`), [`Bruno ${B.email}`], "i suoi collaboratori salvati, non quelli di Bruno");
+    uguale((e.inv_movimenti as Record<string, unknown>[]).map((m) => `${m.tipo} ${m.autore ?? "-"}`).sort(), [`consegna ${A.email}`, "rientro -"], "chi ha mosso gli articoli: solo se è lei");
+    ok(!("mancano" in e), "non manca niente");
+    await sql("create function public.account_cancella_scarico_zz_rotto(p_uid uuid) returns jsonb language sql stable as $f$ select jsonb_build_object('x', 1 / 0) $f$");
+    const r = await rpcA("account_cancella_esporta");
+    uguale([r.ok, r.mancano, (r.progetti as unknown[]).length, r.zz_prova], [true, ["zz_rotto"], 3, A.id], "un pezzo rotto non toglie il resto, e si dice");
+    await sql("drop function public.account_cancella_scarico_zz_rotto(uuid)");
     uguale(e.zz_prova, A.id, "lo scarico portato da una migrazione dopo");
+    /* rilanciata dopo le altre migrazioni, la 0165 non deve aprire i loro pezzi */
+    const permessi = /(?<=═ 5\. permessi\n)do \$r\$[\s\S]*?end \$r\$;/.exec(Deno.readTextFileSync("supabase/migrations/0165_cancella_account.sql"));
+    ok(permessi && permessi[0].includes("service_role"), "il pezzo dei permessi della 0165");
+    await sql(permessi![0]);
     uguale(await sql(`select coalesce(string_agg(p.proname || ' ' || ru, ', ' order by 1), '') from pg_proc p, unnest(array['anon', 'authenticated', 'service_role']) ru
       where p.pronamespace = 'public'::regnamespace and p.proname ~ '^account_cancella_(passo|scarico)_' and has_function_privilege(ru, p.oid, 'execute')`), "", "passi e scarichi non li chiama nessuno");
   });
