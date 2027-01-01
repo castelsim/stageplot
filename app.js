@@ -16991,12 +16991,12 @@ function daParteOra(t){ return ("000000000000"+(t||0)).slice(-13); }
 function daParteChiave(v){ return DAPARTE+v.uid+"_"+venueDataHash(chiavePunto(v)+"|"+(v.venueKey||"")+"|"+v.data).replace(":","_"); }
 function daParteChiavi(uid){ try{ return uscitaChiavi(localStorage).filter(function(k){ return k.indexOf(DAPARTE+(uid?uid+"_":""))===0; }); }catch(e){ return []; } }
 function daParteTesta(k){ try{ var g=localStorage.getItem(k); return JSON.parse(g.slice(0,g.indexOf("\n"))); }catch(e){ return null; } }
-function daParteScrivi(k,testa,v){ var g=JSON.stringify(testa)+"\n"+JSON.stringify(v); try{ localStorage.setItem(k,g); return localStorage.getItem(k)===g; }catch(e){ return false; } }
+function daParteScrivi(k,testa,v){ try{ localStorage.setItem(k,JSON.stringify(testa)+"\n"+JSON.stringify(v)); }catch(e){} }
 function daParteSegna(k,campo){ var g=localStorage.getItem(k), t=daParteTesta(k); if(!t) return; t[campo]=daParteOra(Date.now()); try{ localStorage.setItem(k,JSON.stringify(t)+g.slice(g.indexOf("\n"))); }catch(e){} }
-/* true = la copia c'è, riletta. Se c'era già non si riscrive: la sua testa dice se è stata vista */
+/* se c'è già non si riscrive: la sua testa dice se è stata vista */
 function daParteCopia(v){
-  var k=daParteChiave(v), c=daParteLeggi(k);
-  return !!(c && c.data===v.data) || daParteScrivi(k,{visto:daParteOra(v.offerto===true?Date.now():0),avvisato:daParteOra(0),sola:daParteOra(0),date:v.date||0,venueKey:v.venueKey||null},v);
+  var k=daParteChiave(v), c=daParteLeggi(k); if(c && c.data===v.data) return;
+  daParteScrivi(k,{visto:daParteOra(v.offerto===true?Date.now():0),avvisato:daParteOra(0),sola:daParteOra(0),date:v.date||0,venueKey:v.venueKey||null},v);
 }
 /* la spazzata delle planimetrie: una citata solo da una copia da parte resta, e la copia se lo segna (`sola`): senza di lei qui non ci sarebbe più */
 function daParteTiene(pianta){
