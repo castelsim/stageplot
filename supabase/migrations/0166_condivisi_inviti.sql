@@ -165,9 +165,15 @@ begin
 end $$;
 drop trigger if exists cnd_mail_rifiuto on public.stageplot_condivisi;
 create trigger cnd_mail_rifiuto after update of stato on public.stageplot_condivisi for each row execute function public.cnd_mail_rifiuto();
+-- i «No» detti prima di oggi, con le regole del trigger: non conta chi, dopo, ha accettato un invito di quel titolare, né il secondo invito di chi era già dentro. Vale anche rilanciando la migrazione
 insert into public.stageplot_mail_no (impronta, titolare, perche)
   select public.cnd_impronta_mail(c.email), p.user_id, 'rifiuto' from public.stageplot_condivisi c join public.stageplot_projects p on p.id = c.project_id
-   where c.stato = 'rifiutato' and c.email is not null on conflict do nothing;
+   where c.stato = 'rifiutato' and c.email is not null
+     and not exists (select 1 from public.stageplot_condivisi x join public.stageplot_projects q on q.id = x.project_id
+                      where q.user_id = p.user_id and x.stato in ('attivo', 'tolto', 'uscito') and x.risposto_il > c.risposto_il
+                        and (x.user_id = c.user_id or public.cnd_impronta_mail(x.email) = public.cnd_impronta_mail(c.email)))
+     and not exists (select 1 from public.stageplot_condivisi x where x.project_id = c.project_id and x.user_id = c.user_id and x.id <> c.id
+                        and x.risposto_il <= c.risposto_il and (x.stato = 'attivo' or x.stato in ('tolto', 'uscito') and x.chiuso_il > c.risposto_il)) on conflict do nothing;
 
 -- ═══════════════════════════════════════════════ 4. l'invio (solo service_role: la funzione `condiviso-invita`)
 create or replace function public.cnd_mail_codice(p_impronta text)

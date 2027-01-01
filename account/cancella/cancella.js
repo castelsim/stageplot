@@ -130,7 +130,8 @@
 
   /** L'elenco dei file dell'archivio, dall'indice del database e da un progetto alla volta. */
   function raccogli(indice, progetto, avanti) {
-    var file = [{ nome: "LEGGIMI.txt", testo: LEGGIMI }];
+    var mancano = (indice && indice.mancano) || [];
+    var file = [{ nome: "LEGGIMI.txt", testo: LEGGIMI + (mancano.length ? "\nATTENZIONE: manca una parte (" + mancano.join(", ") + "). Prima di cancellare l'account scrivi a info@stageplot.it.\n" : "") }];
     var elenco = (indice && indice.progetti) || [];
     var conto = {};
     Object.keys(indice || {}).forEach(function (k) { if (k !== "ok" && k !== "progetti") conto[k] = indice[k]; });
@@ -199,11 +200,12 @@
   }
 
   function scarica(bottone) {
-    var nota = document.getElementById("ca-scarica-nota");
+    var nota = document.getElementById("ca-scarica-nota"), manca = false;
     bottone.disabled = true;
     nota.textContent = "Preparo l'archivio…";
     rpc("account_cancella_esporta", {}).then(function (indice) {
       if (!indice || indice.ok !== true) throw new Error("indice");
+      manca = (indice.mancano || []).length > 0;
       return raccogli(indice, function (id) { return rpc("account_cancella_esporta", { p_id: id }); },
         function (i, n) { nota.textContent = "Scarico il progetto " + i + " di " + n + "…"; });
     }).then(function (file) {
@@ -212,7 +214,7 @@
       a.href = url; a.download = "stageplot-i-miei-lavori.zip";
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
-      nota.textContent = "Archivio scaricato. Controlla di averlo prima di cancellare.";
+      nota.textContent = manca ? "Archivio scaricato, ma ne manca una parte: prima di cancellare scrivi a info@stageplot.it." : "Archivio scaricato. Controlla di averlo prima di cancellare.";
       bottone.disabled = false;
     }, function () {
       nota.textContent = "Il download non è riuscito. Riprova.";

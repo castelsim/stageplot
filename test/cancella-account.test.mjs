@@ -74,6 +74,12 @@ test("l'archivio si apre, con gli accenti, e contiene un file per progetto", asy
   assert.deepEqual(JSON.parse(dentro[2].testo), { data: { v: 1 }, venue_image: null });
 });
 
+test("un pezzo che manca si dice nel LEGGIMI, e se non manca niente non si dice", async () => {
+  const leggimi = async (i) => (await CA.raccogli(i, async () => ({})))[0].testo;
+  assert.match(await leggimi({ progetti: [], mancano: ["proposte"] }), /manca una parte \(proposte\).*info@stageplot\.it/);
+  assert.doesNotMatch(await leggimi({ progetti: [] }), /manca/);
+});
+
 test("un progetto che non arriva ferma il download: mai un archivio a metà spacciato per intero", async () => {
   await assert.rejects(CA.raccogli({ progetti: [{ id: "a" }] }, async () => ({ ok: false, errore: "non_trovato" })));
 });
