@@ -598,7 +598,7 @@ Deno.test("un impegno certo alla stessa ora e in un posto dal nome comune resta:
 });
 
 Deno.test("l'ora di un pasto scritta «13-14» o «13,30» vale come un'ora; autisti, facchini e famiglie mangiano per conto loro; le scritte del palco non dicono ora e posto", () => {
-  for (const [pasto, nota] of [["Pranzo: 13-14, Girasole", "stop alle 13"], ["Pranzo ore 13,30: Girasole", "stop alle 13.30"], ["Pranzo: 13,30", "stop alle 13:30"]]) {
+  for (const [pasto, nota] of [["Pranzo: 13-14, Girasole", "stop alle 13"], ["Pranzo ore 13,30: Girasole", "stop alle 13.30"], ["Pranzo: 13,30", "stop alle 13:30"], ["Pranzo: 13:30, Girasole", "stop alle 13,30"]]) {
     const r = fuori(pasto, [riga("10:00", "Prove", "", "Palco", nota)]); assertEquals(lista(r.orari).find((x) => x.ora === "10:00")?.cosa, "Prove"); senza(r, "stop alle 13");
   }
   assertEquals(lista(fuori("Pranzo: 12-14 persone", [riga("10:00", "Prove", "", "Palco", "stop alle 12")]).orari).find((x) => x.ora === "10:00")?.nota, "stop alle 12", "un numero di persone non è un'ora");
@@ -641,6 +641,13 @@ Deno.test("terza rilettura: i minuti di «12:15» non sono un'ora, e gli altri i
 
 Deno.test("quarta rilettura: «confermato il 2027-01-12» non è il giorno: con due cene il segno non sa quale, e non esce nessuna", () => {
   const due = vede(CENA, { pasti: "Cena: 20:00, Lanterna, confermato il 2027-01-12\nCena: 13:30, Girasole" }); senza(due, "13:30", "girasole", "lanterna");
+});
+
+Deno.test("quarta rilettura: «Pranzo:13:00», «13 circa», «13 (camerini)» sono un'ora", () => {
+  for (const p of ["Pranzo:13:00, camerini", "Pranzo 2:13:00, camerini", "Pranzo:13, camerini", "Pranzo:13.00, camerini", "Pranzo: 13 circa, camerini", "Pranzo: 13 (camerini)", "Pranzo: 13 - camerini", "Pranzo: 13. Camerini", "Pranzo: 13,00. Camerini", "Pranzo: alle 13. Camerini", "Pranzo 2:13h, camerini", "Pranzo 2:13-14, camerini"]) {
+    const r = vede(CENA, { pasti: p + "\nCena: 18:30, Lanterna", convocazioni: orari(riga("13:00", "Intervallo", "Band", "Camerini"), riga("21:00", "Concerto")), logistica: "Navetta: alle 13:00" });
+    assertEquals(cose(r), ["Concerto"], p); senza(r, "13:00");
+  }
 });
 
 Deno.test("quarta rilettura: «Ristorante Famiglia Rossi» e «serviti dai volontari» restano la cena segnata", () => {

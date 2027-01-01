@@ -450,11 +450,13 @@ function oreIn(testo: string): Set<string> {
     .replace(/\b(ore|alle|dalle|h)\s+([01]?\d|2[0-3]),([0-5]\d)(?!\d)/gi, "$1 $2:$3")
     .replace(/\bdalle\s+(\d{1,2}(?:[:.]\d\d)?)\s+alle\s+\d{1,2}(?:[:.]\d\d)?/gi, "ore $1").replace(/(\d{1,2}[:.]\d\d)\s*[-–—]\s*\d{1,2}[:.]\d\d/g, "$1");
   const ore = new Set<string>();
-  for (const m of t.matchAll(/(?<![\d./:])([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d/])|\b(?:(?:alle|ore|dalle|delle|(?:verso|per|dopo|entro) le|at)\s+|h\s*)([01]?\d|2[0-3])(?![\d:./]|\s*(?:persone|pax|coperti|posti)\b)/gi)) ore.add((m[1] ?? m[3]).padStart(2, "0") + ":" + (m[2] ?? "00"));
+  for (const m of t.matchAll(/(?<![\d./:])([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d/])|\b(?:(?:alle|ore|dalle|delle|(?:verso|per|dopo|entro) le|at)\s+|h\s*)([01]?\d|2[0-3])(?!\d|[:./]\d|\s*(?:persone|pax|coperti|posti)\b)/gi)) ore.add((m[1] ?? m[3]).padStart(2, "0") + ":" + (m[2] ?? "00"));
   return ore;
 }
 /** «Pranzo: 13-14», «Pranzo: 13,30», «13h30», «13 e 30», «Pranzo: 13, mensa», «Pranzo 2: 13» (ma non i minuti di «12:15»): nei Pasti un numero così è un'ora, altrove può essere altro. */
-const oreNude = (t: string) => [...t.matchAll(/(?<![\d./:,-])([01]?\d|2[0-3])(?:(?:,|\s*h\s*|\s+e\s+)([0-5]\d)|\s*[-–—]\s*(?:[01]?\d|2[0-3])|\s*h)(?:\s*h)?(?![\d:./a-z]|\s*(?:persone|pax|coperti|posti|anni)\b)/gi), ...t.matchAll(/(?:(?<!\d):\s*|:\s+)([01]?\d|2[0-3])()(?=\s*(?:$|[;|]|,(?![0-5]\d)))/g)].map((m) => m[1].padStart(2, "0") + ":" + (m[2] || "00"));
+const oreNude = (t: string) => [...t.matchAll(/(?<![\d./:,-])([01]?\d|2[0-3])(?:(?:,|\s*h\s*|\s+e\s+)([0-5]\d)|\s*[-–—]\s*(?:[01]?\d|2[0-3])|\s*h)(?:\s*h)?(?![\da-z]|[:./]\d|\s*(?:persone|pax|coperti|posti|anni)\b)/gi), ...t.matchAll(/(?:(?<!\d):\s*|:\s+)([01]?\d|2[0-3])()(?=\s*(?:circa\b|$|[;|(]|[-–—]\s|\.\s|,(?![0-5]\d)))/g)].map((m) => m[1].padStart(2, "0") + ":" + (m[2] || "00"));
+/** «Pranzo:13:00», «Pranzo 2:13:00»: l'ora attaccata ai due punti del nome. «Pranzo 12:15» resta com'è: si tengono le due letture. */
+const staccata = (t: string) => t.replace(/(?<!\d):(?=\d)|:(?=\d{1,2}(?:[:.,]\d\d(?!\d)|\s*h|\s*[-–—]\s*\d|\s+e\s+\d\d|\s+circa))/g, ": ");
 /** Chi mangia: un gruppo che il nome del pasto segnato non dice è il pasto di qualcun altro. */
 const UN_GRUPPO = /\b(orchestra|coro|band|tecnici|musicisti|artisti|staff|crew|service|cantanti|solisti|vocalist|archi|fiati|ospiti|ballerini|maestranze|fonici|comparse|altri|altre|others|il resto|orchestrali|coristi|corist[ao]|cori|banda|trio|quartetto|quintetto|sestetto|direttore|solist[ae]|cantante|tecnico|musicist[ae]|artista|attori|danzatori|ragazz[ie]|musicians?|choir|technicians?|singers?|soloists?|actors|dancers|conductor)\b/g;
 /** Gente che intorno a un concerto mangia per conto suo. A parte: «Famiglia» può essere anche il nome di una trattoria, e là deve continuare a distinguerla. */
@@ -537,7 +539,7 @@ function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string, luo
   const inPasti = righePasti.map((r) => {
     const t = r.replace(/[*#]/g, "").replace(/^\s*[-•|]\s*/, "").replace(/\d{1,2}\/\d{1,2}(\/\d{2,4})?/g, "").replace(/·\s*\d+/g, "");
     const testa = /^[^:|\d]*/.exec(t)![0].replace(/\b(ore|alle|h|at)\s*$/i, "");
-    return { nome: nomePasto(testa), resto: piega(t.slice(testa.length)), posti: t.slice(testa.length).split(/[,;()·|]/), dieta: DIETA.test(t), giorno: giornoDi(giorni(r)), datata: !!giorni(r)?.size, ore: new Set([...oreIn(r), ...oreNude(t.slice(testa.length))]) };
+    return { nome: nomePasto(testa), resto: piega(t.slice(testa.length)), posti: t.slice(testa.length).split(/[,;()·|]/), dieta: DIETA.test(t), giorno: giornoDi(giorni(r)), datata: !!giorni(r)?.size, ore: new Set([r, staccata(r)].flatMap((x) => [...oreIn(x)]).concat([t, staccata(t)].flatMap((x) => oreNude(x.slice(testa.length))))) };
   });
   /* il giorno di una riga degli orari: il suo, o quello che eredita dalle righe sopra; «?» se le due cose non vanno d'accordo */
   const giornoRiga = (r: Rec): string => {
