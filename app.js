@@ -45506,7 +45506,7 @@ function cndPastiHtml(modo, dove, segnati){
     var adesso=segnati && (segnati.length ? pastoElenco(segnati.map(function(x){ return x.nome+(x.giorno?" ("+x.giorno+")":""); })) : uiT("cnd.pastiAdessoNessuno"));
     sotto.push(uiT("cnd.pastiSoloSotto")+(adesso ? " "+uiT("cnd.pastiAdesso",{quali:adesso}) : ""), uiT("cnd.pastiNuovo"));
   }
-  return '<div class="cnd-tre"><b id="cndTre-'+dove+'">'+esc(cndParteNome("pasti"))+'</b><div role="radiogroup" aria-labelledby="cndTre-'+dove+'">'+v.map(function(x){ return '<button type="button" role="radio" data-cnd="pasti" data-dove="'+dove+'" data-v="'+x[0]+'" aria-checked="'+(x[0]===modo)+'" tabindex="'+(x[0]===modo?0:-1)+'">'+esc(x[1])+'</button>'; }).join("")+'</div>'+
+  return '<div class="cnd-tre"><b id="cndTre-'+dove+'">'+esc(cndParteNome("pasti"))+'</b><div role="radiogroup" aria-labelledby="cndTre-'+dove+'">'+v.map(function(x){ return '<button type="button" role="radio" data-cnd="pasti" data-dove="'+dove+'" data-v="'+x[0]+'" aria-checked="'+(x[0]===modo)+'">'+esc(x[1])+'</button>'; }).join("")+'</div>'+
     sotto.map(function(t){ return '<p class="cnd-no">'+esc(t)+'</p>'; }).join("")+'</div>';
 }
 function cndPastiScegli(dove, modo){
