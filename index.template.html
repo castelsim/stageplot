@@ -7703,8 +7703,8 @@ function groupMembers(id){ var it=state.items.find(function(i){ return i.id===id
   if(!it || !it.grp) return [id];
   return state.items.filter(function(i){ return i.grp===it.grp; }).map(function(i){ return i.id; }); }
 function selectClick(id){ var ids=groupMembers(id); selSet={}; ids.forEach(function(x){ selSet[x]=true; }); sel=id; }
-function groupSel(){ var its=selItems(); if(its.length<2) return; var gid=grpLibero(); its.forEach(function(it){ it.grp=gid; }); render(); save(); }
-function ungroupSel(){ selItems().forEach(function(it){ delete it.grp; }); render(); save(); }
+function groupSel(){ if(fermaSolaLettura()) return; var its=selItems(); if(its.length<2) return; var gid=grpLibero(); its.forEach(function(it){ it.grp=gid; }); render(); save(); }
+function ungroupSel(){ if(fermaSolaLettura()) return; selItems().forEach(function(it){ delete it.grp; }); render(); save(); }
 /* opzioni applicabili in multi-selezione */
 function supportsSedia(it){ return !!POSTAZ[it.type] || !!VOCE[it.type] || !!(TYPES[it.type]&&TYPES[it.type].gtr); }
 function supportsLeggio(it){ return !!POSTAZ[it.type] || !!VOCE[it.type] || !!(TYPES[it.type]&&TYPES[it.type].gtr) || !!TASTIERE[it.type]; }
@@ -8437,6 +8437,8 @@ function versioneNumeroNuovo(alt){
 /*__SCHEDA_SEZIONI__*/
 /*__SCHEDA_PDF__*/
 /*__SCHEDA_PIANO__*/
+/*__SCHEDA_VOCI__*/
+/*__SCHEDA_VOCI_VISTA__*/
 /*__INVII__*/
 /*__SCHEDA_SCRIVI__*/
 /*__SCHEDA_GIORNATA__*/
@@ -9365,6 +9367,41 @@ function foreignDoc(){ return !!window.__consultMode || document.body.classList.
    Difesa in profondità: (1) guardie di persistenza (persist/autosave/save no-op), (2) CSS body.proj-ro
    (superfici di editing non interattive), (3) guardia tastiera, (4) trigger DB (backstop non aggirabile). */
 window.__projLocked=false;
+/* SOLA LETTURA DELLA SCENA (31/12/2026: chi era invitato «Può guardare» spostava le pedane, col pannello di modifica aperto).
+   UN posto solo, letto dai gesti sul palco, dalla tastiera, dal pannello, da ciò che aggiunge elementi e da ciò che carica file.
+   Il CSS da solo non basta: un figlio con pointer-events suo (.hit-ing) scavalca il `none` del genitore, e la tastiera non lo guarda.
+   «Da guardare» = documento di qualcun altro (body.viewmode: condiviso, «Prova come», link, consulenza lato cliente); il consulente
+   che modifica non ha quella classe. Il progetto bloccato e la versione chiusa sono documenti propri: lì si sceglie ma non si cambia. */
+function soloDaGuardare(){ return document.body.classList.contains("viewmode")===true; }   /* «===true»: le sandbox dei motori e dei tipi MCP fingono il body */
+function scenaSolaLettura(){ return !!(window.__projLocked || window.__verChiusa) || soloDaGuardare(); }
+/* per le funzioni che scrivono: true = fermati. Anche per i comandi premuti dal codice (barra ed elenco del telefono), che il blocco del pannello
+   qui sotto lascia passare. A chi guarda non si dice niente, sul proprio documento si dice perché. */
+function fermaSolaLettura(){
+  if(!scenaSolaLettura()) return false;
+  if(!soloDaGuardare()) (window.__projLocked ? bloccatoAvviso : verChiusaAvviso)();
+  return true;
+}
+/* i trascinamenti del palco che non cambiano niente. La cornice di stampa resta a progetto bloccato: sceglie che cosa esce nel PDF. */
+function trascinamentoSoloVista(modo){
+  return modo==="pan" || modo==="marquee" || modo==="cabmarquee" || modo==="none" || modo==="calibnav" || (!window.__verChiusa && (modo==="frame" || modo==="frameresize"));
+}
+/* il pannello, il titolo, il catalogo: il CSS li dichiara non cliccabili, ma col Tab ci si arriva lo stesso (Invio dal palco, poi «Elimina»).
+   Si ferma prima che l'evento arrivi al campo o al pulsante; solo eventi veri (isTrusted), il codice che preme un comando passa. */
+function comandoInSolaLettura(t){
+  if(!t || !t.closest) return false;
+  var dove=soloDaGuardare() ? "body>header,#mTop,#catalog,#props" : (window.__projLocked ? "#catalog,#props,#titolo,#mTitle,#bUndo,#bRedo,#mUndo,#mRedo" : "");
+  return !!(dove && t.closest(dove) && !t.closest(".pgh-apri"));   /* aprire una sezione per leggerla resta permesso */
+}
+if(typeof document!=="undefined" && document.addEventListener) ["click","dblclick","beforeinput","input","change","keydown"].forEach(function(tipo){
+  document.addEventListener(tipo, function(e){
+    if(!e.isTrusted || !comandoInSolaLettura(e.target)) return;
+    if(tipo==="keydown"){   /* si fermano solo i tasti che premono o scrivono: muoversi, scorrere, uscire e le scorciatoie del browser restano */
+      var k=e.key, inCampo=/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.target.isContentEditable===true;
+      if(e.metaKey || e.ctrlKey || e.altKey || !(k==="Enter" || k==="Backspace" || k==="Delete" || k.length===1 || (inCampo && /^(Arrow|Page|Home|End)/.test(k)))) return;
+    }
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+});
 function applyProjLock(locked){
   window.__projLocked=!!locked;
   document.body.classList.toggle("proj-ro", !!locked);
@@ -29304,15 +29341,15 @@ function etichettaConPersona(txt, it, isPrimary){
    il nome di un elemento. Le etichette restano a 34. */
 var LBL_SIZE_MAX_TESTO=200;
 function lblSizeMax(type){ return (type==="testo" || type==="forma") ? LBL_SIZE_MAX_TESTO : 34; }
-function mutSel(fn){ primaDiAgire(); var it=getSel(); if(!it) return; fn(it); render(); save(); }
+function mutSel(fn){ primaDiAgire(); if(fermaSolaLettura()) return; var it=getSel(); if(!it) return; fn(it); render(); save(); }
 /* Come mutSel, ma vale per TUTTA la selezione dello stesso tipo. Il pannello mostrava i campi anche
    con 24 coristi selezionati e poi ne cambiava uno solo: 72 gesti per mettere in panoramica un coro
    (misurato). Solo per i campi che hanno senso in blocco — l'etichetta resta per elemento (06/08). */
-function mutSelAll(fn){ primaDiAgire(); var it=getSel(); if(!it) return;
+function mutSelAll(fn){ primaDiAgire(); if(fermaSolaLettura()) return; var it=getSel(); if(!it) return;
   var tutti=(state.items||[]).filter(function(x){ return selSet[x.id] && x.type===it.type; });
   if(!tutti.length) tutti=[it];
   tutti.forEach(fn); render(); save(); }
-function mutSelSoon(fn){ var it=getSel(); if(!it) return; fn(it); render(); saveSoon(); }   /* per la digitazione: snapshot di cronologia debounce-ato */
+function mutSelSoon(fn){ if(fermaSolaLettura()) return; var it=getSel(); if(!it) return; fn(it); render(); saveSoon(); }   /* per la digitazione: snapshot di cronologia debounce-ato */
 document.getElementById("bPedanaInArea").addEventListener("click", function(){ mutSel(function(it){ pedanaInArea(it); }); if(stageEdit) renderStagePanel(); });   /* un passo di Annulla (19/10/2026). In modalità palco la chip «Pedana N» della pedana convertita restava lì (revisione 19/10/2026) */
 document.getElementById("pPuntaGo").addEventListener("click", function(){
   var it=getSel(), v=document.getElementById("pPunta").value; if(!it) return;
@@ -29716,6 +29753,7 @@ var ROT_SNAP=2;   /* snap magnetico leggero: entro ±2° aggancia i cardinali, f
 function applyRot(doSave){
   var it=getSel(); if(!it) return;
   var el=document.getElementById("pRot"), raw=+el.value;
+  if(fermaSolaLettura()){ el.value=it.rot||0; return; }
   if(!itemEditable(it)){ el.value=it.rot||0; return; }   /* col lucchetto chiuso resta dov'è, come «Ruota» del telefono e i tasti (LOCK 2) */
   if(el.value==="" || !isFinite(raw)) return;   /* campo in corso di digitazione: non ruotare a 0 */
   var v=Math.max(-180, Math.min(180, raw));
@@ -30245,6 +30283,7 @@ document.getElementById("pDup").addEventListener("click", function(){ duplicateS
    scorciatoie ] [ (con Maiusc: in cima / in fondo). Se non cambia niente lo dice, invece di restare muto. */
 var ORDINE_MSG={primo:"È già in primo piano", fondo:"È già in fondo", su:"Non c’è niente da scavalcare: nessun elemento sopra lo tocca", giu:"Non c’è niente da scavalcare: nessun elemento sotto lo tocca"};
 function ordinaSel(dir){
+  if(fermaSolaLettura()) return false;
   var ids=selIds(); if(!ids.length && sel) ids=[sel]; if(!ids.length) return;
   primaDiAgire();
   var ch=zRiordina(state.items, ids, dir), n=Object.keys(ch).length;
@@ -31444,13 +31483,14 @@ function rotateGroupBy(its, deg, pivot){
   its.forEach(function(it){ var np=rotatePointAround(it.x,it.y,pivot[0],pivot[1],deg);
     it.x=Math.round(np[0]); it.y=Math.round(np[1]); it.rot=Math.round((((it.rot||0)+deg)%360+360)%360); });
 }
-function rotateSel(deg){ var its=selItems().filter(itemEditable); if(!its.length) return false; primaDiAgire();   /* col lucchetto chiuso non ruota (LOCK 2, 20/11) */
+function rotateSel(deg){ if(fermaSolaLettura()) return false; var its=selItems().filter(itemEditable); if(!its.length) return false; primaDiAgire();   /* col lucchetto chiuso non ruota (LOCK 2, 20/11) */
   if(its.length>1) rotateGroupBy(its, deg, selBBoxCenter(its));   /* blocco: rigido attorno al centro */
   else its.forEach(function(it){ it.rot=((it.rot||0)+deg)%360; });
   render(); save(); return true; }
 /* O: allinea gli elementi selezionati in LINEA orizzontale, equidistanti tra l'estremo sx e dx.
    I due estremi restano fermi; i centri intermedi vengono spaziati uniformemente; Y comune (media). */
 function distributeSelInLine(){
+  if(fermaSolaLettura()) return false;
   var its=selItems(); if(its.length<2 || !its.some(itemEditable)) return false;
   its.sort(function(a,b){ return a.x-b.x; });
   var lineY=Math.round(its.reduce(function(s,it){ return s+it.y; },0)/its.length);
@@ -31532,6 +31572,7 @@ function togliCopieAltClic(ids){
   state.items=(state.items||[]).filter(function(x){ return !via[x.id]; });
 }
 function duplicateSel(noOffset, opts){
+  if(fermaSolaLettura()) return false;
   primaDiAgire();
   var its=custFuoriEditor(selItems()); if(!its.length) return false;   /* «Crea elemento»: una forma dell'editor non si duplica fuori dall'editor */
   if(!custSpazioForme(its)) return false;   /* …e dentro non oltre le 200 forme */
@@ -31598,6 +31639,7 @@ function tagliaSel(){
   return deleteSelGuarded().then(function(ok){ if(!ok){ selSet=primaSet; sel=primaSel; } return ok; });
 }
 function pasteClip(){
+  if(fermaSolaLettura()) return;
   clipboard=custFuoriEditor(clipboard);   /* una forma copiata nell'editor non si incolla sul palco vero (il documento non si riaprirebbe) */
   if(!clipboard.length) return;
   if(!custSpazioForme(clipboard)) return;
@@ -31664,6 +31706,7 @@ function applyDistribute(riser, template, n, eq){
   render(); save(); ensureVisible();
 }
 function deleteSel(){
+  if(fermaSolaLettura()) return;
   primaDiAgire();
   if(!selIds().length) return;
   var vsecs={}, bases={};   /* sezioni violino + basi strumento toccate dall'eliminazione → rinumerare dopo, così i posti scalano */
@@ -33470,7 +33513,7 @@ function postoDiRuolo(it){
   return meglio ? {x:Math.round(meglio.x), y:Math.round(meglio.y)} : null;
 }
 function addItem(type, over, silenzioso){   /* silenzioso (06/10/2026): crea e mette nello stato, ma non disegna, non salva e non seleziona — lo usa chi ne posa molti in un colpo (anello di altoparlanti) e salva UNA volta */
-  if(window.__projLocked || window.__verChiusa) return null;   /* anche una versione chiusa (24/11): la scena non cresce */   /* BLOCCO progetti: nessuna aggiunta di elementi (backstop di TUTTI i path: catalogo, quick-add, drag-drop, fix audit, auto-add cablaggio) */
+  if(scenaSolaLettura()) return null;   /* anche una versione chiusa (24/11) e un documento da guardare (31/12): la scena non cresce */   /* BLOCCO progetti: nessuna aggiunta di elementi (backstop di TUTTI i path: catalogo, quick-add, drag-drop, fix audit, auto-add cablaggio) */
   var t=TYPES[type];
   var _cv=v2w({x:vb.x+vb.w/2, y:vb.y+vb.h/2});   /* il centro di quello che si vede, nelle coordinate del palco (anche con la vista ruotata) */
   var it={ id:uid(), type:type, x:Math.round(_cv.x+addCascade), y:Math.round(_cv.y+addCascade),
@@ -34508,7 +34551,7 @@ svg.addEventListener("pointerover", function(e){
 svg.addEventListener("pointerleave", function(){ cabFocus(null); if(__cabTip){ __cabTip.remove(); __cabTip=null; } });
 svg.addEventListener("contextmenu", function(e){   /* tasto destro sul cavo → menu Elimina / Reset percorso */
   var hit=e.target.closest && e.target.closest(".cab-hit");
-  if(hit && state.cab && state.cab.on){
+  if(hit && state.cab && state.cab.on && !scenaSolaLettura()){
     var key=hit.getAttribute("data-cab");
     if(cabKeyLocked(key)) return;   /* ramo (Input/Monitor) di questo cavo bloccato: niente menu */
     e.preventDefault();
@@ -34533,6 +34576,12 @@ svg.addEventListener("pointerdown", function(e){
   }
   /* spacebar pan: trascina il canvas ovunque (priorità su tutto tranne il pinch) */
   if(spacebarPan){
+    lastDown=null;
+    drag={mode:"pan", px:e.clientX, py:e.clientY, vx:vb.x, vy:vb.y};
+    svg.classList.add("dragging"); svg.setPointerCapture(e.pointerId); return;
+  }
+  /* Chi guarda ha un gesto solo, spostare la vista (e il pizzico qui sopra): tutto ciò che segue modifica o prepara a modificare. */
+  if(soloDaGuardare()){
     lastDown=null;
     drag={mode:"pan", px:e.clientX, py:e.clientY, vx:vb.x, vy:vb.y};
     svg.classList.add("dragging"); svg.setPointerCapture(e.pointerId); return;
@@ -34741,7 +34790,7 @@ svg.addEventListener("pointerdown", function(e){
   if(lkh){                                  /* lucchetto della pedana: apre e chiude, non trascina nulla */
     e.preventDefault();
     var _lid=lkh.getAttribute("data-id"), _lit=(state.items||[]).filter(function(x){ return x.id===_lid; })[0];
-    if(_lit){ lockToggle(_lit); save(); render(); renderProps(); }
+    if(_lit && !fermaSolaLettura()){ lockToggle(_lit); save(); render(); renderProps(); }
     return;
   }
   /* MANIGLIE (ridimensionamento e rotazione) PRIMA di tutto: sono un gesto esplicito su un elemento
@@ -34946,8 +34995,9 @@ svg.addEventListener("pointermove", function(e){
   if((drag && (drag.mode==="custarea" || drag.mode==="custforma")) || (!drag && window.__custDraw)){ if(custPointerMove(e)) return; }
   if(!drag && window.__custContorno){ custContornoSopra(e); return; }   /* Contorni: il punto fantasma sul lato */
   if(!drag) return;
-  /* versione chiusa (24/11): si seleziona, si scorre la vista, si seleziona a riquadro; niente che sposti, ruoti, ridimensioni o colleghi */
-  if(window.__verChiusa && drag.mode!=="pan" && drag.mode!=="marquee" && drag.mode!=="cabmarquee" && drag.mode!=="none" && drag.mode!=="calibnav"){ drag.moved=false; verChiusaAvviso(); return; }
+  /* versione chiusa (24/11) e progetto bloccato (31/12): si seleziona, si scorre la vista, si seleziona a riquadro; niente che sposti, ruoti,
+     ridimensioni o colleghi */
+  if(scenaSolaLettura() && !trascinamentoSoloVista(drag.mode)){ drag.moved=false; fermaSolaLettura(); return; }
   var sp;
   if(drag.mode==="cabseg"){   /* editing Max: trascina il LATO in perpendicolare; gli angoli si formano da soli */
     sp=svgPoint(e);
@@ -35233,6 +35283,9 @@ svg.addEventListener("pointermove", function(e){
 svg.addEventListener("pointerup", function(e){
   delete pointers[e.pointerId];
   if(pinch){ if(Object.keys(pointers).length<2) pinch=null; svg.classList.remove("dragging"); drag=null; return; }
+  if(drag && scenaSolaLettura() && /^(cabreconnect|mondreconnect|elecreconnect|port|cabhome)$/.test(drag.mode)){
+    if(drag.el && drag.el.parentNode) drag.el.parentNode.removeChild(drag.el);
+    renderSnapGuides([]); svg.classList.remove("dragging"); drag=null; fermaSolaLettura(); render(); return; }
   if(drag && (drag.mode==="custarea" || drag.mode==="custforma")){ custPointerUp(e); svg.classList.remove("dragging"); return; }
   if(drag && drag.mode==="cabseg"){ renderSnapGuides([]); if(drag.moved){ save(); } __cabRes=null; render(); renderCabPanel(); drag=null; return; }
   if(drag && drag.mode==="cabhome"){
@@ -35747,6 +35800,7 @@ function venueAutoLock(){ if(state.venue && state.venue.calibration && !state.ve
    13/10) torna al suo «Testo…», perché lì non c'è il riquadro tratteggiato che lo fa ritrovare. */
 function testoConfermato(it, v){ return v || (it && it.type==="testo" ? (TYPES.testo.defLabel||"Testo…") : ""); }
 function inlineTextEdit(id){
+  if(fermaSolaLettura()) return;
   var it=(state.items||[]).find(function(i){ return i.id===id; }); if(!it) return;
   var g=itemNode(id); if(!g) return;
   var r=g.getBoundingClientRect();
@@ -36370,7 +36424,7 @@ document.addEventListener("keydown", function(e){
      canvas lasciando passare il Tab del browser → nessuna trappola di focus. Sola navigazione: ok
      anche a progetto bloccato. */
   var _svg=document.getElementById("svg");
-  if(e.key==="Tab" && document.activeElement===_svg){
+  if(e.key==="Tab" && document.activeElement===_svg && !soloDaGuardare()){
     var order=(state.items||[]).filter(function(x){ return x && x.id!=null; });
     if(order.length){
       var ci=-1; for(var _i=0;_i<order.length;_i++){ if(order[_i].id===sel){ ci=_i; break; } }
@@ -36494,7 +36548,7 @@ document.addEventListener("keydown", function(e){
   if((e.metaKey||e.ctrlKey) && (e.key==="c"||e.key==="C")){ if(testoSceltoInFinestra()) return; e.preventDefault(); copySel(); return; }   /* Cmd/Ctrl+C copia */
   if((e.metaKey||e.ctrlKey) && (e.key==="v"||e.key==="V")){ e.preventDefault(); pasteClip(); return; }  /* Cmd/Ctrl+V incolla */
   if((e.metaKey||e.ctrlKey) && (e.key==="x"||e.key==="X")){ e.preventDefault(); tagliaSel(); return; }   /* Cmd/Ctrl+X taglia */
-  if((e.metaKey||e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key==="a"||e.key==="A") && !stageEdit && !(e.target&&e.target.isContentEditable) && !finestraSopraIlPalco()){ e.preventDefault(); scegliTutto(); return; }
+  if((e.metaKey||e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key==="a"||e.key==="A") && !stageEdit && !(e.target&&e.target.isContentEditable) && !soloDaGuardare() && !finestraSopraIlPalco()){ e.preventDefault(); scegliTutto(); return; }
   if((e.key==="a"||e.key==="A") && !e.metaKey && !e.ctrlKey){ e.preventDefault(); fit(); return; }   /* "a" → adatta la vista al contenuto (palco + elementi, anche fuori palco), come il bottone Adatta */
   var it=getSel(), step = e.altKey ? 1 : (e.shiftKey?25:5);   /* frecce: 5 cm · Maiusc 25 cm · Opzione/Alt 1 cm (22/11/2026) */
   /* Esc chiude UN livello per volta: se sopra il palco c'è ancora qualcosa di aperto (una finestra
@@ -47186,12 +47240,13 @@ document.getElementById("venueRealWApply").addEventListener("click", function(){
   var mainEl=document.querySelector("main"); if(!mainEl) return;
   var depth=0;
   function hasFiles(e){ return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types||[], "Files")>=0; }
-  mainEl.addEventListener("dragenter", function(e){ if(!hasFiles(e)) return; e.preventDefault(); depth++; mainEl.classList.add("venue-dropping"); });
-  mainEl.addEventListener("dragover", function(e){ if(!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect="copy"; });
+  mainEl.addEventListener("dragenter", function(e){ if(!hasFiles(e)) return; e.preventDefault(); if(scenaSolaLettura()) return; depth++; mainEl.classList.add("venue-dropping"); });
+  mainEl.addEventListener("dragover", function(e){ if(!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect=scenaSolaLettura() ? "none" : "copy"; });
   mainEl.addEventListener("dragleave", function(e){ if(!hasFiles(e)) return; depth=Math.max(0,depth-1); if(depth===0) mainEl.classList.remove("venue-dropping"); });
   mainEl.addEventListener("drop", function(e){
     if(!hasFiles(e)) return;
     e.preventDefault(); depth=0; mainEl.classList.remove("venue-dropping");
+    if(scenaSolaLettura()) return;   /* né la planimetria né il pannello che la sistema (31/12) */
     var f=e.dataTransfer.files && e.dataTransfer.files[0];
     if(f && (/^image\//.test(f.type) || venueIsPdf(f))){
       venueLoadFile(f);
@@ -47757,6 +47812,7 @@ function schedaFuoco(ov){
   else if(a.classList.contains("mx-in")){ if(s.mx && s.mx.sel) sel=".mx-in"; }
   else if(a.classList.contains("pp-dom-in")){ if(s.dom && s.dom.apri) sel=".pp-dom-in"; }
   else if(a.id==="scTa") sel="#scTa";
+  else if(a.classList.contains("vc-in")){ if(s.voci && s.voci===s._vociVisto) sel='.vc-in[data-i="'+a.getAttribute("data-i")+'"][data-k="'+a.getAttribute("data-k")+'"]'; }
   else if(a.classList.contains("pu-b")) sel='.pu-b[data-s="'+a.getAttribute("data-s")+'"]';
   else if(a.classList.contains("pg-contob")) sel=".pg-contob";
   if(!sel) return null;
@@ -47825,9 +47881,12 @@ function schedaDisegna(){
         '<details><summary>'+esc(uiT("scheda.vediNuovo"))+'</summary><div class="sc-md">'+schedaMdHtml(s.conflitto.testo)+'</div></details></div>';
     }
     var segBtn=function(v,t){ return '<button type="button" role="tab" class="'+(tab===v?"on":"")+'" data-sc="tab" data-v="'+v+'" aria-selected="'+(tab===v)+'">'+esc(t)+'</button>'; };
-    corpo+='<div class="sc-seg" role="tablist">'+(tabella?segBtn("righe",uiT("scheda.righe")):segBtn("testo",uiT("scheda.testo")))+segBtn("anteprima",uiT("scheda.anteprima"))+
+    var aVoci=!tabella && vociSezione(s.sel), noVoci=aVoci ? vociModello(s.sel, s.bozza).perche : "";
+    if(noVoci && tab!=="anteprima") corpo+='<div class="sc-av">'+esc(vociPercheTesto(noVoci))+'</div>';
+    corpo+='<div class="sc-seg" role="tablist">'+(tabella?segBtn("righe",uiT("scheda.righe")):(aVoci && !noVoci?segBtn("voci",uiT("voci.tab")):"")+segBtn("testo",uiT("scheda.testo")))+segBtn("anteprima",uiT("scheda.anteprima"))+
       (tabella?'<button type="button" class="sc-lnk'+(tab==="testo"?" on":"")+'" data-sc="tab" data-v="testo">'+esc(uiT("scheda.testo"))+'</button>':'')+'<span class="sc-cnt">'+s.bozza.length+' / '+SCHEDA_MAX+'</span></div>';
     if(tab==="righe" && tabella) corpo+=schedaCampiHtml(s);
+    else if(tab==="voci") corpo+=vociHtml(s);
     else if(tab==="anteprima") corpo+='<div class="sc-md sc-prev">'+(schedaVuota(s.bozza)?'<p class="sc-vuota">'+esc(uiT("scheda.vuota"))+'</p>':schedaMdHtml(s.bozza))+'</div>';
     else corpo+='<textarea id="scTa" class="sc-ta'+(tabella?" sc-mono":"")+'" spellcheck="false" autocomplete="off" maxlength="'+SCHEDA_MAX+'" aria-label="'+esc(nome(s.sel))+'"'+(s.salvando?" readonly":"")+'>'+esc(s.bozza)+'</textarea>';
   } else {
@@ -47845,11 +47904,12 @@ function schedaDisegna(){
   ov.querySelector(".sc-head").innerHTML=testa;
   ov.querySelector(".sc-body").innerHTML=corpo+(window.matchMedia("(max-width:880px)").matches ? '<button type="button" class="sc-scrivi" data-sc="scrivici">'+schedaEsc(uiT("scheda.scrivici"))+'</button>' : '');   /* 29/12: sul telefono niente di fisso, una voce in fondo */
   giornataFoglioFuori(ov);
+  vociDopoDisegno(ov);
   if(s.mx) s.mx.disegna=!!mxDis;
   tendeDopoDisegno(ov);
   ov.querySelector(".sc-body").scrollTop=(s._chiave===chiave)?scroll0:0; s._chiave=chiave;
   if(fuoco) fuoco();
-  s._edVisto=s.ed; s._modVisto=s.mod; s._viste={}; s.sezioni.forEach(function(z){ s._viste[z.sezione]=String(z.testo||""); });
+  s._edVisto=s.ed; s._modVisto=s.mod; s._vociVisto=s.voci; s._viste={}; s.sezioni.forEach(function(z){ s._viste[z.sezione]=String(z.testo||""); });
   /* il ridisegno non lascia il fuoco sul body (Esc continuerebbe a non chiudere): va alla voce aperta o al titolo, mai a una casella */
   try{ if(s.vista==="lista" && (dentro||s.ed) && !ov.contains(document.activeElement)){ var f=ov.querySelector(".pp-ed")||document.getElementById("scTit"); if(f) f.focus({preventScroll:true}); } }catch(e){}
   schedaPiede();
@@ -47896,12 +47956,14 @@ function schedaModifica(sez){
   var s=SC; if(!s||schedaSola()) return;
   if((s.sezioni||[]).some(function(z){ return z.sezione===sez && z.spazio; })) return;   /* specchio di uno spazio dedicato: sola lettura */
   s.vista="modifica"; s.sel=sez; s.bozza=schedaTestoSez(sez); s.base=schedaVersioneSez(sez); s.mod=SCHEDA_COLONNE[sez]?schedaTabellaModello(s.bozza,SCHEDA_COLONNE[sez]):null; s.tab=s.mod?"righe":"testo"; s.conflitto=null; s.msg=null; s.chiedi=null;
+  s.voci=null; if(!s.mod && vociSezione(sez)){ s.tab="voci"; vociPrepara(s); }
   schedaDisegna();
 }
 function schedaTorna(){ var s=SC; if(!s) return; s.vista="lista"; s.conflitto=null; s.msg=null; s.chiedi=null; s.cron=null; schedaDisegna(); }
 function schedaSalva(){
   var s=SC; if(!s||s.salvando||s.conflitto||schedaSola()) return;
   if(s.bozza===schedaTestoSez(s.sel)){ schedaTorna(); return; }
+  if(s.bozza.length>SCHEDA_MAX){ s.msg={tipo:"err", testo:uiT("voci.lungo")}; schedaDisegna(); return; }
   s.salvando=true; s.msg=null; schedaDisegna();
   schedaRpc("scheda_aggiorna", {p_id:s.id, p_sezione:s.sel, p_testo:s.bozza, p_versione:s.base}, function(d, err){
     s.salvando=false; if(SC!==s) return;   /* passati a un altro progetto: tornando qui non resta bloccata */
@@ -47964,7 +48026,7 @@ function schedaRipristina(rev){
 function schedaGuscio(){
   var ov=document.getElementById("schedaOv"); if(ov) return ov;
   ov=document.createElement("div"); ov.id="schedaOv"; ov.className="sc-ov"; ov.hidden=true;
-  ov.innerHTML='<div class="sc-pan" role="dialog" aria-modal="true" aria-labelledby="scTit"><div class="sc-grip" aria-hidden="true"></div><div class="sc-head"></div><div class="sc-body"></div>'+SCHEDA_PIEDE_HTML+'</div>';
+  ov.innerHTML='<div class="sc-pan" role="dialog" aria-modal="true" aria-labelledby="scTit"><div class="sc-grip" aria-hidden="true"></div><div class="sc-head"></div><div class="sc-body"></div>'+SCHEDA_PIEDE_HTML+'<div id="vcDici" class="vc-dici" role="status" aria-live="polite"></div></div>';
   document.body.appendChild(ov);
   premutaAscolta(ov);
   ov.addEventListener("change", function(e){
@@ -47982,6 +48044,7 @@ function schedaGuscio(){
     var b=e.target.closest&&e.target.closest("[data-sc]"); if(!b||!SC) return;
     var a=b.getAttribute("data-sc"), sez=b.getAttribute("data-s")||"";
     if(inviiClic(a, b)) return;
+    if(vociClic(a, b)) return;
     if(schedaPianoClic(a, b)) return;
     if(schedaDomandaClic(a, b)) return;
     if(a==="chiudi") schedaChiudi(false);
@@ -48006,7 +48069,8 @@ function schedaGuscio(){
     else if(a==="tieni") schedaConflitto("tieni");
     else if(a==="prendi") schedaConflitto("prendi");
     else if(a==="tab"){
-      var v=b.getAttribute("data-v"); SC.tab=(v==="anteprima"||v==="righe"||v==="testo")?v:"testo";
+      var v=b.getAttribute("data-v"); SC.tab=(v==="anteprima"||v==="righe"||v==="testo"||v==="voci")?v:"testo";
+      if(SC.tab==="voci") vociPrepara(SC);
       if(SC.tab==="righe") SC.mod=schedaTabellaModello(SC.bozza,SCHEDA_COLONNE[SC.sel]||[]);
       schedaDisegna();
     }
@@ -48027,6 +48091,7 @@ function schedaGuscio(){
   ov.addEventListener("input", function(e){
     if(e.target&&e.target.hasAttribute&&e.target.hasAttribute("data-da-cerca")){ altroFiltraDom(e.target, SC&&SC.mx&&SC.mx.altro); return; }
     if(!SC||!e.target) return;
+    if(e.target.classList && e.target.classList.contains("vc-in")){ vociScrive(e.target); return; }
     if(e.target.classList && e.target.classList.contains("mx-in")){ mxDigita(e.target.value); return; }
     if(e.target.classList && e.target.classList.contains("pp-riga")){ schedaRigaInput(e.target.value); return; }
     if(e.target.classList && e.target.classList.contains("pp-dom-in")){ schedaDomandaTesto(e.target.value); return; }
@@ -48039,15 +48104,18 @@ function schedaGuscio(){
     } else return;
     var c=ov.querySelector(".sc-cnt"); if(c) c.textContent=SC.bozza.length+" / "+SCHEDA_MAX;
   });
+  ov.addEventListener("paste", vociIncolladati);
+  ov.addEventListener("focusout", function(e){ if(e.target && e.target.classList && e.target.classList.contains("vc-in")) vociLasciata(e.target); });
   window.addEventListener("online", function(){ if(SC && SC.offline) schedaLeggi(); });
   try{ var mq=window.matchMedia("(min-width:881px)"); if(mq.addEventListener) mq.addEventListener("change", schedaModoCambiato); else if(mq.addListener) mq.addListener(schedaModoCambiato); }catch(e){}
-  window.addEventListener("resize", function(){ if(SC && !SC.nascosta) schedaModoApplica(); });
+  window.addEventListener("resize", function(){ if(SC && !SC.nascosta){ schedaModoApplica(); vociDopoDisegno(ov); } });
   /* dalla barra in alto si cambiano data, luogo, scena: la vista intera lo mostra subito */
   var testata=document.querySelector("header");
   if(testata && testata.addEventListener) ["click","change"].forEach(function(t){ testata.addEventListener(t, function(){ setTimeout(function(){ if(SC && schedaPienoAttivo()) schedaCammina(SC); }, 60); }); });
   if(window.visualViewport && window.visualViewport.addEventListener){ window.visualViewport.addEventListener("resize", schedaTastiera); window.visualViewport.addEventListener("scroll", schedaTastiera); }
   ov.addEventListener("keydown", function(e){
     if(mxTasto(e)) return;
+    if(vociTasto(e)) return;
     if(schedaPianoTasto(e)) return;
     if(e.key==="Escape"){ e.stopPropagation(); schedaChiudi(false); }
     else if((e.metaKey||e.ctrlKey) && e.key==="Enter" && SC && SC.vista==="modifica"){ e.preventDefault(); schedaSalva(); }
@@ -48154,7 +48222,12 @@ function aiutoGuideHtml(){
   var tipi=[]; try{ tipi=(state.items||[]).map(function(it){ return it.type; }); }catch(e){}
   var g=aiutoGuideContesto({modale:aiutoModaleAperta(), tipi:tipi});
   return '<div class="help-guide-t">Guide per questo punto</div>'+g.map(function(x){
-    return '<a class="help-guide-a" role="menuitem" href="'+x.href+'" target="_blank" rel="noopener">'+esc(x.t)+'</a>'; }).join("");
+    return '<a class="help-guide-a" role="menuitem" href="'+x.href+'" target="_blank" rel="noopener">'+esc(x.t)+'</a>'; }).join("")+aiutoDomandeHtml();
+}
+/* la pagina delle domande (31/12/2026): sempre in fondo all'elenco, nella lingua dell'app */
+function aiutoDomandeHtml(){
+  var en=typeof I18N!=="undefined" && I18N.lang==="en";
+  return '<a class="help-guide-a" role="menuitem" href="'+(en?"/en/help/":"/aiuto/")+'" target="_blank" rel="noopener">'+esc(uiT("aiuto.domandeERisposte"))+'</a>';
 }
 /* il «?» ricostruisce l'elenco a ogni apertura: la finestra aperta e il palco cambiano */
 function aiutoRinfresca(){
@@ -59057,6 +59130,7 @@ function renderOrcRow(it){
 }
 /* eliminare una postazione con una persona sopra: il posto in Orchestre resta, si chiede prima */
 function deleteSelGuarded(){
+  if(fermaSolaLettura()) return Promise.resolve(false);
   var ids=(typeof selIds==="function")?selIds():[]; if(!ids.length) return Promise.resolve(false);
   var who=[];
   (state.items||[]).forEach(function(it){ if(!selSet[it.id]) return; var rows=orcSeatsFor(it); if(rows) rows.forEach(function(r){ if(r.musician_name) who.push(r.musician_name); }); });
@@ -60478,7 +60552,10 @@ function maybeAskStageSize(explicit){
          (di serie è spenta per tutti: oggi nessuno vede differenze). Solo un link: la pagina sta in /professionisti/ e non tocca chi fa stage plot. */
       '<a href="/professionisti/" target="_blank" rel="noopener" id="cloudProfessionisti" hidden class="cloudVoce">'+esc(uiT("pro.voce"))+'</a>'+
       /* Inventario (16/11): attrezzatura numerata con QR. Solo un link: la sezione sta in /inventario/ e non tocca chi fa stage plot. */
-      '<a href="/inventario/" target="_blank" rel="noopener" id="cloudInventario" class="cloudVoce">Inventario attrezzatura (con QR)…</a>';
+      '<a href="/inventario/" target="_blank" rel="noopener" id="cloudInventario" class="cloudVoce">Inventario attrezzatura (con QR)…</a>'+
+      /* Cancella il mio account (31/12/2026, migrazione 0165): nasce nascosta e si mostra SOLO se il server dice che la funzione è aperta per questo account
+         (di serie è spenta). Solo un link: la pagina sta in /account/cancella/ e si raggiunge anche senza app. */
+      '<a href="/account/cancella/" target="_blank" rel="noopener" id="cloudCancella" hidden class="cloudVoce">'+esc(uiT("account.cancella.voce"))+'</a>';
     document.getElementById("cloudSignout").addEventListener("click", signOut);
     document.getElementById("cloudSignoutTutti").addEventListener("click", signOutTutti);
     var cercaEl=document.getElementById("cloudCerca");
@@ -60490,6 +60567,7 @@ function maybeAskStageSize(explicit){
     bindVersioniLink();
     var proL=document.getElementById("cloudProfessionisti");
     if(proL) proRaccoltaPer(function(ap){ var l=document.getElementById("cloudProfessionisti"); if(l) l.hidden=!ap; });
+    cancellaVoceAggiorna();
     var agL=document.getElementById("cloudAgente");
     if(agL){
       agL.addEventListener("click", function(e){ e.preventDefault(); if(window.__openAgenteModal) window.__openAgenteModal(); }); }
@@ -62069,6 +62147,20 @@ function maybeAskStageSize(explicit){
     if(proRaccoltaCache && proRaccoltaCache.uid===cloudUser.id){ cb(proRaccoltaCache.ap, proRaccoltaCache.ban); return; }
     var uid=cloudUser.id;
     agenteRpc("pro_stato", {}, function(d){ var ap=!!(d&&d.ok===true&&d.raccolta===true); var ban=ap&&d.banner===true; proRaccoltaCache={uid:uid, ap:ap, ban:ban}; cb(ap, ban); });
+  }
+  /* «Cancella account…»: aperta per me, e c'è una richiesta in attesa? Risposta del server, in memoria per mezzo minuto, mai in localStorage. */
+  var cancellaCache=null;   /* {uid, quando, d} */
+  function cancellaVoceMostra(d){
+    var l=document.getElementById("cloudCancella"); if(!l) return;
+    var ap=!!(d&&d.ok===true&&d.attiva===true), r=ap&&d.richiesta;
+    l.hidden=!ap;
+    l.textContent=r ? uiT("account.cancella.attesa",{giorno:new Date(r.esegui_dal).toLocaleDateString(cndLingua()==="en"?"en-GB":"it-IT",{day:"numeric",month:"long"})}) : uiT("account.cancella.voce");
+  }
+  function cancellaVoceAggiorna(){
+    if(!sb||!cloudUser) return;
+    var uid=cloudUser.id, c=cancellaCache;
+    if(c && c.uid===uid && Date.now()-c.quando<30000){ cancellaVoceMostra(c.d); return; }
+    agenteRpc("account_cancella_stato", {}, function(d){ if(!d) return; cancellaCache={uid:uid, quando:Date.now(), d:d}; cancellaVoceMostra(d); });
   }
   var proInvitoInSessione=false, proInvitoNato=Date.now();
   function proInvitoNascondi(){ var el=document.getElementById("proInvito"); if(el) el.hidden=true; }

@@ -1,0 +1,15 @@
+/* bersagli: account/cancella/stile.css */
+/* Cancella il tuo account: carattere, carta e filetti della Tavola. */
+body{font-family:var(--tv-font);background:#fff;color:var(--tv-ink)}
+.testa{border-bottom:1.5px solid var(--tv-ink)}
+h1,h2,.btn,strong{font-weight:700}
+h2{border-bottom:1px solid var(--tv-filo);padding-bottom:5px}
+.guida,.nota,.chi{color:var(--tv-ink-2)}
+.btn.primario:hover{background:var(--tv-hover)}
+@media screen and (prefers-color-scheme:dark){
+  body{background:#11151b;color:#eef1f6}
+  .testa{border-bottom-color:#eef1f6}
+  h2{border-bottom-color:#465265}
+  .guida,.nota,.chi{color:#adb7c6}
+  .btn.primario:hover{background:#fff}
+}

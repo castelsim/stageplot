@@ -417,18 +417,17 @@ function pianoVNaturale(t){
   if(!(/^\s*(?:$|[,;(]|[-–—]\s+\D)/.test(dopo) || (o.netta && !o.punto && /^\s/.test(dopo))) || pianoVDubbio(dopo, o)) return null;
   return {ora:o.ora, cosa:(testa+dopo).trim()};
 }
-/* Il pasto con l'ora, scritto come lo divide il foglio a righe: «cena orchestra: 19:00, al ristorante». null se non è un pasto solo, alla sua ora,
-   che il foglio divide in campi e la Giornata mostra: allora la riga resta negli orari com'era */
+/* dopo il nome del pasto, ciò che dice che non è un pasto ma un momento di lavoro («cena, puntamento luci», «lunch break») */
+var PIANO_V_NON_PASTO=/(?:^|[^a-z])(?:break|pausa|puntament\w*|^(?:luci|lights?)|accordatur\w*|tuning|change ?over|cambio (?:palco|scena|set|tavoli)|allest\w*|arriva\w*|arrives?|poi|prima|dopo|al termine|then|after|before|chius\w*|closed|riunion\w*|meeting|intervist\w*|foto|photos?|riprese)(?![a-z])|(?:^|\s)(?:arrivo|apert[oaie]|open)(?![a-z])|a leggio|sul palco|\d{1,2}[:.]\d\d|\?/;
+/* Il pasto con l'ora, scritto per i Pasti: «cena orchestra: 19:00, pizzeria Alfa». Ora e pasto bastano, qualunque cosa segua (31/12/2026: un nome di locale
+   lo lasciava negli orari, visibile anche a chi non ha i Pasti). null = non è un pasto, o la Giornata non lo mostrerebbe alla sua ora: resta negli orari */
 function pianoVPasto(ora, cosa){
   var m=new RegExp("^(?:"+PIANO_V_DI+"\\s+)?("+PIANO_V_PASTO+")"+PIANO_V_FINE+PIANO_V_GRUPPO,"i").exec(cosa); if(!m || m[0].length>60) return null;
   var fascia=PIANO_V_QUANDO[pianoPiega(m[1])]; if(fascia && (+ora.slice(0,2)<fascia[0] || +ora.slice(0,2)>fascia[1])) return null;
   var coda=cosa.slice(m[0].length); if(/^-\S/.test(coda)) return null;   /* «cena-buffet» è una parola sola */
-  var resto=coda.replace(/^[\s:,;.·–—-]+/,"");
-  /* dopo il nome del pasto: niente, un posto, quanti, chi o il menu. «lunch break», «cena, puntamento luci» restano come sono */
-  if(resto && !/^(?:(?:al|allo|alla|ai|in|nel|nella|nei|presso|da|dal|dalla|at)(?![a-zà-ÿ])|all['’]|\(|per\s+\d|\d{1,3}\s+(?:persone|persona|pax|coperti|people|guests)(?![a-z])|offert\w|paga\s|se ne occupa\s|men[uù](?![a-z]))/i.test(resto)) return null;
-  var p=pianoPiega(resto); if(PIANO_V_DOPO.test(p) || /a leggio|sul palco|\d{1,2}[:.]\d\d|\?/.test(p)) return null;
+  var resto=coda.replace(/^[\s:,;.·–—-]+/,""), p=pianoPiega(resto); if(PIANO_V_DOPO.test(p) || PIANO_V_NON_PASTO.test(p)) return null;
   var etic=m[0], testo=ora+(resto ? (resto.charAt(0)==="(" ? " " : ", ")+resto : ""), riga=etic+": "+testo;
-  var d=orariDividi(riga); if(!d || d.ora!==ora.split("-")[0] || !giornataPasto({etichetta:etic, testo:testo, stato:pianoStatoPiano(riga)})) return null;
+  if(!giornataPasto({etichetta:etic, testo:testo, stato:pianoStatoPiano(riga)})) return null;
   return riga;
 }
 /* la riga veloce letta per intero: {ora, cosa, pasto} o null. Le righe lunghe non si interpretano */
