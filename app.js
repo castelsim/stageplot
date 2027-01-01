@@ -55677,7 +55677,7 @@ function daParteVia(valore){ var ks=daParteChiavi(); daParteTogli(ks,valore); re
 function daParteTogli(ks,valore){
   var piante=ks.map(daParteTesta).filter(function(t){ return t && +t.sola>0; }).map(function(t){ return String(t.venueKey); });
   ks.forEach(function(k){ localStorage.removeItem(k); });
-  var sig=venueImageBundleSig(), citate=[localStorage.getItem(LS_KEY),localStorage.getItem(VER_KEY),valore,venuePersistedKey,sig&&venueStorageKey(sig)].join(" ");
+  var citate=[localStorage.getItem(LS_KEY),localStorage.getItem(VER_KEY),valore].join(" ");   /* non quella che la scheda ricorda: senza la copia non ci sarebbe già più, e la scheda la riscrive */
   piante.forEach(function(k){ if(k.indexOf(LS_KEY_VENUE+".")===0 && citate.indexOf(k)<0 && !daParteTiene(k)) localStorage.removeItem(k); });
 }
 function daParteAggancia(memoria){
