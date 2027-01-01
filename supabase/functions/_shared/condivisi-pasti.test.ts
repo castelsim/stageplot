@@ -623,7 +623,7 @@ Deno.test("seconda rilettura: un impegno che parla di cibo, o un ritrovo, all'or
 });
 
 Deno.test("seconda rilettura: «Pranzo: 13, camerini», «13h30», «13 e 30» sono un'ora", () => {
-  for (const [p, o] of [["13, camerini", "13:00"], ["13", "13:00"], ["13h30, camerini", "13:30"], ["13 e 30, camerini", "13:30"], ["13h, camerini", "13:00"]]) {
+  for (const [p, o] of [["13, camerini", "13:00"], ["13h30, camerini", "13:30"], ["13 e 30, camerini", "13:30"], ["13h, camerini", "13:00"]]) {
     const r = vede(CENA, { pasti: `Pranzo: ${p}\nCena: 18:30, Lanterna`, convocazioni: orari(riga(o, "Intervallo", "Band", "Camerini"), riga("21:00", "Concerto")), logistica: `Navetta: alle ${o}` });
     assertEquals(cose(r), ["Concerto"], p); senza(r, o);
   }

@@ -145,7 +145,7 @@ begin
   r := public.cnd_pasto_tocca(c, '[{"nome":"Cena","giorno":"16/01"}]', false);
   perform t.ok(r -> 'segnati' = '[]', 'quella del concerto si toglie anche se il segno era senza giorno: ' || r::text);
   -- seconda rilettura: un civico, una conferma, una scadenza o un telefono non sono il giorno del pasto, e il segno resta
-  perform t.ok((select bool_and(public.cnd_pasto_quando(x.a) = x.b) from (values ('via Roma 12/3, Lanterna', ''), ('confermato il 12/01', ''), ('prenotata 10/01, 8 coperti', ''), ('entro il 10/01/2027', ''), ('tel 0424/12345', ''), ('Piazza Duomo, 3/b', ''),
+  perform t.ok((select bool_and(public.cnd_pasto_quando(x.a) = x.b) from (values ('via Roma 12/3, Lanterna', ''), ('confermato il 12/01', ''), ('prenotata 10/01, 8 coperti', ''), ('entro il 10/01/2027', ''), ('tel 0424/12345', ''), ('tel 24/12345', ''), ('Piazza Duomo, 3/b', ''),
       ('17/01, via Roma 12/3', '17/01'), ('7/1/2027', '07/01'), ('16/01 o 17/01', '?'), ('', ''), (null, '')) x(a, b)), 'il giorno scritto in una riga');
   foreach altro in array array['Cena: 19:00, via Roma 12/3', 'Cena: 19:00, confermata il 12/01', 'Cena: 19:00, prenotata 10/01', 'Cena: 19:00, tel 0424/12345'] loop
     update public.stageplot_scheda_sezioni s set testo = 'Cena: 19:00, Lanterna' where s.project_id = p and s.sezione = 'pasti'; perform public.cnd_pasto_tocca(c, cena, true);

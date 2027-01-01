@@ -65380,6 +65380,7 @@ t("PASTI PER PERSONA · schermo e server d'accordo anche con la rete lenta: lett
     const riga = (testo, campi) => { const e = A.SC.ed; e.campi = Object.assign({}, e.campi0, campi || {}); A.pastoPrimaDiSalvare(A.SC, e); A.SC.sezioni = PP.sez(testo); A.pastoDopoSalvato(A.SC, e); return coda.map((x) => x.a.p_pasti); };
     su([PP.S("cena")]); eq(riga("Cena: 17/01, 19:00, Lanterna"), [[PP.S("cena", "17/01")]], "il giorno scritto nel testo e non nel nome: il segno lo segue");
     su([PP.S("cena")]); eq(riga("Cena: 20:00, via Roma 12/3, confermata il 12/01"), [], "un civico e una conferma non sono un giorno");
+    su([], "Cena domenica"); A.pastoChiTocca("i1"); eq(coda.length, 0, "un giorno che non si legge non si tocca");
     su([]); rifiuta = "pasto_sparito"; A.pastoChiTocca("i1"); vai("cnd_pasto_tocca"); eq(A.PASTI_CHI.msg, "Questo pasto non c’è più: riapri la scheda."); eq(schermo(), false);
   } finally { A.window.__cloud = eraC; [A.CND.attivo, A.CND.pasti, A.CND.uid] = eraCND; A.SC = eraSC; A.setTimeout = eraT; A.schedaAvviso = eraA; A.PASTI_CHI = null; }
 });
