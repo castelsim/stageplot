@@ -212,6 +212,9 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
         from (values ('${bP}', 'Bruno', '18:00', 'scrivimi a ${A.email}', 'in_attesa'), ('${bP}', 'Bruno', '19:00', 'grazie, ${A.email}', 'entrata'), ('${aP}', 'Anna', '20:00', 'di Bruno', 'in_attesa')) x(progetto, chi, ora, msg, stato)
         join public.stageplot_condivisi c on c.project_id = x.progetto::uuid;`);
 
+  /* 0168: a quali pasti va A sul concerto di B (e B su quello di A) */
+  await sql(`update public.stageplot_condivisi set pasti_solo = true, pasti_segnati = '[{"nome":"cena","giorno":null}]' where project_id in ('${aP}', '${bP}');`);
+
   /* il gancio per le tabelle che verranno: un passo e uno scarico finti, trovati dal nome */
   await sql(`
     create table prova.passi (uid uuid, email text, inviti bigint);
@@ -494,6 +497,7 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     uguale(await sql(`select count(*) from public.stageplot_mail_no where impronta = public.cnd_impronta_mail('${A.email}') and titolare = '${B.id}'`), "1", "il «No, grazie» di A resta: non si torna a scriverle");
     uguale(await sql(`select (select count(*) from public.stageplot_mail_no)||' '||(select count(*) from public.stageplot_mail_inviate where titolare is null)`), "1 1", "i suoi blocchi vanno via, il registro resta senza di lei");
     uguale(await sql(`select string_agg(concat_ws(' ', stato, voluto ->> 'ora', coalesce(messaggio, '-')), ', ') from public.stageplot_proposte`), "entrata 19:00 -", "di A resta solo la modifica entrata nel concerto di B, senza messaggio");
+    uguale(await sql(`select count(*) from public.stageplot_condivisi where pasti_segnati <> '[]'`), "0", "non resta scritto a quali pasti andava");
     uguale(await sql(`select autore from public.inv_movimenti where inventario_id = '${bInv}'`), "account cancellato", "il movimento resta, senza indirizzo");
     uguale(await sql(`select count(*)||' '||count(changed_by) from public.orc_condition_versions where production_id = '${bProd}' and version = 90`), "1 0", "le condizioni restano, senza autore");
   });

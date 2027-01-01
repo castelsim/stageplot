@@ -31,6 +31,8 @@ grep -o "from public\.[a-z_]* where [a-z_]* = p_uid" "$F" | awk '{print $2" "$4}
 done | P
 echo "alter table public.stageplot_projects add column if not exists is_locked boolean, add column if not exists created_at timestamptz default now();" | P
 P < "$F"; P < "$M/0163_condivisi_anteprima.sql"
+echo "create table if not exists public.bgl_pubblico (user_id uuid);" | P
+P < "$(ls "$M"/*_condivisi_inviti.sql)"   # la mail d'invito: la 0168 ne ridefinisce una funzione
 G=$(ls "$M"/*_proposte.sql); [ "$(echo "$G" | wc -l | tr -d " ")" = 1 ] || { echo "migrazione proposte non unica"; exit 1; }
 P < "$G"; P < "$G"      # due volte = idempotente
 # un lotto sopra le proposte: DOPO=<migrazione> PIU=<cartella con tests.sql e prova.ts> (es. supabase/tests/pasti/banco.sh)
@@ -45,6 +47,6 @@ if [ -n "${PIU:-}" ]; then
 fi
 # RITORNO INDIETRO, com'è scritto in testa alla migrazione
 sed -n 's/^--   RITORNO: \(.*;\)$/\1/p' "$G" | P
-echo "do \$t\$ begin assert (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^(prp|account_cancella)_') = 0, 'ritorno: restano funzioni';
+echo "do \$t\$ begin assert (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^(prp_|account_cancella_(passo|scarico)_(proposte|pasti))') = 0, 'ritorno: restano funzioni';
   assert to_regclass('public.stageplot_proposte') is null, 'ritorno: resta la tabella'; end \$t\$;" | P
 echo "PROPOSTE_SQL_OK"

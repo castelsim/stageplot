@@ -56,6 +56,10 @@ const ROTTURE_PASTI = [
   ["un segno non cambia la versione", M8, "set pasti_segnati = v_dopo, versione = x.versione + 1,", "set pasti_segnati = v_dopo,"],
   ["segni senza tetto", M8, "> 40 then", "> 4000 then"],
   ["i segni di chiunque leggibili da chi è entrato", M8, "if f.proname in ('cnd_pasti_solo', 'cnd_pasto_vede') then", "if f.proname in ('cnd_pasti_di', 'cnd_pasti_solo', 'cnd_pasto_vede') then"],
+  ["la mail d'invito non sa di «solo»", M8, "'pasti_solo', c.pasti_solo, 'scade_il'", "'scade_il'"],
+  ["account cancellato: restano scritti i suoi pasti", M8, "where (c.user_id = p_uid or c.email = p_email) and c.pasti_segnati <>", "where c.user_id = p_uid and c.pasti_segnati <>"],
+  ["account cancellato: via i segni di tutti", M8, "where (c.user_id = p_uid or c.email = p_email) and c.pasti_segnati <>", "where c.pasti_segnati <>"],
+  ["il passo dei pasti lo chiama chiunque", M8, "'cnd_pasto_vede', 'account_cancella_passo_pasti') loop", "'cnd_pasto_vede') loop"],
   ["il ritorno indietro lascia i pasti", M8, "set parti = public.cnd_parti(array_remove(parti, 'pasti')), versione", "set versione"],
 ];
 const PASTI = process.env.LOTTO === "pasti", TUTTE = PASTI ? ROTTURE_PASTI : ROTTURE;

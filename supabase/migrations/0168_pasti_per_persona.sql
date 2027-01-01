@@ -3,15 +3,16 @@
 -- «sì, tocco i nomi di chi vede il pasto»: sull'invito «Pasti» ha tre posizioni (spento · solo dove è segnato · tutti). Gli inviti di oggi restano «tutti».
 -- I segni stanno sull'invito (tolto e reinvitato riparte senza), li leggono il proprietario e il filtro (`_shared/condivisi.ts`), mai un altro invitato.
 --
--- ORDINE DI PUBBLICAZIONE: db push, poi le funzioni `condiviso-leggi`, `app-leggi`, `app-scrivi`, `proposte`, e SOLO DOPO l'interruttore.
+-- ORDINE DI PUBBLICAZIONE: db push, poi le funzioni `condiviso-leggi`, `condiviso-invita`, `app-leggi`, `app-scrivi`, `proposte`, e SOLO DOPO l'interruttore.
 -- Una funzione vecchia ignora `pasti_solo` e mostrerebbe tutti i pasti.
 -- ACCENSIONE IN PROVA:  update public.mcp_impostazioni set valore = 2 where chiave = 'condivisi_pasti';
 -- SPEGNERE (non si segnano più nomi; chi è su «solo dove è segnato» ci resta):  update public.mcp_impostazioni set valore = 0 where chiave = 'condivisi_pasti';
 -- Ritorno completo: PRIMA queste righe (a chi era su «solo» si spegne la parte Pasti, mai il contrario), poi si possono ripubblicare le funzioni vecchie.
 -- Le due `update` si rilanciano SUBITO PRIMA di ripubblicare le funzioni vecchie: chi nel frattempo ha riavuto «Pasti» resta segnato come «solo».
--- Le funzioni ridefinite qui (cnd_dati, cnd_anteprima, cnd_miei_per, cnd_miei, cnd_chi, prp_mie) tornano com'erano rilanciando 0163 e 0167.
+-- Le funzioni ridefinite qui (cnd_dati, cnd_anteprima, cnd_miei_per, cnd_miei, cnd_chi, cnd_mail_prenota, prp_mie) tornano com'erano rilanciando 0163, 0166 e 0167.
 --   RITORNO: update public.stageplot_condivisi set stato = 'tolto', versione = versione + 1, chiuso_il = now() where pasti_solo and stato in ('invitato', 'attivo') and public.cnd_parti(array_remove(parti, 'pasti')) is null;
 --   RITORNO: update public.stageplot_condivisi set parti = public.cnd_parti(array_remove(parti, 'pasti')), versione = versione + 1 where pasti_solo and 'pasti' = any(parti) and public.cnd_parti(array_remove(parti, 'pasti')) is not null;
+--   RITORNO: drop function public.account_cancella_passo_pasti(uuid, text);
 --   RITORNO: delete from public.mcp_impostazioni where chiave = 'condivisi_pasti';
 set lock_timeout = '5s';
 
@@ -194,10 +195,47 @@ begin
   return jsonb_build_object('ok', true, 'proposte', v_out);
 end $$;
 
+-- la mail d'invito (0166): anche lì il titolo passa dal filtro, che deve sapere se i pasti si vedono tutti
+create or replace function public.cnd_mail_prenota(p_uid uuid, p_invito uuid)
+returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare c record; v_imp text; v_riga bigint; v_ev jsonb;
+begin
+  select x.id, x.email, x.parti, x.scade_il, x.ancora, x.ancora_gruppo, x.pasti_solo, p.title, p.data, p.id as progetto into c
+    from public.stageplot_condivisi x join public.stageplot_projects p on p.id = x.project_id
+   where x.id = p_invito and p.user_id = p_uid and p.deleted_at is null and x.stato = 'invitato' and x.scade_il > now() and x.email is not null;
+  if not found then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
+  if not public.cnd_mail_attiva_per(p_uid) then return jsonb_build_object('ok', false, 'errore', 'spento'); end if;
+  v_imp := public.cnd_impronta_mail(c.email);
+  perform pg_advisory_xact_lock(hashtextextended('cnd-mail', 0));   -- un invio alla volta: i tetti sono esatti
+  if exists (select 1 from public.stageplot_mail_inviate i where (i.invito = p_invito or (i.titolare = p_uid and i.impronta = v_imp)) and i.esito <> 'fallita' and i.creata_il > now() - interval '10 minutes') then
+    return jsonb_build_object('ok', false, 'errore', 'presto'); end if;
+  -- per account e per sito contano anche i tentativi falliti: ognuno è costato una chiamata
+  if (select count(*) from public.stageplot_mail_inviate i where i.titolare = p_uid and i.creata_il > now() - interval '1 day') >= 20
+     or (select count(*) from public.stageplot_mail_inviate i where i.creata_il > now() - interval '1 day') >= 40 then
+    return jsonb_build_object('ok', false, 'errore', 'troppe'); end if;
+  -- tutto ciò che riguarda chi riceve: una risposta sola. L'indirizzo finisce scritto nella mail: solo segni da indirizzo vero, e niente punti nel «+qualcosa»
+  if split_part(c.email, '@', 1) !~ '^[a-z0-9._+''-]+$' or split_part(c.email, '@', 1) ~ '\+.*\.'
+     or exists (select 1 from public.stageplot_mail_no n where n.impronta = v_imp and (n.titolare is null or n.titolare = p_uid))
+     or (select count(*) from public.stageplot_mail_inviate i where i.impronta = v_imp and i.esito <> 'fallita' and i.creata_il > now() - interval '1 day') >= 3 then
+    return jsonb_build_object('ok', false, 'errore', 'destinatario'); end if;
+  insert into public.stageplot_mail_inviate (invito, titolare, impronta) values (p_invito, p_uid, v_imp) returning id into v_riga;
+  v_ev := public.cnd_evento(public.cnd_scelta(c.data, c.ancora, c.ancora_gruppo) -> 'stato',
+                            (select s.testo from public.stageplot_scheda_sezioni s where s.project_id = c.progetto and s.sezione = 'info'));
+  return jsonb_build_object('ok', true, 'riga', v_riga, 'email', c.email, 'chi', public.cnd_titolare(p_uid), 'titolo', public.cnd_testo(c.title, 120), 'data', v_ev -> 'data',
+    'parti', to_jsonb(c.parti), 'pasti_solo', c.pasti_solo, 'scade_il', c.scade_il, 'basta', public.cnd_mail_codice(v_imp));
+end $$;
+
+-- ═══════════════════════════════════════════════ 3 bis. cancellazione dell'account (la 0165 trova questa dal nome)
+-- i segni dicono a quali pasti andava la persona: escono da ogni suo invito, anche chiuso. Chi era su «solo» ci resta (l'invito si chiude comunque)
+create or replace function public.account_cancella_passo_pasti(p_uid uuid, p_email text)
+returns void language sql volatile security definer set search_path = '' as $$
+  update public.stageplot_condivisi c set pasti_segnati = '[]'::jsonb where (c.user_id = p_uid or c.email = p_email) and c.pasti_segnati <> '[]'::jsonb
+$$;
+
 -- ═══════════════════════════════════════════════ 4. permessi (le funzioni ridefinite tengono i loro)
 do $r$ declare f record; begin
   for f in select p.oid::regprocedure as firma, p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace
-              and p.proname in ('cnd_pasti_attivo_per', 'cnd_pasto_nome', 'cnd_pasto_giorno', 'cnd_pasti_di', 'cnd_pasti_solo', 'cnd_pasto_vede') loop
+              and p.proname in ('cnd_pasti_attivo_per', 'cnd_pasto_nome', 'cnd_pasto_giorno', 'cnd_pasti_di', 'cnd_pasti_solo', 'cnd_pasto_vede', 'account_cancella_passo_pasti') loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.firma);
     if f.proname in ('cnd_pasti_solo', 'cnd_pasto_vede') then execute format('grant execute on function %s to authenticated', f.firma); end if;
   end loop;

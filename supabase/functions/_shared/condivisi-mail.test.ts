@@ -122,6 +122,15 @@ Deno.test("nome e titolo cattivi non portano link né HTML nella mail; senza tit
   assertStringIncludes(s.text, "a vedere un concerto, su stageplot.it.");
 });
 
+Deno.test("«Pasti» solo dove è segnato: il titolo che è un pasto non esce nemmeno nella mail; con «tutti» sì", () => {
+  const cena = { ...DATI, titolo: "Cena di gala ore 20:30", parti: ["pasti"] };
+  for (const d of [mailInvito({ ...cena, pasti_solo: true }, INVITO, "it"), mailInvito({ ...cena, parti: ["orari"] }, INVITO, "it")]) {
+    for (const x of [d.text, d.html, d.subject]) assert(!/Cena|20:30/.test(x), x.slice(0, 300));
+    assertStringIncludes(d.text, "un concerto");
+  }
+  for (const solo of [false, undefined]) assertStringIncludes(mailInvito({ ...cena, pasti_solo: solo }, INVITO, "it").text, "Cena di gala");
+});
+
 Deno.test("«Non scrivermi più»: senza accesso, solo col codice intero; aprire il link non blocca niente", async () => {
   const x = deps();
   assertEquals(await esito(await gestisciInvita(chiedi({ basta: CODICE }, null), x.d)), [200, { ok: true }]);

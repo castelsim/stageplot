@@ -29,7 +29,7 @@ export type MailDeps = {
   env: EnvLike;
   log?: (m: string) => void;
 };
-export type DatiInvito = { email: string; chi: { nome?: unknown; email: string }; titolo?: unknown; data?: unknown; parti?: unknown; scade_il: string; basta: string };
+export type DatiInvito = { email: string; chi: { nome?: unknown; email: string }; titolo?: unknown; data?: unknown; parti?: unknown; pasti_solo?: unknown; scade_il: string; basta: string };
 type Lingua = "it" | "en";
 
 /** Testo di altri dentro una mail nostra. I programmi di posta trasformano in link tutto ciò che somiglia a un dominio, con qualunque estensione: la parola intera se ne va.
@@ -63,7 +63,7 @@ export function mailInvito(d: DatiInvito, invito: string, lingua: Lingua): { sub
   const it = lingua === "it";
   const chi = testoSicuro(d.chi.nome, 40) ?? d.chi.email;
   // il titolo passa prima dal filtro della pagina (soldi, telefoni, codici…), poi perde ciò che può diventare un link
-  const filtrato = titoliPerCollaboratore({ inviti: [{ id: invito, titolo: d.titolo, parti: d.parti }] }) as { inviti: { titolo?: string }[] };
+  const filtrato = titoliPerCollaboratore({ inviti: [{ id: invito, titolo: d.titolo, parti: d.parti, pasti_solo: d.pasti_solo }] }) as { inviti: { titolo?: string }[] };
   const grezzo = filtrato.inviti[0]?.titolo, titolo = grezzo && grezzo !== "Concerto" ? testoSicuro(grezzo, 60) : null;
   const concerto = titolo ? (it ? `«${titolo}»` : `“${titolo}”`) : it ? "un concerto" : "a concert";
   const quando = typeof d.data === "string" && /^\d{4}-\d\d-\d\d$/.test(d.data) ? giorno(d.data + "T12:00:00Z", lingua, true) : "";

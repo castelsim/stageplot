@@ -4,7 +4,7 @@
 -- permessi: elenco chiuso, una funzione nuova senza riga qui è rossa
 do $$
 declare r record; attesi jsonb := '{"cnd_pasti_attivo_per":"", "cnd_pasto_nome":"", "cnd_pasto_giorno":"", "cnd_pasti_di":"", "cnd_pasti_solo":"authenticated", "cnd_pasto_vede":"authenticated",
-  "cnd_dati":"service_role", "cnd_anteprima":"service_role", "cnd_miei_per":"service_role", "cnd_miei":"authenticated", "cnd_chi":"authenticated", "prp_mie":"service_role"}';
+  "account_cancella_passo_pasti":"", "cnd_mail_prenota":"service_role", "cnd_dati":"service_role", "cnd_anteprima":"service_role", "cnd_miei_per":"service_role", "cnd_miei":"authenticated", "cnd_chi":"authenticated", "prp_mie":"service_role"}';
   n integer := 0;
 begin
   for r in select p.proname, coalesce((select string_agg(ru, ',' order by ru) from unnest(array['anon', 'authenticated', 'service_role']) ru where has_function_privilege(ru, p.oid, 'execute')), '') as chi
@@ -104,4 +104,31 @@ begin
   update public.mcp_impostazioni set valore = 0 where chiave = 'condivisi_pasti';
   -- per `dopo.sql`: un invito con la sola parte Pasti lasciato su «solo», che il ritorno indietro deve chiudere
   update public.stageplot_condivisi x set pasti_solo = true where x.id = c2;
+end $$;
+
+-- la mail d'invito sa se i pasti si vedono tutti; chi cancella l'account non lascia scritto a quali pasti andava
+do $$
+declare p uuid := gen_random_uuid(); tit uuid := gen_random_uuid(); col uuid := gen_random_uuid(); alt uuid := gen_random_uuid(); m uuid; c uuid[]; r jsonb; v_solo boolean;
+  segni jsonb := '[{"nome":"cena","giorno":null}]';
+begin
+  insert into auth.users (id, email, email_confirmed_at) values (tit, 'mt@esempio.test', now()), (col, 'mc@esempio.test', now()), (alt, 'ma@esempio.test', now());
+  insert into public.stageplot_projects (id, user_id, title, data) values (p, tit, 'Cena di gala ore 20:30', '{"items":[]}');
+  update public.mcp_impostazioni set valore = 1 where chiave in ('condivisi', 'condivisi_mail');
+  foreach v_solo in array array[true, false] loop
+    insert into public.stageplot_condivisi (project_id, email, livello, parti, stato, pasti_solo) values (p, 'mail' || v_solo || '@esempio.test', 'guarda', '{pasti}', 'invitato', v_solo) returning id into m;
+    r := public.cnd_mail_prenota(tit, m);
+    perform t.ok((r ->> 'ok')::boolean and (r ->> 'pasti_solo')::boolean = v_solo and r ->> 'titolo' is not null, 'mail d''invito con «solo» ' || v_solo || ': ' || r::text);
+  end loop;
+
+  with x as (insert into public.stageplot_condivisi (project_id, email, user_id, livello, parti, stato, pasti_solo, pasti_segnati) values
+      (p, 'mc@esempio.test', col, 'guarda', '{pasti}', 'attivo', true, segni), (p, 'mc@esempio.test', null, 'guarda', '{pasti}', 'scaduto', true, segni), (p, 'ma@esempio.test', alt, 'guarda', '{pasti}', 'attivo', true, segni) returning id)
+    select array_agg(id) into c from x;
+  perform public.account_cancella_passo_pasti(col, null);
+  perform t.ok((select string_agg(case when x.pasti_segnati = '[]' then 'via' else 'resta' end, ' ' order by x.stato, x.email) from public.stageplot_condivisi x where x.id = any (c)) = 'resta via resta', 'passo dei pasti senza indirizzo: solo gli inviti col suo account');
+  perform public.account_cancella_passo_pasti(col, 'mc@esempio.test');
+  perform t.ok((select string_agg(case when x.pasti_segnati = '[]' then 'via' else 'resta' end, ' ' order by x.stato, x.email) from public.stageplot_condivisi x where x.id = any (c)) = 'resta via via', 'passo dei pasti: anche gli inviti al suo indirizzo, mai quelli di un altro');
+  perform t.ok((select bool_and(x.pasti_solo) from public.stageplot_condivisi x where x.id = any (c)), 'passo dei pasti: nessuno passa a «tutti»');
+  delete from public.stageplot_projects where id = p;
+  delete from auth.users where id in (tit, col, alt);
+  update public.mcp_impostazioni set valore = 0 where chiave in ('condivisi', 'condivisi_mail');
 end $$;
