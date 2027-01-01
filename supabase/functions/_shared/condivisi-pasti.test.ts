@@ -555,6 +555,11 @@ Deno.test("ora e posto di un pasto non suo non escono da nessuna parte: orari, n
   via(PRANZO, { convocazioni: orari(riga("10:00", "Prove", "Band", "Palco", "pausa alle 13:00")) }, /alle 13/i);
   via("Pranzo: 12:00\nCena: 18:30", { convocazioni: orari(riga("10:00", "Prove", "", "", "a mezzogiorno pausa")) }, /mezzogiorno/i);
   via("", { logistica: "Dopo le prove si va a pranzo" }, /pranzo/i);
+  via("Zuppetta: 13:00\nCena: 18:30", { convocazioni: orari(riga("15:00", "Prove e zuppetta")) }, /zuppetta/i);
+  assertEquals(cose(vede(CENA, { pasti: "Show cooking: Zeta\nCena: 18:30", convocazioni: orari(riga("14:00", "Show cooking"), riga("21:00", "Concerto")) })), ["Concerto"]);
+  assertEquals(cose(vede(CENA, { pasti: PRANZO, convocazioni: orari(riga("13:00", "Orchestra", "", "Palco"), riga("21:00", "Concerto")) })), ["Concerto"]);   // l'orchestra all'ora del pranzo: può essere il pranzo
+  via("Convivio: 13:00\nCena: 18:30", { convocazioni: orari(riga("10:00", "Prove", "Band", "Palco", "poi convivio")) }, /convivio/i);
+  assertEquals(voci(vede([{ nome: "Cena", giorno: "2027-01-16" }], { pasti: "Cena: Lanterna, 16/01 e 17/01" })), []);   // un pasto solo per due giorni: il segno ne vale uno
   via("Pranzo: 13:00, bar del teatro\nCena: 18:30", { convocazioni: orari(riga("12:45", "Ritrovo", "Band", "Bar del teatro"), riga("13:00", "Intervallo", "", "Teatro")) }, /bar|13:00/i);
   via("Pranzo: 13:00, da Luisa\nCena: 18:30", { convocazioni: orari(riga("12:45", "Ritrovo", "Band", "da Luisa")), logistica: "Navetta: da Luisa al teatro" }, /luisa/i);
   via("", { convocazioni: orari(riga("13:00", "Pranzo", "Band", "Zeta"), riga("12:45", "Navetta", "Band", "a Zeta")), logistica: "Navetta: per il pranzo da Zeta" }, /zeta|13:00|pranzo/i);
