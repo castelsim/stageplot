@@ -1,8 +1,8 @@
 -- I «No» detti prima della 0166: si scrivono le righe già chiuse, si rilancia la migrazione e si guarda chi è rimasto bloccato. Solo dati inventati.
 delete from public.stageplot_mail_no;
-insert into auth.users (id, email, email_confirmed_at) select ('00000000-0000-0000-0000-00000000070' || n)::uuid, 'prima-' || n || '@esempio.test', now() from generate_series(1, 6) n;
-insert into public.stageplot_projects (id, user_id, title, data) select ('10000000-0000-0000-0000-00000000070' || n)::uuid, ('00000000-0000-0000-0000-000000000' || u)::uuid, 'Serata di prova', '{"_doc":1}'::jsonb
-  from (values (1, '611'), (2, '611'), (3, '622')) x(n, u);
+insert into auth.users (id, email, email_confirmed_at) select ('00000000-0000-0000-0000-00000000070' || n)::uuid, 'prima-' || n || '@esempio.test', now() from generate_series(1, 8) n;   -- 7 e 8 sono i titolari
+insert into public.stageplot_projects (id, user_id, title, data) select ('10000000-0000-0000-0000-00000000070' || n)::uuid, ('00000000-0000-0000-0000-00000000070' || u)::uuid, 'Serata di prova', '{"_doc":1}'::jsonb
+  from (values (1, 7), (2, 7), (3, 8)) x(n, u);
 insert into public.stageplot_condivisi (project_id, email, user_id, parti, stato, risposto_il, chiuso_il)
   select ('10000000-0000-0000-0000-00000000070' || p)::uuid, coalesce(m, 'prima-' || n || '@esempio.test'), ('00000000-0000-0000-0000-00000000070' || n)::uuid, '{palco}', s, now() - r * interval '1 day', now() - c * interval '1 day'
     from (values
