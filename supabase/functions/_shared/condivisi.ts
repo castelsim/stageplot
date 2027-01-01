@@ -440,7 +440,7 @@ const cominciaColGiorno = (riga: string) => /^[\s#*_•>|-]*(?:(?:pasti|programm
 const GIORNO_PUNTATO = /(?<![\d:.])(?:(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])(?:\.(?:20)?\d\d)?|(?:1[3-9]|2\d|3[01])-(?:0?[1-9]|1[0-2]))(?![\d:.])/;
 const SETTIMANA = ["domenica|dom|sunday|sun", "lunedi|lun|monday|mon", "martedi|mar|tuesday|tues?", "mercoledi|mer|wednesday|wed", "giovedi|gio|thursday|thu|thurs?", "venerdi|ven|friday|fri", "sabato|sab|saturday|sat"];
 /** «sab 23»: il giorno della settimana con il numero di un altro giorno. */
-const GIORNO_E_NUMERO = new RegExp("(?<!\\p{L})(?:" + SETTIMANA.join("|").replace(/edi\b/g, "ed[iì]") + ")\\.?,?\\s+(\\d{1,2})(?![\\d:./]|\\s*(?:persone|pax|coperti|posti)\\b)", "giu");
+const GIORNO_E_NUMERO = new RegExp("(?<!\\p{L})(?:" + SETTIMANA.join("|").replace(/di\b/g, "d[iì]") + ")\\.?,?\\s+(\\d{1,2})(?![\\d:./]|\\s*(?:persone|pax|coperti|posti)\\b)", "giu");
 /** Le date «gg/mm» di un testo; `null` se c'è un giorno che non si sa leggere. Il giorno della settimana del concerto non dice niente di nuovo. */
 function giorniIn(testo: string, oggi: RegExp | null, casa = ""): Set<string> | null {
   const t = inCifre(pulita(testo)).replace(/(?<!\d)\d{4}-(\d\d)-(\d\d)(?!\d)/g, " $2/$1 "), data = new RegExp(DATA, "g");
@@ -502,6 +502,8 @@ type Segnati = {
   riga: (r: Rec) => boolean;
   /** la riga «Nome: testo» della parte Pasti è quella di un pasto segnato */
   voce: (riga: string, n: number) => boolean;
+  /** di una voce che parla anche di altro, il pezzo che è di certo suo; «» se non si può separare */
+  parte: (testo: string, nome: string) => string;
   /** dentro il testo di un pasto segnato si parla di un altro */
   altro: (testo: string, nome: string, r?: Rec) => boolean;
   /** una riga degli orari che non è un pasto segnato. «si»: è di certo un altro impegno; «copri»: non si sa che cos'è, resta l'ora; «via»: ha qualcosa in comune con un pasto */
@@ -549,7 +551,15 @@ const VAGHE = insieme("via viale piazza sala tavolo tavoli atrio foyer giardino 
   "retro cortile ingresso ufficio terrazza quinte lato angolo fondo destra sinistra sopra sotto fuori dentro oggi stasera mattina pomeriggio sera notte minuti euro quando dove come cosa che non sono sia hanno essere fare fatto serve servono loro noi gli anche ancora sempre ogni molto poco tutto senza oppure " +
   "allergie intolleranze celiaco celiaca celiaci vegano vegana vegani vegetariano vegetariana vegetariani glutine lattosio carne pesce frutta verdura dolce vino birra menu primi secondi contorno insalata sacco buono buoni ticket portare ritirare consegnare pagare chiamare avvisare ricordare prenotazione conferma grazie nota note info dieta diete " + IN_LETTERE.join(" "));
 /** Una voce della logistica con un'ora: se non dice una di queste cose può essere un pasto («Prazno: alle 13 da Zeta»). */
-const DI_LOGISTICA = /\b(parchegg\w*|ztl|custod\w*|access[oi]|ingress[oi]|cancell[oi]|permess[oi]|chiav[ei]|portineria|corrente|furgon[ei]|camion|montacarichi|transenn\w*|camerin[oi]|guardaroba|uscit[ae]|chiusura|apert[oaie]|chius[oaie]|auto|mezzi|strada|autostrada|casello|stazione|aeroporto|volo|taxi|noleggio|materiale|strumenti|tir|parking|vigili)\b/;
+/** Le ore in cui di solito si mangia, dopo il concerto compreso. */
+const DA_PASTO = (o: string) => o >= "11:30" && o <= "15:00" || o >= "18:00";
+/** Una voce della logistica che può essere un pasto: un tavolo o dei posti prenotati, o un'ora da pasto con un nome che non si capisce o con «da Zeta». */
+const forseUnPasto = (et: string, corpo: string, riga: string) => {
+  const t = piega(riga), nome = piega(et || riga), nota = DI_LOGISTICA.test(nome), ore = oreIn(riga).map((o) => /\bsera\b/.test(t) || o[0] < "04:00" ? o.at(-1)! : o[0]);   // «alle 10» è la mattina
+  if (/\btavol[oi] (?:gia )?prenotat/.test(t)) return true;
+  return !IMPEGNO_CERTO.test(nome) && ore.length > 0 && (!nota && (ore.some(DA_PASTO) || /\b(posti|tavol[oi]|prenotat[oaie]|coperti)\b/.test(t)) || ore.some(DA_PASTO) && /(?<!\p{L})[Dd]a(?:l|lla)?\s+(?!(?:Via|Viale|Piazza|Piazzale|Corso|Largo)\s)\p{Lu}/u.test(corpo));
+};
+const DI_LOGISTICA = /\b(service|backline|impiant[oi]|palco|pedan[ae]|generator[ei]|gruppo elettrogeno|runner|fonic[oi]|referent[ei]|antincendio|ambulanza|pianoforte|muletto|bagagli|biglietteri[ae]|bagn[oi]|video|audio|luci|sala|teatro|rumore|silenzio|pioggia|maltempo|parchegg\w*|ztl|custod\w*|access[oi]|ingress[oi]|cancell[oi]|permess[oi]|chiav[ei]|portineria|corrente|furgon[ei]|camion|montacarichi|transenn\w*|camerin[oi]|guardaroba|uscit[ae]|chiusura|apert[oaie]|chius[oaie]|auto|mezzi|strada|autostrada|casello|stazione|aeroporto|volo|taxi|noleggio|materiale|strumenti|tir|parking|vigili)\b/;
 /** Un momento vuoto: alla stessa ora e nello stesso posto di un pasto, è il pasto. */
 const PAUSA = /\b(intervallo|pausa|break|sosta|riposo|ritrovo|appuntamento|incontro)\b/, INTERVALLO = /\b(intervallo|pausa|break|sosta|riposo)\b/;
 const mangiaUnGruppo = (x: unknown) => nominaPasto(x) && fuoriNome(String(x), UN_GRUPPO, "");
@@ -567,12 +577,27 @@ const DI_ALTRI = /\b(prima|poi|dopo|tutti|tutte|invece|mentre|altri|altre|resto|
 type Nascosta = { chi: string; posti: string[]; ore: Set<string>; forse: Set<string> };
 /** «Bar Faro: pranzo orchestra»: il posto può stare al posto del nome. */
 const UN_LOCALE = /\b(bar|osteria|trattoria|pizzeria|ristorante|locanda|mensa|hotel|albergo|agriturismo|malga|pub|birreria|sala|villa|teatro|casa|circolo|caffe|da|dal|dalla|al|alla)\b/;
+/** Dove una frase può passare a un altro posto: la punteggiatura, «o Faro», «/ Faro». */
+const SPEZZA = /(?<=[,;(/+→|])|(?<=\s[-–—])\s|(?<=\.)\s|(?<=\s(?:o|oppure)\s)(?=\p{Lu})/u;
+const O_UN_ALTRO = /(?:\/|\b(?:o|oppure))\s*$/;
+const INDIRIZZO = /\b(via|viale|v le|vicolo|piazza|piazzale|piazzetta|p zza|corso|c so|largo|strada|localita|loc|frazione)\b/;
+const PRECISA = new RegExp(INDIRIZZO.source + "|\\b(vicino|m|davanti|accanto|dietro|fronte|fianco|sopra|sotto|angolo|piedi|minuti|min|km|metri|nome|chiedere|chiedi|tel|sig|signor[ae]?)\\b|\\b(a|di)\\s*$");
+/** Dopo una via: «36000 Borgo del Finto (VI)». Un locale («Bar Faro») no. */
+const PAESE = /^\s*(?!.*(?<!\p{L})(?:[Bb]ar|[Oo]steria|[Tt]rattoria|[Pp]izzeria|[Rr]istorante|[Ll]ocanda|[Hh]otel|[Aa]lbergo|[Pp]ub|[Bb]irreria|[Ee]noteca|[Bb]istrot?|[Tt]averna|[Mm]ensa|[Ss]ala|[Cc]affè|[Dd]a|[Aa]l)(?!\p{L}))(?:\d{5}\s+)?\p{Lu}[\p{L}'’]+(?:\s+(?:(?:di|del|della|dei|sul|in|al)\s+)?\p{Lu}[\p{L}'’]+)*\s*[,;(]?\s*$/u;
+const PIATTO = { test: (w: string, prima: string) => /^(carta|pala|griglia|brace|piastra|spina)$/.test(w) || /^norma$|(ese|ana|ina)$/.test(w) && /\b(pizz\w+|bistecc\w+|risott\w+|past\w+|cotolett\w+|parmigian\w+|insalat\w+|carne|pesce|pollo|cucina|spaghetti|gnocchi)\b/.test(prima) }, MESE = new RegExp("^(?:" + MESI + ")$");
+/** Dice dove, anche senza un nome proprio: «in camerino», «da Bruno», «pizzeria del teatro». */
+const UN_POSTO = /\b(?:in|nel|nella|nei|al|allo|alla|da|dal|dalla|presso)\s+(?!\w+(?:are|ere|ire)\b|sacco\b|volo\b|piedi\b|carta\b)[a-z]{2,}|\b(teatro|camerin[oi]|hotel|mensa|foyer|pizzeria|ristorante|trattoria|osteria|bar)\b/;
+/** Un altro posto è di qualcun altro, o di un altro caso: «per Ugo», «regista: …», «se pieno», «in alternativa». */
+const DI_QUALCUNO = /(?<!\p{L})(?:per|se|chi|regi\p{L}+|signor\p{L}*|sig|poi|noi|loro|alternativa|altrimenti)(?!\p{L})|\p{L}\s*:/iu;
+/** «Ugo al giardino», «i truccatori da…», «sarte all'…»: qualcuno, e dove va. */
+const QUALCUNO_AL = { test: (x: string) => { const m = /^\s*(?:e\s+)?((?:i|gli|le)\s+\p{L}+|\p{L}+).*?(?<!\p{L})(?:all['’]|(?:al|allo|alla|ai|dal|dalla|presso|da(?!\s+\p{L}+(?:are|ere|ire)\b))\s)/iu.exec(x); return !!m && (/\s/.test(m[1]) || BATTESIMO.has(piega(m[1])) || /^(sart[ae]|regist[ai]|regia|\p{L}+(?:tori|isti|iste|trici))$/iu.test(m[1])); } };
 const pezzi = (x: unknown) => String(x ?? "").split(/[,;()·|:]|\s[-–—]\s|\.\s/);
 function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string, logistica = "", pubblico = "", oraConcerto = ""): Segnati {
   const casa = giornoMese(data), settimana = /^\d{4}-\d\d-\d\d$/.test(String(data)) ? SETTIMANA[new Date(data + "T00:00:00Z").getUTCDay()] : "";
   const oggi = settimana ? new RegExp("\\b(" + settimana + ")\\b", "g") : null;
   /* «domenica», «ven»: il giorno più vicino al concerto */
-  const vicini = casa && settimana ? [-3, -2, -1, 1, 2, 3].map((k): [RegExp, string] => { const g = new Date(data + "T00:00:00Z"); g.setUTCDate(g.getUTCDate() + k); return [new RegExp("(?<!\\p{L})(?:" + SETTIMANA[g.getUTCDay()].replace(/edi\b/g, "ed[iì]") + ")(?!\\p{L})\\.?,?(?:\\s+" + g.getUTCDate() + "(?![\\d:./]))?", "giu"), ` ${giornoMese(g.toISOString().slice(0, 10))} `]; }) : [];
+  const vicini = casa && settimana ? [-3, -2, -1, 1, 2, 3].map((k): [RegExp, string] => { const g = new Date(data + "T00:00:00Z"); g.setUTCDate(g.getUTCDate() + k); return [new RegExp("(?<!\\p{L})(?:" + SETTIMANA[g.getUTCDay()].replace(/di\b/g, "d[iì]") + ")(?!\\p{L})\\.?,?(?:\\s+" + g.getUTCDate() + "(?![\\d:./]))?", "giu"), ` ${giornoMese(g.toISOString().slice(0, 10))} `]; }) : [];
+  const primaDelConcerto = (g: string) => { const [a, b] = [g, casa].map((x) => Number(x.slice(3)) * 31 + Number(x.slice(0, 2))); return g === "?" || (a - b + 372) % 372 > 186; };
   const giorni = (t: string) => giorniIn(vicini.reduce((x, [re, g]) => x.replace(re, g), inCifre(pulita(t))), oggi, casa);
   const chiavi = new Set<string>(), segnatiNomi = new Set<string>();
   for (const x of Array.isArray(d.pasti_segnati) ? d.pasti_segnati : []) {
@@ -587,8 +612,8 @@ function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string, log
   const sezione: string[] = []; let sopra = "";
   for (const r of righePasti) {
     const m = voceDi(r), g = giornoDi(giorni(r)), nome = nomePasto(m?.[1] ?? r.replace(/^[-*•#\s]+/, "")), pasto = eUnPasto(nome.replace(GIORNO_A_PAROLE, " ").trim()) && !/^pasti\b/.test(nome) || segnatiNomi.has(nome);
+    if (pasto ? !m?.[2] && g !== "" && (!oreIn(r).length || /[\d:.)h][\s|]*$/.test(r)) : conGiorno(r) || (g !== "" || !!giorni(r)?.size || !!oggi && piega(r).search(oggi) >= 0) && !NON_PASTI.has(nome) && (!m || !!giorni(m[1])?.size || !/\p{L}{3}/u.test((m[2] ?? "").replace(/\b(ore|alle|dalle)\b/gi, " ").replace(new RegExp("(?<!\\p{L})(?:" + (SETTIMANA.join("|") + "|" + MESI).replace(/di\b/g, "d[iì]") + ")(?!\\p{L})", "giu"), " ")))) sopra = g;
     sezione.push(sopra);
-    if (pasto ? !m?.[2] && g !== "" && (!oreIn(r).length || /[\d:.)h][\s|]*$/.test(r)) : g === "" ? conGiorno(r) : conGiorno(r) || !NON_PASTI.has(nome)) { sopra = g; sezione[sezione.length - 1] = g; }
   }
   /* nome di una riga dei Pasti, letta larga (senza due punti, in grassetto, in tabella) */
   const inPasti = righePasti.map((r, n) => {
@@ -597,13 +622,21 @@ function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string, log
     return { n, sciolta: !m, nome: nomePasto(m ? m[1] : testa), resto: m ? m[2] ?? "" : t.slice(testa.length).trim(), testo: t, dieta: DIETA.test(t), giorno: giornoDi(g) || sezione[n], datata: !!g?.size, ore: certe(r.replace(/·\s*\d+(?!\d|[:.]\d)/g, "")) };
   });
   /* il giorno di una riga degli orari: il suo, o quello delle righe sopra; «?» se non vanno d'accordo */
-  const piano = pianoGiornata(orari, { prudente: true }) as Rec[], diRiga = new Map(piano.map((r) => [Number(r.n), r])), sopraOrari: string[] = [], letta = tabellaNota(orari); sopra = "";   // con le colonne in un altro ordine le celle sono scambiate: si guarda la riga intera
+  const piano = pianoGiornata(orari, { prudente: true }) as Rec[], diRiga = new Map(piano.map((r) => [Number(r.n), r])), sopraOrari: string[] = [], certi: string[] = [], letta = tabellaNota(orari); let certo = "", ultimo = "", tardi = ""; sopra = "";   // con le colonne in un altro ordine le celle sono scambiate: si guarda la riga intera
+  const unConcerto = piano.filter((r) => pieno(r.ora) && r.ora === oraConcerto && /\b(concerto|spettacolo|concert|show)\b/.test(piega(String(r.cosa ?? ""))) && !/\bprov[ae]\b/.test(piega(String(r.cosa ?? ""))));
   for (const [n, t] of righeOrari.entries()) {
     const r = diRiga.get(n), celle = t.startsWith("|") ? t.split("|").filter((c) => c.trim()).length : 1, pasto = !!r && (eUnPasto(r.cosa) || segnatiNomi.has(nomeRiga(r)));
     sopraOrari.push(sopra);
     /* dove può stare un giorno che vale anche sotto: l'ora, «Cosa» di un impegno, una riga sola, una nota che comincia così */
     const chi = celle === 1 && (!r || !r.ora) || !letta && !nominaPasto(t) ? t.replace(/\|/g, " ") : r ? [r.quando, pasto && !conGiorno(r.cosa) ? "" : r.cosa, conGiorno(r.appunto) ? r.appunto : ""].filter(pieno).join(" | ") : "", g = giornoDi(giorni(chi));
     if (/^D\d$/.test(chi.trim())) sopra = "?"; else if (g !== "" || conGiorno(chi)) { sopra = g; if (celle === 1 || pieno(r?.quando)) sopraOrari[n] = sopra; }
+    /* Per la riga che ha già ora e posto della voce segnata il giorno di sopra conta solo se è scritto come data o intestazione, non in una nota, e finché le ore non tornano indietro */
+    const scritto = giornoMese(r?.giorno), ora = String(r?.ora || oreIn(String(r?.quando ?? "")).flat()[0] || "");
+    if (scritto !== ultimo) { certo = scritto === casa ? "" : scritto; tardi = ""; } else if (g !== "" && (celle === 1 || pieno(r?.quando) || conGiorno(r?.cosa))) { certo = g; tardi = ""; } else if (ora && ora < tardi && primaDelConcerto(certo)) certo = "";
+    /* il blocco dove c'è il concerto è il giorno del concerto: «15/01 10:00 Montaggio, 18:30 Cena, 21:00 Concerto» */
+    if (r && unConcerto.length === 1 && unConcerto[0] === r && primaDelConcerto(certo)) { const di = certo; for (let k = n - 1; di && k >= 0 && certi[k] === di; k--) if (!giorni(righeOrari[k])?.size) certi[k] = ""; certo = ""; }
+    ultimo = scritto; if (ora) tardi = ora;
+    certi.push(certo);
   }
   const giornoRiga = (r: Rec): string => {
     const g = giornoDi(giorni(righeOrari[r.n as number] ?? "")), su = giornoMese(r.giorno) || sopraOrari[r.n as number] || "";
@@ -638,36 +671,47 @@ function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string, log
   const alloggio = logistica.split("\n").filter((r) => /^(hotel|albergo|pernottament[oi]|alloggi?o?|b&b)$/i.test(voceDi(r.trim())?.[1] ?? "") && !oreIn(r).length && !nominaPasto(r) && !ciboStrano(r));
   const pubbliche = new Set(piega([pubblico, ...alloggio].join(" ")).split(" ").map(radice)), condivide = (a: unknown, b: unknown) => { const z = new Set(piega(String(b ?? "")).split(" ").filter((w) => !comune(w)).map(radice)); return piega(String(a ?? "")).split(" ").some((w) => z.has(radice(w))); };
   const distingue = (w: string) => !comune(w) && !PAROLE_VOCE.has(w) && !NOMINA_PASTO.test(w) && !LUOGO.has(w) && !VAGHE.has(w) && !IMPEGNO_CERTO.test(w) && !IMPEGNO_DEBOLE.has(w) && !pubbliche.has(radice(w));
-  /* «…, la produzione al Faro», «/ 20 Faro»: un secondo posto. Le parole `sue` no; «vicino al Duomo» dice dov'è il suo */
-  const altroPosto = (testo: string, sue: Set<string>) => [...testo.matchAll(/(?<!\p{L})(?:(vicino|davanti|accanto|dietro|fronte|fianco|sopra|sotto|angolo)\s+)?(?:(?:allo|alla|ai|agli|al|dallo|dalla|dai|dal|da|@)\s+|all['’]\s?|(?<![/.:\d])\d{1,2}\s+(?=\p{Lu}))(?:(?:il|lo|la|i|gli|le)\s+)?([\p{L}\d]+)/giu)].some((m) => !m[1] && /^\p{Lu}/u.test(m[2]) && distingue(piega(m[2])) && !sue.has(radice(piega(m[2]))) && !BATTESIMO.has(piega(m[2])) && !new RegExp("^(?:" + MESI + ")$").test(piega(m[2])));
+  /* Un secondo posto dopo il suo («, la produzione al Faro», «o Faro», «regista: Faro»): ogni nome con la maiuscola che non si riconosce, e qualcuno mandato «al…». Le parole `sue` no.
+     Dopo «vicino al», «via», «10 minuti dal», «a nome», «alla» di un piatto la maiuscola precisa il suo */
+  const altroPosto = (testo: string, sue: Set<string>, inizio = true) => testo.split(SPEZZA).some((pezzo, k, tutti) => {
+    if (k > 0 && /[,;(]\s*$/.test(tutti[k - 1]) && INDIRIZZO.test(piega(tutti[k - 1])) && PAESE.test(pezzo)) return false;
+    return QUALCUNO_AL.test(pezzo) && !piega(pezzo).split(" ").some((w) => sue.has(radice(w)))
+      || [...pezzo.matchAll(/(?<![\p{L}\d])\p{Lu}[\p{L}\d]+/gu)].some((m) => {
+        const w = piega(m[0]), prima = pezzo.slice(0, m.index), p = piega(prima);
+        return distingue(w) && !sue.has(radice(w)) && !BATTESIMO.has(w) && !MESE.test(w) && !(inizio && k === 0 && !prima.trim() || /[.!]\s*$/.test(prima)) && !PRECISA.test(p) && !(/\balla$/.test(p.trim()) && PIATTO.test(w, p));
+      });
+  });
+  /* un posto con il suo nome: «Lanterna», «Il Giardino» */
+  const nomina = (x: string) => !INDIRIZZO.test(piega(x)) && !/\b(vicino|minuti|prenotat[oa])\b/i.test(x) && [...x.matchAll(/(?:(?:^|\s)(?:il|lo|la|i|gli|le|al|alla|da|dal|dalla|bar|osteria|trattoria|pizzeria|ristorante)\s+)?(?<!\p{L})\p{Lu}[\p{L}\d]+/giu)].some((m) => { const u = m[0].trim().split(/\s+/), w = piega(u.at(-1)!); return /^\p{Lu}/u.test(u.at(-1)!) && !BATTESIMO.has(w) && !MESE.test(w) && (distingue(w) || u.length > 1); });
   /* la frase del pasto segnato: fino al suo posto e a ciò che lo precisa. Il seguito («; prima tutti da Zeta», «, l'orchestra al Faro») può essere di un altro */
   const suoi = (corpo: string, nome: string): [string, string] => {
-    const p = corpo.split(/(?<=[,;(/+→])|(?<=\s[-–—])\s|(?<=\.)\s/); let k = 0, posto = false; const sue = new Set<string>();
+    const p = corpo.split(SPEZZA); let k = 0, posto = false, nominato = false, generico = false; const sue = new Set<string>();
     for (; k < p.length; k++) {
       const t = piega(p[k]), qui = t.split(" ").filter(distingue);
-      if (posto && p[k - 1].endsWith(";") || (posto || qui.length) && (DI_ALTRI.test(t) || altroChi(p[k], nome)) || posto && altroPosto(p[k], sue)) break;
-      posto ||= qui.length > 0; for (const w of qui) sue.add(radice(w));
+      if (posto && p[k - 1].endsWith(";") || (posto || qui.length) && (DI_ALTRI.test(t) || altroChi(p[k], nome)) || posto && QUALCUNO_AL.test(p[k]) || (nominato || generico && (O_UN_ALTRO.test(p[k - 1]) || DI_QUALCUNO.test(p[k]) || QUALCUNO_AL.test(p[k]) || t.split(" ").some((w) => BATTESIMO.has(w)))) && altroPosto((INDIRIZZO.test(piega(p[k - 1])) ? p[k - 1] : "") + p[k], sue, false)) break;
+      posto ||= qui.length > 0; nominato ||= nomina(p[k]); generico ||= !INDIRIZZO.test(t) && UN_POSTO.test(t);
+      for (const w of qui) sue.add(radice(w));
     }
     return [p.slice(0, k).join(" "), p.slice(k).join(" ")];
   };
   /* La riga degli orari con il nome, l'ora e il posto della voce segnata è la sua, qualunque cosa dicano la nota o i giorni scritti intorno */
   const suaVoce = (r: Rec) => mie.find((x) => {
     const intero = nomeRiga(r), base = nomePasto(r.cosa), chi = String(r.chi ?? ""), in_piu = intero.slice(x.nome.length).trim();
-    if (!x.ore.has(String(r.ora || "")) || inPasti[x.n].giorno !== "" && inPasti[x.n].giorno !== casa || giornoDi(giorni([r.quando, r.cosa].filter(pieno).join(" "))) !== "" || pieno(r.dove) && !condivide(r.dove, suoi(x.corpo, x.nome)[0])) return false;
+    if (!x.ore.has(String(r.ora || "")) || inPasti[x.n].giorno !== "" && inPasti[x.n].giorno !== casa || (certi[r.n as number] || giornoDi(giorni([r.quando, r.cosa].filter(pieno).join(" ")))) !== "" || pieno(r.dove) && !condivide(r.dove, suoi(x.corpo, x.nome)[0])) return false;
     /* «Cena leggera», «Cena | Ugo, Marta», «Cena | Tutti i musicisti»: se ora e posto sono i suoi è la «Cena» */
     return intero === x.nome || base === x.nome && (soloNomi(chi).si && !altroChi(chi, "") || /^tutt[ie]\b/i.test(chi.trim())) || intero.startsWith(x.nome + " ") && !nomi.has(intero) && !altroChi(in_piu, "") && !fuoriNome(in_piu, OCCASIONE, "") && !/\d/.test(in_piu);
   });
   /* «Cena» all'ora che nei Pasti è di «Cena orchestra», non segnata: è quella */
-  const oraDiUnAltro = (nome: string, ora: string) => inPasti.some((x) => (x.nome.startsWith(nome + " ") && !segnatiNomi.has(x.nome) || x.nome === nome && x.sciolta) && x.ore.has(ora)) && !inPasti.some((x) => x.nome === nome && !x.sciolta && x.ore.has(ora));
+  const oraDiUnAltro = (nome: string, ora: string) => inPasti.some((x) => (x.nome.startsWith(nome + " ") && !segnatiNomi.has(x.nome) || x.nome === nome && x.sciolta && altroChi(x.testo, nome)) && x.ore.has(ora)) && !inPasti.some((x) => x.nome === nome && !x.sciolta && x.ore.has(ora));
   const altroveEdOra = (r: Rec, nome: string, ora: string) => { const m = mie.filter((x) => x.nome === nome); return pieno(r.dove) && ora !== "" && m.length > 0 && m.every((x) => x.ore.size > 0 && !x.ore.has(ora) && suoi(x.corpo, nome)[0].split(" ").some((w) => distingue(piega(w))) && !condivide(r.dove, x.corpo)); };
   const riga = (r: Rec) => {
     const sua = suaVoce(r), nome = nomeRiga(r), ora = String(r.ora || r.ord || "");
     const dentro = [r.cosa, r.dove, ...(sua ? [] : [r.appunto, ...(Array.isArray(r.extra) ? r.extra : [])])].map((x) => String(x ?? "")).join(" | ").replace(/(\d{1,2}[:.]\d\d)\s?\/\s?\d{1,2}[:.]\d\d/g, (t, da) => da === ora ? da : t);   // «18:30/19:30» è la sua fascia
     if (altroChi(dentro, nome) || oreIn(dentro).some((o) => !o.includes(ora) && !o.includes(String(r.fine))) || oraDiUnAltro(nome, ora) || altroveEdOra(r, nome, ora)) return false;
-    if (sua) return piano.filter((x) => suaVoce(x) === sua).length === 1;
+    if (sua) return true;
     /* «sab 18:30»: l'ora è incerta, ma se il giorno è quello del concerto non c'è dubbio su quale pasto sia */
     const quando = pieno(r.quando) ? piega(inCifre(String(r.quando))) : "", giorno = giornoRiga(r);
-    if (giorno === "?" || quando && !/^[\d ]+$/.test((oggi ? quando.replace(oggi, " ") : quando).trim())) return false;
+    if (quando && !/^[\d ]+$/.test((oggi ? quando.replace(oggi, " ") : quando).trim())) return false;
     /* il segno senza data vale per la riga del giorno del concerto, se nei Pasti quel pasto non porta la sua data */
     return segnato(giorno, nome, (giorno === "" || giorno === casa) && !datate.has(casa + "|" + nome)) || giorno === "" && !doppio(nome, "") && chiavi.has(casa + "|" + nome);
   };
@@ -680,14 +724,15 @@ function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string, log
     ...piano.filter((r, k) => (eUnPasto(r.cosa) || eUnPasto(r.chi) && !IMPEGNO_CERTO.test(piega(String(r.cosa ?? ""))) || nomi.has(inOrari[k].nome) && ha(inOrari[k].nome, daNome)) && !riga(r)).map((r) => ({ chi: `${r.cosa ?? ""} ${r.chi ?? ""}`, posti: [r.cosa, r.dove, r.appunto].flatMap(pezzi), ore: new Set([String(r.ora || "")].filter(Boolean)), forse: new Set(oreIn([r.quando, r.cosa, r.appunto].join(" | ")).flat()) })),
     ...logistica.split("\n").filter((r) => eUnPasto(voceDi(r.trim())?.[1])).map((r) => ({ chi: r, posti: pezzi(voceDi(r.trim())![2]), ore: certe(r), forse: new Set<string>() })),
   ];
-  let parole = new Set<string>(), nomiPosto = new Set<string>(), frasi: string[] = [], comuni: string[] = [], ore = new Set<string>(), forse = new Set<string>();
+  let parole = new Set<string>(), nomiPosto = new Set<string>(), frasi: string[] = [], comuni: string[] = [], interi: string[] = [], ore = new Set<string>(), forse = new Set<string>();
   const raccogli = () => {
     const posti = altrui.flatMap((x) => x.posti).map(piega), tutte = posti.flatMap((p) => p.split(" ")).filter(distingue);
     parole = new Set(tutte.filter((w) => !BATTESIMO.has(w)).map(radice)); nomiPosto = new Set(tutte.filter((w) => BATTESIMO.has(w)));
     /* «bar del teatro», «bar 51»: nessuna parola lo distingue, tutte insieme sì */
     frasi = posti.map((p) => p.replace(/^(?:(?:ore|alle|h|da|dal|dalla|al|alla|in|nel|nella|presso|\d+) )+/, "")).filter((p) => { const ws = p.split(" "), n = ws.filter((w) => !comune(w)); return n.some((w) => !pubbliche.has(radice(w))) && (n.length > 1 || /\d/.test(p) && LUOGO.has(ws[0])); });
     /* «Il Giardino», «Al Ponte», «da Lu»: parole di tutti che con la maiuscola sono un locale. Valgono dopo «al», «da» o da sole dove si scrive un posto */
-    comuni = altrui.flatMap((x) => x.posti).map((p) => p.trim().replace(/^(?:(?:il|lo|la|i|gli|le|al|allo|alla|ai|agli|da|dal|dalla)\s+)+/i, "")).filter((p) => /^\p{Lu}/u.test(p)).map(piega).filter((p) => { const ws = p.split(" "); return p.length > 1 && ws.length < 4 && !ws.some(distingue) && !ws.every((w) => IN_TEATRO.has(w) || w === "tutti" || pubbliche.has(radice(w))) && !nominaPasto(p) && !altroChi(p, ""); });
+    comuni = altrui.flatMap((x) => x.posti).map((p) => p.replace(/["«»“”]/g, " ").replace(/^.*(?<!\p{L})(?:il|lo|la|i|gli|le|al|alla|da|dal|dalla)\s+(?=\p{Lu}[\p{L}\s]*$)/iu, "").trim().replace(/^(?:(?:il|lo|la|i|gli|le|al|allo|alla|ai|agli|da|dal|dalla|bar|osteria|trattoria|pizzeria|ristorante|locanda|hotel|albergo|agriturismo|birreria|caffè)\s+)+/i, "")).filter((p) => /^\p{Lu}/u.test(p)).filter((x) => { const p = piega(x); const ws = p.split(" "); return p.length > 1 && ws.length < 4 && !ws.some(distingue) && !ws.every((w) => IN_TEATRO.has(w) || w === "tutti" || pubbliche.has(radice(w))) && !nominaPasto(p) && !altroChi(p, ""); });
+    interi = comuni; comuni = comuni.map(piega);
     ore = new Set(altrui.flatMap((x) => [...x.ore])); forse = new Set(altrui.flatMap((x) => [...x.forse, ...x.ore]));
   };
   raccogli();
@@ -699,6 +744,7 @@ function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string, log
     const mia = new Set(piega(libere).split(" ").map(radice)), t = ` ${piega(String(x ?? ""))} `;
     return t.trim().split(" ").some((w, k, ws) => !mia.has(radice(w)) && (parole.has(radice(w)) && (!brano || dopoUn(ws.slice(0, k))) || nomiPosto.has(w) && (nome || /^(da|dal|dalla)$/.test(ws[k - 1] ?? ""))))
       || [...nomiAltrui, ...frasi].some((n) => t.includes(` ${n} `) && !n.split(" ").every((w) => comune(w) || mia.has(radice(w))))
+      || !brano && interi.some((p) => !piega(p).split(" ").every((w) => mia.has(radice(w))) && new RegExp("(?<!\\p{L})(?:il|lo|la|i|gli|le)\\s+" + p.replace(/[^\p{L}\d\s]/gu, ".") + "(?!\\p{L})", "u").test(String(x ?? "").replace(/(?<!\p{L})(?:Il|Lo|La|I|Gli|Le)(?=\s)/gu, (a) => a.toLowerCase())))   // «tutti Il Giardino»: l'articolo e la maiuscola
       || comuni.some((p) => !p.split(" ").every((w) => mia.has(radice(w))) && (new RegExp(" (?:da|dal|dallo|dalla|dai|al|allo|alla|ai|agli|all)(?: (?:il|lo|la|i|gli|le))? " + p + " ").test(t) || nome && t.trim().replace(/^(?:il|lo|la|i|gli|le) /, "") === p));
   };
   const racconta = (x: unknown, nome = false, brano = false) => pieno(x) && (nelPosto(x, nome, "", brano) || oreIn(String(x)).flat().some((o) => forse.has(o)));
@@ -706,8 +752,16 @@ function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string, log
   const suoDove = (r?: Rec) => { const nome = r ? nomeRiga(r) : ""; return r && (mie.some((x) => x.nome === nome && x.ore.has(String(r.ora || ""))) || !inPasti.some((x) => x.nome === nome)) ? String(r.dove ?? "") : ""; };
   const altro = (t: string, nome: string, r?: Rec) => {
     const libere = [nome, ...mie.filter((x) => x.nome === nome).map((x) => suoi(x.corpo, nome)[0]), suoDove(r)].join(" "), sue = new Set(piega(libere).split(" ").map(radice));
-    return altroChi(t, nome) || oreIn(t).length > 1 || fuoriNome(t, OCCASIONE, nome) || nelPosto(t, false, libere) || altroPosto(t, sue) || ALTRO_TURNO.test(piega(t))
+    return altroChi(t, nome) || oreIn(t).length > 1 || !!r && oreIn(t.replace(NON_QUANDO, " ")).some((o) => !o.includes(String(r.ora || r.ord || "")) && !o.includes(String(r.fine))) || fuoriNome(t, OCCASIONE, nome) || nelPosto(t, false, libere) || altroPosto(t, sue) || ALTRO_TURNO.test(piega(t))
       || piega(t).split(" ").some((w) => daNome.has(radice(w)) && !sue.has(radice(w))) || [...nomi].some((n) => ` ${piega(t)} `.includes(` ${n} `) && !n.split(" ").every((w) => comune(w) || sue.has(radice(w))));
+  };
+  /* Quando di troppo c'è solo un altro nome («Lanterna, Conto separato», «…, in alternativa Faro») si legge fin lì. Se il seguito parla di altra gente, di un'altra ora o di «prima e poi» si copre tutto */
+  const parte = (corpo: string, nome: string) => {
+    const resto = suoi(corpo, nome)[1], p = corpo.split(SPEZZA); let k = p.findIndex((x) => nomina(x)) + 1;
+    if (!resto.trim() || !k || altroChi(resto, nome) || DI_ALTRI.test(piega(resto)) || oreIn(resto).length || ALTRO_TURNO.test(piega(resto)) || fuoriNome(resto, OCCASIONE, nome) || O_UN_ALTRO.test(p[k - 1])) return "";
+    while (k < p.length && (INDIRIZZO.test(piega(p[k])) && p[k].split(/\s+/).length < 7 || INDIRIZZO.test(piega(p[k - 1])) && PAESE.test(p[k]))) k++;
+    const t = p.slice(0, k).join(" ").replace(/[\s,;:(/+→–—-]+$/, "");
+    return DI_QUALCUNO.test(t) || QUALCUNO_AL.test(t.replace(/^.*\d\s*,?\s*/, "")) || piega(t).split(" ").some((w) => BATTESIMO.has(w)) || altro(t, nome) ? "" : t;
   };
   /* ciò che la riga segnata racconta di altri è segreto anche lui */
   for (const x of mie) if (altro(x.corpo, x.nome)) { const resto = suoi(x.corpo, x.nome)[1]; altrui.push({ chi: resto, posti: pezzi(resto), ore: new Set(), forse: new Set(oreIn(resto).flat()) }); }
@@ -723,13 +777,17 @@ function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string, log
     return ws.length > 0 && !oraSua && ws.every((w) => IMPEGNO_DEBOLE.has(w) || comune(w)) && ws.some((w) => IMPEGNO_DEBOLE.has(w) || gruppo(w));
   };
   return {
-    riga, voce, altro: (t, nome, r) => altro(t, r ? nomeRiga(r) : nome, r),
+    riga, voce, parte, altro: (t, nome, r) => altro(t, r ? nomeRiga(r) : nome, r),
     altra: (r, sicura) => {
       const celle = [r.cosa, r.chi, r.dove, r.appunto, ...(Array.isArray(r.extra) ? r.extra : [])], ora = String(r.ora || r.ord || ""), oraSua = ore.has(ora), suoPosto = celle.some((x) => nelPosto(x)), cosa = piega(String(r.cosa ?? ""));
       const certo = sicura && !ha(r.cosa, daNome) && certa(r, forse.has(ora));
       /* mentre i solisti mangiano il coro prova: alla stessa ora, ma è altra gente */
-      const gente = (x: string) => { const sezioni = [...piega(x).matchAll(SEZIONI)].map((m) => radice(m[0])); return [...piega(x).matchAll(UN_GRUPPO), ...piega(x).matchAll(ALTRA_GENTE)].map((m) => radice(m[0])).concat(sezioni, sezioni.length ? [radice("orchestra")] : []); }, suoi = gente(String(r.cosa ?? ""));
-      const altraGente = suoi.length > 0 && !suoPosto && altrui.every((x) => { if (!x.ore.has(ora)) return true; const g = gente(x.chi); return g.length > 0 && !g.some((w) => suoi.includes(w) || TUTTA_LA_GENTE.has(w)); });
+      const gente = (x: string) => { const t = piega(x), tutti = (re: RegExp) => [...t.matchAll(re)].map((m) => radice(m[0])); return { g: [...tutti(UN_GRUPPO), ...tutti(ALTRA_GENTE)], s: tutti(SEZIONI) }; }, io = gente(String(r.cosa ?? "")), ORCHESTRA = radice("orchestra");
+      const altraGente = io.g.length + io.s.length > 0 && !suoPosto && altrui.every((x) => {
+        if (!x.ore.has(ora)) return true;
+        const { g, s } = gente(x.chi);   // «Violini» sta con «Orchestra», non con «Ottoni»
+        return g.length + s.length > 0 && !g.some((w) => io.g.includes(w) || TUTTA_LA_GENTE.has(w)) && !(s.length && io.g.includes(ORCHESTRA)) && !(io.s.length && g.includes(ORCHESTRA));
+      });
       if (oraSua && (suoPosto || INTERVALLO.test(cosa)) || doveUguale(r) && !(certo && !PAUSA.test(cosa) && !parlaDiCibo(r.cosa)) || (nominaPasto(r.chi) || ha(r.chi, daNome, oraSua || suoPosto ? undefined : BATTESIMO)) && (oraSua || suoPosto)) return "via";
       if (sicura && (racconta(r.cosa) || oraSua && PAUSA.test(cosa))) return "copri";   // «13:00 | Ritrovo»: può essere quello per il pranzo, ma chi lo perde arriva tardi
       if (certo) return "si";
@@ -949,7 +1007,7 @@ export function vociPerCollaboratore(testo: string, nomi: boolean, chiedi: strin
     /* «Pasti» spento: la voce di un pasto non compare; altrove un pasto con la sua ora copre il testo */
     /* «solo dove è segnato»: nei Pasti esce solo il pasto segnato, e il suo testo non racconta altri pasti; altrove un nome della parte Pasti è un pasto */
     const altrui = !!segni && !segni.voce(riga, n) || !!fuori && fuori.pasto(riga);
-    const cibo = !conPasti && eUnPasto(et || t), vieta = !conPasti && pastoConOra(t) || !nomi && nominaPersona(t) || !!segni && segni.altro(corpo, nomePasto(et)) || !!fuori && (ciboStrano(riga) || oreIn(riga).length > 0 && !IMPEGNO_CERTO.test(piega(riga)) && !DI_LOGISTICA.test(piega(riga)) || fuori.nomina(riga) || fuori.racconta(riga, true) || nominaPasto(t));
+    const cibo = !conPasti && eUnPasto(et || t), vieta = !conPasti && pastoConOra(t) || !nomi && nominaPersona(t) || !!segni && segni.altro(corpo, nomePasto(et)) || !!fuori && (ciboStrano(riga) || forseUnPasto(et, corpo, riga) || fuori.nomina(riga) || fuori.racconta(riga, true) || nominaPasto(t));
     const ok = !argomento && !cibo && pulito(t.replace(/(\d): /, "$1 - "), 500, dove) !== null && (!et || pulito(et, 60, dove) !== null) && (!corpo || pulito(corpo, 500, dove) !== null);
     if (blocco) {
       const fuori: boolean = !ok || !nota || soloGruppo(et) ? false : rango > 0 ? !blocco.rango || rango <= blocco.rango : blocco.rango > 0 ? false
@@ -966,6 +1024,8 @@ export function vociPerCollaboratore(testo: string, nomi: boolean, chiedi: strin
     const persona = !nomi && (et ? !nota || !!corpo && (soloGruppo(et) || elenco.si && !eLuogo(et, elenco.n) && !LOCALE.test(corpo)) : !!celle || !PAROLE_VOCE.has(parole(t)[0] ?? "") || (parole(t)[0] ?? "").length < 4 || /\s["'«(]?[A-ZÀ-Ý]/.test(t));
     if (ok && !blocco && !persona && !vieta) { if (tolto) conto.n++; const o: Rec = { testo: corpo ? pulito(corpo, 500, dove)! : "" }; if (et) o.etichetta = pulito(et, 60, dove)!; righe?.push(n); out.push(o); continue; }
     conto.n++;
+    const parte = segni && ok && !blocco && !persona && et && !(!conPasti && pastoConOra(t)) && !(!nomi && nominaPersona(t)) ? segni.parte(corpo, nomePasto(et)) : "";
+    if (parte) { righe?.push(n); out.push({ testo: pulito(parte, 500, dove)! + " · " + chiedi, etichetta: pulito(et, 60, dove)! }); continue; }
     const o: Rec = { testo: chiedi, nascosta: true }; if (nota) o.etichetta = et;
     righe?.push(n); out.push(o);
   }
