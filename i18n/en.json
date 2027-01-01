@@ -691,6 +691,7 @@
   "conflitto.copiaFattaProduzione": "Done: the stage is in Restore points. Before reloading, save the entry still open in Production.",
   "spazio.comeFare": "To make room, delete a restore point you don't need: File, “My projects…”, “Restore points…”.",
   "spazio.salvatoOnline": "✓ Saved online.",
+  "spazio.quasiPieno": "This browser's storage is almost full: space was freed to save your work. Projects saved online are unchanged.",
   "spazio.pienoSenzaRete": "This browser's storage is full and your work isn't online yet. Keep the page open until you see “Saved online”.",
   "uscita.nomePunto": "Changes not saved online {ora}",
   "recupero.titolo": "Unsaved changes to “{titolo}”",
