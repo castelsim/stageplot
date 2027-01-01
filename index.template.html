@@ -10897,7 +10897,7 @@ function puntiEscono(esce){
 /* togli dall'elenco i punti con `uid` scaduti o di un altro account, e le copie da parte che il proprietario ha visto da 14 giorni */
 function purgaPuntiAccount(uidAttuale){
   try{
-    daParteChiavi().forEach(function(k){ var t=daParteTesta(k); if(t && +t.visto>0 && puntoScaduto(daParteLeggi(k))) localStorage.removeItem(k); });
+    daParteTogli(daParteChiavi().filter(function(k){ var t=daParteTesta(k); return !!t && +t.visto>0 && puntoScaduto(daParteLeggi(k)); }),"");
     return puntiEscono(function(v){ return !!(v && v.uid) && (puntoScaduto(v) || !!(uidAttuale && v.uid!==uidAttuale)); });
   }catch(e){ return 0; }
 }
@@ -46531,13 +46531,13 @@ function loadVersions(){ try{ return JSON.parse(localStorage.getItem(VER_KEY)||'
 /* BROWSER PIENO: le copie da parte escono PER PRIME, tutte insieme, e non tornano. Basta una scrittura qualunque che non entra (documento, punto, planimetria,
    prova del margine, sessione): da lì il browser è come se non ci fossero mai state e vale il codice di sempre (faiPosto, saveVersion), che di loro non sa
    niente. L'aggancio sta sul browser e non nelle funzioni: nessuna scrittura lo può saltare. Con loro escono le planimetrie rimaste solo per loro (`sola`). */
-function daParteVia(valore){
-  var ks=daParteChiavi(); if(!ks.length) return false;
+function daParteVia(valore){ var ks=daParteChiavi(); daParteTogli(ks,valore); return ks.length>0; }
+/* con la copia se ne va la planimetria che la spazzata aveva lasciato solo per lei: se restasse, occuperebbe posto senza servire a nessuno */
+function daParteTogli(ks,valore){
   var piante=ks.map(daParteTesta).filter(function(t){ return t && +t.sola>0; }).map(function(t){ return String(t.venueKey); });
   ks.forEach(function(k){ localStorage.removeItem(k); });
   var sig=venueImageBundleSig(), citate=[localStorage.getItem(LS_KEY),localStorage.getItem(VER_KEY),valore,venuePersistedKey,sig&&venueStorageKey(sig)].join(" ");
-  piante.forEach(function(k){ if(k.indexOf(LS_KEY_VENUE+".")===0 && citate.indexOf(k)<0) localStorage.removeItem(k); });
-  return true;
+  piante.forEach(function(k){ if(k.indexOf(LS_KEY_VENUE+".")===0 && citate.indexOf(k)<0 && !daParteTiene(k)) localStorage.removeItem(k); });
 }
 function daParteAggancia(memoria){
   var scrivi=memoria.setItem;
@@ -46764,11 +46764,11 @@ function saveNamedVersion(nome){
 /* le righe del pannello: l'identità del punto presa quando si disegna, cercata di nuovo al clic (SR-06) */
 var versRighe={};
 function rigaElimina(n){ var vs=puntiTutti(), i=trovaPunto(vs,versRighe[n]); if(i<0){ puntoSparito(); return; }
-  daParteInUso=null; if(vs[i].uid) try{ localStorage.removeItem(vs[i].daParte||daParteChiave(vs[i])); }catch(e){}   /* se sta nell'elenco può avere anche la copia da parte */
+  var k=vs[i].uid && (vs[i].daParte||daParteChiave(vs[i])); if(daParteInUso && daParteInUso.daParte===k) daParteInUso=null; if(k) try{ localStorage.removeItem(k); }catch(e){}   /* se sta nell'elenco può avere anche la copia da parte */
   deleteVersion(vs[i].daParte ? -1 : i); }
 /* un punto di un ALTRO progetto online passa da «Riprendi», che prima apre quel progetto: sopra quello aperto ne nascerebbe un doppione */
 function rigaRipristina(n){ var i=trovaPunto(puntiTutti(),versRighe[n]); if(i<0){ puntoSparito(); return; }
-  var v=puntiTutti()[i], C=window.__cloud; daParteInUso=v.daParte ? v : null; if(v.daParte && v.venueKey) v.pianta=localStorage.getItem(v.venueKey);
+  var v=puntiTutti()[i], C=window.__cloud; if(v.daParte){ daParteInUso=v; if(v.venueKey) v.pianta=localStorage.getItem(v.venueKey)||v.pianta; }
   if(v.cloudId && puntoVisibile(v) && C && C.user && C.user() && C.currentId()!==v.cloudId) recuperoRiprendi(i); else restoreVersion(i); }
 function deleteVersion(idx){
   var vs=loadVersions();   /* -1 = era una copia da parte: l'elenco non cambia */
@@ -46876,7 +46876,7 @@ function restoreVersion(idx,onFatto,avviso,diretto){
       title:planimetriaCambiata ? uiT("ripristino.chiediPlanimetria",{nome:nomePuntoRip}) : chiedi,
       message:(planimetriaCambiata || avviso || avvisoPiante) ? [avviso||"", planimetriaCambiata ? uiT("ripristino.planimetriaCambiata") : "", avvisoPiante, (avvisoPiante && !hasMeaningfulDocument()) ? "" : uiT("ripristino.punto")].filter(Boolean).join(" ") : uiT("ripristino.punto"),
       confirmText:uiT("ripristino.bottone"), cancelText:uiT("ripristino.annulla")},function(){
-      daParteInUso=null;
+      if(vs[idx].daParte) daParteInUso=null;
       if(sameCloud) unisciChiaviCondivisione(prepared.extra, DOC_EXTRA);   /* link fisso (25/11): tornare indietro non spegne i link già mandati */
       var adesso=(mancano.length && quiStesso) ? pianteDiAdesso() : null;   /* presa ora, non prima della conferma */
       activatePreparedProject(prepared,{keepCloud:sameCloud,persist:false,autosave:false});

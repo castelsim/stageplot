@@ -66,6 +66,28 @@ test("la pagina di ritorno toglie il token dall'indirizzo e consuma la richiesta
   assert.ok(html.indexOf("avvio.js") < html.indexOf("ritorno.js"));
 });
 
+test("browser pieno: le copie nascoste dell'editor lasciano il posto alla sessione, con le planimetrie tenute solo per loro", () => {
+  const js = leggi("accedi/google/ritorno.js"), copia = (sola, k) => JSON.stringify({ visto: 0, sola, venueKey: k }) + "\n{}";
+  const prova = (codice) => {
+    const m = new Map(), P = "stageplot_v1_venue.";
+    class Storage { getItem(k) { return this.m.has(k) ? this.m.get(k) : null; } removeItem(k) { this.m.delete(k); delete this[k]; }
+      setItem(k, v) { if (this.q && [...this.m].reduce((n, [a, b]) => n + a.length + b.length, k.length + v.length) > this.q) throw new Error("quota"); this.m.set(k, v); this[k] = v; } }
+    const nuova = () => { const s = new Storage(); for (const k of ["m", "q"]) Object.defineProperty(s, k, { value: k === "m" ? new Map() : 0, writable: true, enumerable: false }); return s; };
+    const ls = nuova(), ss = nuova(); ls.m = m;
+    vm.runInNewContext(codice, { Storage, localStorage: ls, sessionStorage: ss, window: {}, location: { hash: "", pathname: "/" }, history: { replaceState() {} }, document: { getElementById: () => ({ appendChild() {} }), createElement: () => ({ addEventListener() {} }) }, console });
+    [["stageplot_v1", P + "aperta"], ["stageplot_versions", P + "punto"], [P + "aperta", "x"], [P + "punto", "x"], [P + "sola", "x"], [P + "altra", "x"], ["sp_daparte_a_1", copia(5, P + "sola")], ["sp_daparte_a_2", copia(5, P + "punto")], ["sp_daparte_b_3", copia(0, P + "altra")], ["sp_daparte_b_4", "rovinata"]].forEach(([k, v]) => ls.setItem(k, v));
+    ss.q = 1; assert.throws(() => ss.setItem("k", "vvv"), /quota/); assert.equal(m.size, 10, "sessionStorage pieno non tocca le copie");
+    ls.q = [...m].reduce((n, [a, b]) => n + a.length + b.length, 0) + 5; ls.setItem("sb-sessione", "s".repeat(60));
+    assert.deepEqual([...m.keys()], ["stageplot_v1", "stageplot_versions", P + "aperta", P + "punto", P + "altra", "sb-sessione"]);
+    ls.q = 10; assert.throws(() => ls.setItem("troppo", "s".repeat(60)), /quota/, "senza copie l'errore è quello di sempre");
+  };
+  prova(js);
+  for (const [da, a] of [["|| !copieVia()) throw e;", "|| true) throw e;"], ["this !== localStorage || ", ""], [" && citate.indexOf(k) < 0", ""], ["if (+t.sola > 0) ", ""], ["piante.forEach(", "[].forEach("]]) {
+    assert.equal(js.split(da).length, 2, da); assert.throws(() => prova(js.replace(da, a)), undefined, "la mutazione sopravvive: " + da);
+  }
+  assert.ok(js.indexOf("Storage.prototype.setItem = ") < js.indexOf("var sb = client();\n  if (!sb) { errore(\"rete\", esito.back)"), "l'aggancio c'è prima dell'accesso");
+});
+
 test("editor, consulenza e Orchestre partono dal nuovo accesso, con il login di prima come riserva", () => {
   const editor = leggi("index.template.html");
   assert.match(editor, /<script defer src="\/accedi\/google\/avvio\.js"><\/script>/);
