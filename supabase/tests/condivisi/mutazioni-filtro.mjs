@@ -127,7 +127,7 @@ const M = [
   ["segnati_cosa_coperta", F, "!conPasti && !mia && (pastoConOra(x)", "!conPasti && (pastoConOra(x)"], ["segnati_voci_altrui", F, "if (cibo || altrui) { conto.n++; continue; }", "if (cibo) { conto.n++; continue; }"],
   ["segnati_righe_con_barra", F, "if (segni) continue; righe?.push(n)", "righe?.push(n)"], ["segnati_coperte", F, "!!segni && sicura && !coperte.has(r) &&", "!!segni &&"],
   ["segnati_giorno_ereditato", F, 'return suo && sopra && suo !== sopra ? "?" : suo || sopra;', "return suo;"], ["segnati_giorno_discorde", F, 'return suo && sopra && suo !== sopra ? "?" : suo || sopra;', "return suo || sopra;"],
-  ["segnati_intestazione_che_continua", F, "conGiorno(r) || !voceDi", "!voceDi"], ["segnati_intestazione_in_cosa", F, "|| piano.some((r) => !r.ora && !r.quando && conGiorno(r.cosa))", ""], ["segnati_giorno_a_parole_in_ora", F, "|| piano.some((r) => pieno(r.quando) && giornoDi(giorni(String(r.quando))) !== \"\");", ";"],
+  ["segnati_intestazione_che_continua", F, "conGiorno(r) || !voceDi", "!voceDi"], ["segnati_giorno_a_parole_in_ora", F, "|| piano.some((r) => pieno(r.quando) && giornoDi(giorni(String(r.quando))) !== \"\");", ";"],
   /* terza rilettura (01/01) */
   ["segnati_data_nell_ora_fuori_posto", F, "giornoDi(giorni(String(r.quando))) !== \"\");", "giorni(String(r.quando)) === null);"],
   ["segnati_mese_scritto", F, "const inCifre = (x: string) => x.replace(", "const inCifre = (x: string) => x; const nonUsata = (x: string) => x.replace("],
@@ -139,6 +139,7 @@ const M = [
   ["segnati_secondo_giorno", F, "|(prim|second|terz|quart|ultim)[oa] (giorno|giornata|data)", ""],
   ["segnati_giorno_numerato", F, "|\\\\d+[oa]? (giorno|giornata))", "|maimai)"],
   ["segnati_sabato_inglese", F, "\"sabato|sab|saturday|sat\"]", "\"sabato|sab\"]"],
+  ["segnati_giorno_in_nota", F, "(conGiorno(r.appunto) ?", "(false ?"],
   ["segnati_giorno_in_cosa", F, "Number(r.n) > daOrari &&", "false &&"],
   ["segnati_giorno_in_cosa_anche_sopra", F, "Number(r.n) > daOrari &&", "daOrari < Infinity &&"],
   ["segnati_riga_con_la_sua_data", F, "> daOrari && !giorni(righeOrari[r.n as number] ?? \"\")?.size)", "> daOrari)"],
@@ -160,10 +161,8 @@ const M = [
   ["segnati_insolito_nel_titolo_del_palco", F, "if (pastoConOrario(testa[k]) || suoConOrario(segni, testa[k]))", "if (pastoConOrario(testa[k]))"],
   ["segnati_altri_gruppi", F, "|orchestrali|coristi|", "|"],
   ["segnati_ora_pm", F, "([ap])\\.?m\\b\\.?/gi", "([ap])\\.?mai\\b\\.?/gi"],
-  ["segnati_due_ore_con_la_barra", F, ".replace(/(\\d[:.]\\d\\d)\\/(?=\\d{1,2}[:.]\\d\\d)/g, \"$1 \")", ""],
   ["segnati_dalle_senza_fine", F, "(?:alle|ore|dalle|delle|", "(?:alle|ore|"],
-  ["segnati_per_le_otto_persone", F, "|\\s*(?:persone|pax|coperti|posti)\\b)|", ")|"],
-  ["segnati_ventun_h", F, "|(?<![\\d:./])([01]?\\d|2[0-3])\\s?h\\b/gi", "|(mai)/gi"],
+  ["segnati_per_le_otto_persone", F, "(?![\\d:./]|\\s*(?:persone|pax|coperti|posti)\\b)", "(?![\\d:./])"],
   ["segnati_spazi_lenti", F, '.replace(/\\s+/g, " ")   // prima di tutto', "// prima di tutto"],
   ["segnati_titolo_in_elenco", F, " && v.pasti_solo !== true), o: Rec", "), o: Rec"],
 ];

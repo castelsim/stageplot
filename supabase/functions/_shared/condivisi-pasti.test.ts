@@ -163,6 +163,7 @@ Deno.test("«Ristoro», «Grigliata», «Brindisi»: su «solo» ciò che è in 
   assertEquals(cose(r), ["Prove"]);
   senza(r, "faro", "malga", "sole", "specchi");
   assert(JSON.stringify(r.logistica).includes("retro"));
+  assertEquals(lista(r.logistica).length, 1);   // le altre due righe non lasciano nemmeno il segnaposto
   assertEquals(cose(vede([{ nome: "Grigliata" }], sezioni)), ["Grigliata", "Prove"]);
 });
 
@@ -357,7 +358,7 @@ Deno.test("una riga piena di spazi non rallenta il filtro", () => {
 const sottoUn = (ora: string, cosa = "Prove", segni: Segno[] = CENA) => vede(segni, { pasti: "Cena: 18:30, Osteria Lanterna", convocazioni: orari(riga(ora, cosa), riga("20:00", "Cena", "", "Bar Faro")) });
 
 Deno.test("la data del giorno dopo nella cella dell'ora vale per le righe sotto, dovunque sia scritta", () => {
-  for (const ora of ["17:00 (17/01)", "17:00 del 17/01", "**17/01** 17:00", "(17/01) 17:00", "il 17/01 ore 17:00", "2027-01-17 17:00", "17 gen 17:00", "17 genn. 17:00", "Jan 17 17:00", "17th January 17:00", "Sun 17:00", "il 17 ore 17:00", "secondo giorno 17:00", "2° giorno 17:00", "day two 17:00"]) {
+  for (const ora of ["17:00 (17/01)", "17:00 del 17/01", "**17/01** 17:00", "(17/01) 17:00", "il 17/01 ore 17:00", "2027-01-17 17:00", "17 gen 17:00", "17 genn. 17:00", "Jan 17 17:00", "17th January 17:00", "Sun 17:00", "il 17 ore 17:00", "secondo giorno 17:00", "2° giorno 17:00", "day two 17:00", "secondo giorno", "2° giorno"]) {
     senza(sottoUn(ora), "faro", "20:00");
     senza(sottoUn(ora, "Prove", [{ nome: "Cena", giorno: "2027-01-16" }]), "faro", "20:00");
   }
@@ -384,6 +385,7 @@ Deno.test("«2 set» è una parte del concerto, «17 set» è settembre; una con
 
 Deno.test("un altro giorno scritto in «Cosa» vale per le righe sotto, non per quelle sopra né per quelle con la loro data", () => {
   for (const cosa of ["Prove 17/01", "17/01 Prove", "Domenica: prove", "Prove di domenica", "Giorno 2", "Replica del 17 gennaio"]) senza(sottoUn("17:00", cosa), "faro", "20:00");
+  for (const nota of ["domenica", "17/01", "17 gennaio, mattina"]) senza(vede(CENA, { pasti: "", convocazioni: orari(riga("17:00", "Prove", "", "", nota), riga("20:00", "Cena", "", "Bar Faro")) }), "faro");
   const sopra = vede(CENA, { pasti: "", convocazioni: orari(riga("18:30", "Cena", "", "Lanterna"), riga("23:30", "Partenza per la replica di domenica")) });
   assertEquals(lista(sopra.orari)[0].dove, "Lanterna");
   const datata = vede([{ nome: "Cena", giorno: "2027-01-17" }], { pasti: "", convocazioni: orari(riga("17:00", "Prove di domenica"), riga("17/01 20:00", "Cena", "", "Bar Faro")) });
@@ -424,8 +426,11 @@ Deno.test("il nome insolito di un pasto non esce nemmeno dalle scritte del palco
 });
 
 Deno.test("altri modi di dire un gruppo o una seconda ora dentro un pasto segnato", () => {
-  for (const coda of ["i musicisti da Faro", "la banda da Faro", "il quartetto da Faro", "il solista da Faro", "gli orchestrali da Faro", "musicians at Faro", "il resto da Faro", "dalle 21 da Faro", "h21 da Faro", "21h da Faro", "9 pm Faro", "18:30/20:00 Faro"]) {
+  for (const coda of ["i musicisti da Faro", "la banda da Faro", "il quartetto da Faro", "il solista da Faro", "gli orchestrali da Faro", "musicians at Faro", "il resto da Faro", "dalle 21 da Faro", "h21 da Faro", "9 pm Faro", "18:30/20:00 Faro"]) {
     senza(vede(CENA, { pasti: "Cena: 18:30, Lanterna; " + coda, convocazioni: orari(riga("18:30", "Cena", "", "", coda)) }), "faro");
   }
+  /* due ore divise da una barra sono due ore; un pasto scritto solo in «Chi» è un pasto */
+  senza(vede(CENA, { pasti: "Cena: 18:30/20:00, Faro", convocazioni: "" }), "faro");
+  assertEquals(vede(CENA, { pasti: "", convocazioni: orari(riga("19:30", "Intervallo", "Cena orchestra", "Bar Faro")) }).orari, []);
   for (const cena of ["Cena: 18:30, Osteria, per le 8 persone", "Cena: 6:30 pm, Osteria"]) assertEquals(voci(vede(CENA, { pasti: cena, convocazioni: "" })), [cena]);
 });

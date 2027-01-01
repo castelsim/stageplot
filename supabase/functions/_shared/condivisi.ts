@@ -443,9 +443,9 @@ function giorniIn(testo: string, oggi: RegExp | null, casa = ""): Set<string> | 
 /** Le ore diverse di un testo; «dalle 18 alle 19» ne è una. */
 function oreIn(testo: string): Set<string> {
   const t = pulita(testo).replace(/(?<![\d:.])(\d{1,2})(?:[:.](\d\d))?\s*([ap])\.?m\b\.?/gi, (_, o, m, x) => `${Number(o) % 12 + (/p/i.test(x) ? 12 : 0)}:${m ?? "00"}`)
-    .replace(/(\d[:.]\d\d)\/(?=\d{1,2}[:.]\d\d)/g, "$1 ").replace(/\bdalle\s+(\d{1,2}(?:[:.]\d\d)?)\s+alle\s+\d{1,2}(?:[:.]\d\d)?/gi, "ore $1").replace(/(\d{1,2}[:.]\d\d)\s*[-–—]\s*\d{1,2}[:.]\d\d/g, "$1");
+    .replace(/\bdalle\s+(\d{1,2}(?:[:.]\d\d)?)\s+alle\s+\d{1,2}(?:[:.]\d\d)?/gi, "ore $1").replace(/(\d{1,2}[:.]\d\d)\s*[-–—]\s*\d{1,2}[:.]\d\d/g, "$1");
   const ore = new Set<string>();
-  for (const m of t.matchAll(/(?<![\d./:])([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d/])|\b(?:(?:alle|ore|dalle|delle|(?:verso|per|dopo|entro) le|at)\s+|h\s*)([01]?\d|2[0-3])(?![\d:./]|\s*(?:persone|pax|coperti|posti)\b)|(?<![\d:./])([01]?\d|2[0-3])\s?h\b/gi)) ore.add((m[1] ?? m[3] ?? m[4]).padStart(2, "0") + ":" + (m[2] ?? "00"));
+  for (const m of t.matchAll(/(?<![\d./:])([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d/])|\b(?:(?:alle|ore|dalle|delle|(?:verso|per|dopo|entro) le|at)\s+|h\s*)([01]?\d|2[0-3])(?![\d:./]|\s*(?:persone|pax|coperti|posti)\b)/gi)) ore.add((m[1] ?? m[3]).padStart(2, "0") + ":" + (m[2] ?? "00"));
   return ore;
 }
 /** Chi mangia: un gruppo che il nome del pasto segnato non dice è il pasto di qualcun altro. */
@@ -510,10 +510,10 @@ function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string): Se
   /* e così una riga che comincia con un altro giorno, anche se continua («Domenica 17/01, concerto ore 21:00») */
   const conGiorno = (riga: unknown) => cominciaColGiorno(inCifre(String(riga ?? "")).trim()) && giornoDi(giorni(String(riga))) !== "";
   const giorniPasti = righePasti.some((r) => conGiorno(r) || !voceDi(r)?.[2] && intesta(r));
-  const giorniOrari = righeOrari.some((r) => (!r.startsWith("|") || r.split("|").filter((c) => c.trim()).length === 1) && intesta(r)) || piano.some((r) => !r.ora && !r.quando && conGiorno(r.cosa))
+  const giorniOrari = righeOrari.some((r) => (!r.startsWith("|") || r.split("|").filter((c) => c.trim()).length === 1) && intesta(r))
     || piano.some((r) => pieno(r.quando) && giornoDi(giorni(String(r.quando))) !== "");   // «domenica 17:00», «17:00 (17/01)» in Ora: vale anche per le righe sotto
   /* un altro giorno scritto in una riga che non è un pasto («Prove di domenica», «Replica del 17/01: ore 17:00») vale per quelle sotto che non hanno la loro data */
-  const daOrari = Math.min(...piano.filter((r) => { const g = eUnPasto(r.cosa) || segnatiNomi.has(nomeRiga(r)) ? "" : giornoDi(giorni(String(r.cosa ?? ""))); return g !== "" && g !== giornoMese(r.giorno); }).map((r) => Number(r.n)));
+  const daOrari = Math.min(...piano.filter((r) => { const g = eUnPasto(r.cosa) || segnatiNomi.has(nomeRiga(r)) ? "" : giornoDi(giorni(String(r.cosa ?? ""))) || (conGiorno(r.appunto) ? giornoDi(giorni(String(r.appunto))) : ""); return g !== "" && g !== giornoMese(r.giorno); }).map((r) => Number(r.n)));
   const daPasti = righePasti.findIndex((r) => { const nome = nomePasto(voceDi(r)?.[1] ?? r.replace(/^[-*•#\s]+/, "")); return !NON_PASTI.has(nome) && !eUnPasto(nome) && !segnatiNomi.has(nome) && giornoDi(giorni(r)) !== ""; });
   const datate = new Set(inPasti.filter((x) => x.datata).map((x) => (x.giorno || casa) + "|" + x.nome));
   const segnato = (giorno: string, nome: string, senzaData: boolean) => !doppio(nome, giorno) && (giorno !== "" && chiavi.has(giorno + "|" + nome) || senzaData && chiavi.has("|" + nome));
