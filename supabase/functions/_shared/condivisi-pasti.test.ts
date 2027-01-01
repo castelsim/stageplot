@@ -598,10 +598,11 @@ Deno.test("un impegno certo alla stessa ora e in un posto dal nome comune resta:
 });
 
 Deno.test("l'ora di un pasto scritta «13-14» o «13,30» vale come un'ora; autisti, facchini e famiglie mangiano per conto loro; le scritte del palco non dicono ora e posto", () => {
-  for (const [pasto, nota] of [["Pranzo: 13-14, Girasole", "stop alle 13"], ["Pranzo ore 13,30: Girasole", "stop alle 13.30"], ["Pranzo: 13,30", "stop alle 13:30"], ["Pranzo: 13:30, Girasole", "stop alle 13,30"]]) {
+  for (const [pasto, nota] of [["Pranzo: 13-14, Girasole", "stop alle 13"], ["Pranzo ore 13,30: Girasole", "stop alle 13.30"], ["Pranzo: 13,30", "stop alle 13:30"]]) {
     const r = fuori(pasto, [riga("10:00", "Prove", "", "Palco", nota)]); assertEquals(lista(r.orari).find((x) => x.ora === "10:00")?.cosa, "Prove"); senza(r, "stop alle 13");
   }
   assertEquals(lista(fuori("Pranzo: 12-14 persone", [riga("10:00", "Prove", "", "Palco", "stop alle 12")]).orari).find((x) => x.ora === "10:00")?.nota, "stop alle 12", "un numero di persone non è un'ora");
+  assertEquals(lista(fuori("Pranzo ore 13,30: Girasole", [riga("10:00", "Prove", "", "Palco", "stop alle 13")]).orari).find((x) => x.ora === "10:00")?.nota, "stop alle 13", "«13,30» non è anche le 13");
   for (const chi of ["autisti in hotel", "facchini al bar", "volontari a casa", "le famiglie da Gina"]) senza(vede(CENA, { pasti: "Cena: 19:00, Lanterna, " + chi }), chi);
   const palco = (label: string) => {
     const d = dati(CENA, { pasti: "Pranzo: 13:00, Girasole\nCena: 18:30, Lanterna" }), doc = structuredClone(d.documento) as { variants: { state: Rec }[] };
