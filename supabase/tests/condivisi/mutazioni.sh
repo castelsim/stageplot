@@ -219,6 +219,10 @@ muta varianti_non_unite "split_part(split_part(lower(btrim(p_email)), '@', 1), '
 muta gmail_punti "then replace(l, '.', '') || '@gmail.com'" "then l || '@gmail.com'"
 muta indirizzo_con_link "or split_part(c.email, '@', 1) ~ '\\+.*\\.'" ""
 muta dieci_minuti_per_invito "(i.invito = p_invito or (i.titolare = p_uid and i.impronta = v_imp))" "i.invito = p_invito"
+muta no_di_prima_superati "and x.risposto_il > c.risposto_il" "and false"
+muta no_di_prima_sempre_persi "and x.risposto_il > c.risposto_il" ""
+muta no_di_prima_altro_titolare "where q.user_id = p.user_id and x.stato in" "where x.stato in"
+muta no_di_prima_gia_dentro "and x.risposto_il <= c.risposto_il and (x.stato = 'attivo'" "and false and (x.stato = 'attivo'"
 muta falso_rifiuto "and x.stato = 'attivo' and x.id <> new.id) then return new; end if;" "and false) then return new; end if;"
 muta cancella_rubrica_di_tutti "delete from public.stageplot_collaboratori c where c.email = p_email
 " "delete from public.stageplot_collaboratori c where c.email is distinct from p_email
