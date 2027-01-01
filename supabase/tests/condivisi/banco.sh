@@ -83,6 +83,7 @@ create table if not exists public.bgl_pubblico (user_id uuid);
 SQL
 P < "$I"; P < "$I"
 P < inviti.sql
+P < inviti-prima.sql; P < "$I"; P < inviti-prima-dopo.sql
 sed -n '/^--   drop trigger cnd_rubrica_visto/,/^--   delete from public.mcp_impostazioni/s/^--//p' "$I" | P
 for f in cnd_pota; do awk -v n="$f" 'index($0, "create or replace function public." n "(")==1{f=1} f{print} f&&/^(end )?\$\$;/{exit}' "$F"; done | P
 awk '/^create or replace function public\.bgl_account_solo_biglietteria/{f=1} f{print} f&&/^\$\$;/{exit}' "$F" | P
