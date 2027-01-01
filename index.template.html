@@ -10936,7 +10936,7 @@ function puntoRimesso(chiave){
 }
 function puntiDaConflittoRecenti(){
   var n=0;
-  try{ puntiTutti().forEach(function(v){ if(v && (v.daParte || v.soloQui===true || v.tipo==="conflitto") && puntoVisibile(v)) n++; }); }catch(e){}
+  try{ puntiTutti().forEach(function(v){ if(v && (v.soloQui===true || (v.tipo==="conflitto" && (v.uid || Date.now()-(v.date||0)<USCITA_PUNTI_GIORNI*86400000)) || v.daParte) && puntoVisibile(v)) n++; }); }catch(e){}
   return n;
 }
 /* «Inizia senza account» a sessione scaduta toglie i dati dell'account: che cosa si perde, in parole («» = niente, non si chiede).
