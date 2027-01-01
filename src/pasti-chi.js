@@ -50,7 +50,7 @@ function pastoNomi(lista, rubrica){
 function pastoElenco(nomi){ return nomi.length<2 ? nomi.join("") : nomi.slice(0,-1).join(", ")+" "+uiT("cnd.e")+" "+nomi[nomi.length-1]; }
 /* «Lo vedono Tommaso e Luca. Anna no.» */
 function pastoFrase(si, no){
-  var a=si.length ? uiT(si.length>1?"cnd.pastoVedono":"cnd.pastoVede",{chi:pastoElenco(si)}) : uiT("cnd.pastoNessuno");
+  var a=si.length ? (si.length>1 ? uiT("cnd.pastoVedono",{chi:pastoElenco(si)}) : uiT("cnd.pastoVede",{chi:si[0]})) : uiT("cnd.pastoNessuno");
   return si.length && no.length ? a+" "+uiT("cnd.pastoNo",{chi:pastoElenco(no)}) : a;
 }
 function pastoChiHtml(s, e, salva){
@@ -64,7 +64,7 @@ function pastoChiHtml(s, e, salva){
   });
   var sotto=p.doppio ? uiT("cnd.pastoDoppio") : tasti ? pastoFrase(si, no) : "", allarme=p.doppio || !si.length;
   return '<div class="pg-chi" id="pgChi" role="group" aria-label="'+schedaEsc(uiT("cnd.pastoChi"))+'"><span>'+schedaEsc(uiT("cnd.pastoChi"))+'</span>'+(tasti?'<div>'+tasti+'</div>':"")+
-    (sotto?'<p class="'+(allarme?"am":"")+'" role="status">'+schedaEsc(sotto)+'</p>':"")+(tutti.length?'<p>'+schedaEsc(uiT(tutti.length>1?"cnd.pastoTuttiN":"cnd.pastoTutti1",{chi:pastoElenco(tutti)}))+'</p>':"")+
+    (sotto?'<p class="'+(allarme?"am":"")+'" role="status">'+schedaEsc(sotto)+'</p>':"")+(tutti.length?'<p>'+schedaEsc(tutti.length>1 ? uiT("cnd.pastoTuttiN",{chi:pastoElenco(tutti)}) : uiT("cnd.pastoTutti1",{chi:tutti[0]}))+'</p>':"")+
     (D.msg?'<p class="am" role="alert">'+schedaEsc(D.msg)+'</p>':"")+'</div>';
 }
 /* ridisegna solo i nomi: chi sta scrivendo nel foglio non perde il cursore */
