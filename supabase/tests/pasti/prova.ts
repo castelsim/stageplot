@@ -91,7 +91,7 @@ Deno.test("su «solo dove è segnato» si propone solo sul pasto segnato; tolto 
   await segna(b, "Cena", false);
   const dopo = await mie();
   assertEquals(Object.keys(dopo[0]).sort(), ["creata_il", "id", "stato"]);
-  assert(!JSON.stringify(dopo).includes("19:"), JSON.stringify(dopo));
+  assert(!JSON.stringify(dopo).includes('"19:30"'), JSON.stringify(dopo));   // fra virgolette: «19:» da solo c'è anche nell'ora in cui gira la prova
   /* al proprietario resta intera, e accettarla scrive nella scheda come prima */
   const [x] = (await va(A, { azione: "elenco", concerto: P })).corpo.proposte as Rec[];
   assertEquals([x.stato, x.nome], ["in_attesa", "Cena"]);
