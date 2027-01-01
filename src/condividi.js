@@ -355,7 +355,9 @@ function cndTrova(rubrica, q){
   q=String(q||"").trim().toLowerCase();
   return (rubrica||[]).filter(function(c){ return !q || String(c.nome).toLowerCase().indexOf(q)>=0 || String(c.email).indexOf(q)>=0; }).slice(0,5);
 }
-function cndUsa(P, c){ P.email=c.email; P.nome=""; if(c.parti && cndPartiValide(c.parti)) { P.parti=cndPartiOrdina(c.parti); P.solo=c.pasti_solo===true; } }
+/* le parti da ricordare. A interruttore riportato a spento «dove è segnato» non si può dire: meglio niente pasti che tutti */
+function cndPartiDi(c){ return cndPartiOrdina(c.parti).filter(function(p){ return p!=="pasti" || CND.pasti || c.pasti_solo!==true; }); }
+function cndUsa(P, c){ P.email=c.email; P.nome=""; if(c.parti && cndPartiValide(c.parti)) { P.parti=cndPartiDi(c); P.solo=c.pasti_solo===true; } }
 function cndSuggHtml(P){
   if(!P.rubrica) return "";
   var q=String(P.email||"").trim(), em=cndEmail(q);
@@ -644,7 +646,7 @@ function cndTocco(e){
   else if(a==="comeVede"){ c=cndRigaDi(P.aperta); if(c) cndProvaApri({parti:(c.parti||[]).slice(), solo:c.pasti_solo===true, email:c.email, nome:c.nome||(cndSalvato(P,c.email)||{}).nome, poi:"guarda", come:c.id}); }
   else if(a==="salvaRiga") cndSalvaRiga(); else if(a==="togli") cndTogli();
   else if(a==="copiaRiga"){ c=cndRigaDi(P.aperta); if(c) cndCopia(cndMessaggio(c.email,c.parti,c.id),""); }
-  else if(a==="rifai"){ c=cndRigaDi(b.getAttribute("data-id")); if(c){ P.email=c.email; P.parti=cndPartiOrdina(c.parti); P.solo=c.pasti_solo===true; P.msg=uiT("cnd.rifaiMsg"); cndPanDisegna(); var pc=document.querySelector("#cndPan .cnd-c"); if(pc) pc.scrollTop=0; } }
+  else if(a==="rifai"){ c=cndRigaDi(b.getAttribute("data-id")); if(c){ P.email=c.email; P.parti=cndPartiDi(c); P.solo=c.pasti_solo===true; P.msg=uiT("cnd.rifaiMsg"); cndPanDisegna(); var pc=document.querySelector("#cndPan .cnd-c"); if(pc) pc.scrollTop=0; } }
   else if(a==="scegli"){ c=(P.rubrica||[]).filter(function(x){ return x.id===b.getAttribute("data-id"); })[0]; if(c){ cndUsa(P,c); P.msg=""; cndPanDisegna(); } }
   else if(a==="nuovoNome"){ P.nome=String(P.email).trim(); P.email=""; P.msg=uiT("cnd.oraMail"); cndPanDisegna(); var cm=document.getElementById("cndMail"); if(cm) cm.focus(); }
   else if(a==="salvaNuovo") cndSalvaNuovo(); else if(a==="rimanda") cndRimanda(); else if(a==="basta") cndBasta();

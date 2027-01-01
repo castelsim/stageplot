@@ -4,7 +4,7 @@
 -- permessi, firma per firma: una funzione nuova senza riga qui è rossa
 do $$
 declare r record; n integer := 0; attesi jsonb := '{"cnd_invita/5":"authenticated", "cnd_invita/6":"authenticated", "cnd_cambia/4":"authenticated", "cnd_cambia/5":"authenticated", "cnd_anteprima/4":"service_role", "cnd_anteprima/5":"service_role",
-  "cnd_rubrica_salva/4":"authenticated", "cnd_rubrica_salva/5":"authenticated", "cnd_pasto_tocca/3":"authenticated", "cnd_pasto_scritto/2":"", "cnd_pasti_spariti/0":"", "cnd_miei/0":"authenticated", "cnd_rubrica/0":"authenticated"}';
+  "cnd_rubrica_salva/4":"authenticated", "cnd_rubrica_salva/5":"authenticated", "cnd_pasto_tocca/3":"authenticated", "cnd_pasto_scritto/4":"", "cnd_pasti_scritti/2":"", "cnd_pasti_casa/1":"", "cnd_pasti_spariti/0":"", "cnd_miei/0":"authenticated", "cnd_rubrica/0":"authenticated"}';
 begin
   for r in select p.proname || '/' || p.pronargs as k, coalesce((select string_agg(ru, ',' order by ru) from unnest(array['anon', 'authenticated', 'service_role']) ru where has_function_privilege(ru, p.oid, 'execute')), '') as chi
              from pg_proc p where p.pronamespace = 'public'::regnamespace and exists (select 1 from jsonb_object_keys(attesi) a where split_part(a, '/', 1) = p.proname) loop
@@ -128,6 +128,28 @@ begin
   perform t.ok((select not x.pasti_segnati @> '[{"nome":"cena"}]' from public.stageplot_condivisi x where x.id = c), 'la cena rifatta è un pasto nuovo');
   delete from public.stageplot_scheda_sezioni s where s.project_id = p and s.sezione = 'convocazioni';
   perform t.ok((select x.pasti_segnati = '[]' from public.stageplot_condivisi x where x.id = c), 'via tutta la sezione, via il segno');
+  -- rilettura dell'1/1: il segno sta sul nome esatto e sul suo giorno
+  update public.stageplot_condivisi x set pasti_segnati = '[]' where x.id in (c, c2);
+  update public.stageplot_scheda_sezioni s set testo = E'Cena: 19:00, Lanterna\nCena 17/01: 20:00, Faro' where s.project_id = p and s.sezione = 'pasti';
+  perform public.cnd_pasto_tocca(c, '[{"nome":"Cena","giorno":"16/01"}]', true); perform public.cnd_pasto_tocca(c, '[{"nome":"Cena","giorno":"17/01"}]', true);
+  update public.stageplot_scheda_sezioni s set testo = E'Cena: 19:00, Lanterna' where s.project_id = p and s.sezione = 'pasti';
+  perform t.ok((select x.pasti_segnati = '[{"nome":"cena","giorno":"16/01"}]' from public.stageplot_condivisi x where x.id = c), 'tolta la cena del 17 resta il segno di quella del concerto, scritta senza data');
+  update public.stageplot_scheda_sezioni s set testo = E'Cena tecnici: 19:00, Lanterna' where s.project_id = p and s.sezione = 'pasti';
+  perform t.ok((select x.pasti_segnati = '[]' from public.stageplot_condivisi x where x.id = c), 'rinominata «Cena tecnici», il segno di «Cena» cade: la prossima «Cena» è un pasto nuovo');
+  perform t.ok(public.cnd_pasto_tocca(c, cena, true) ->> 'errore' = 'pasto_sparito' and (select x.pasti_segnati = '[]' from public.stageplot_condivisi x where x.id = c), 'un pasto che non c''è più non si segna');
+  perform t.ok((public.cnd_pasto_tocca(c, cena, false) ->> 'ok')::boolean, 'ma toglierlo si può sempre');
+  update public.stageplot_scheda_sezioni s set testo = E'Cena: 19:00, Lanterna\nCena 17/01: 20:00, Faro' where s.project_id = p and s.sezione = 'pasti';
+  perform public.cnd_pasto_tocca(c, cena, true); perform public.cnd_pasto_tocca(c, '[{"nome":"Cena","giorno":"17/01"}]', true);
+  r := public.cnd_pasto_tocca(c, '[{"nome":"Cena","giorno":"17/01"}]', false);
+  perform t.ok(r -> 'segnati' = '[{"nome":"cena","giorno":null}]' and (select x.pasti_segnati = r -> 'segnati' from public.stageplot_condivisi x where x.id = c), 'tolta quella del 17 resta quella di stasera: ' || r::text);
+  r := public.cnd_pasto_tocca(c, '[{"nome":"Cena","giorno":"16/01"}]', false);
+  perform t.ok(r -> 'segnati' = '[]', 'quella del concerto si toglie anche se il segno era senza giorno: ' || r::text);
+  -- che cosa si legge nella scheda: le stesse righe di `pastiScritti` nel sito
+  perform t.ok((select string_agg(z.giorno || '/' || z.nome || case when z.largo then '*' else '' end, ', ') from public.cnd_pasti_scritti(E'- **Cena tecnici**: 19:00\nCena 17/01: Faro\nCena: 18/01, Faro\nCena domenica: Faro\nsenza due punti\nPranzo:13:00',
+      E'| Orario | Chi | Cosa | Dove |\n| --- | --- | --- | --- |\n| 20:00 | orchestra | Cena | A \\| B |\n| 17/01 13:00 | tutti | La pausa pranzo | |\n| 20:00 | 8 persone | Cena | |\n20:30 cena al volo') z)
+    = '/cena tecnici, 17/01/cena, 18/01/cena, ?/cena domenica, /cena orchestra, 17/01/pranzo, 17/01/cena, ?/20 30 cena al volo*', 'pasti scritti: ' || (select string_agg(z.giorno || '/' || z.nome || case when z.largo then '*' else '' end, ', ') from public.cnd_pasti_scritti(E'- **Cena tecnici**: 19:00\nCena 17/01: Faro\nCena: 18/01, Faro\nCena domenica: Faro\nsenza due punti\nPranzo:13:00',
+      E'| Orario | Chi | Cosa | Dove |\n| --- | --- | --- | --- |\n| 20:00 | orchestra | Cena | A \\| B |\n| 17/01 13:00 | tutti | La pausa pranzo | |\n| 20:00 | 8 persone | Cena | |\n20:30 cena al volo') z));
+  update public.stageplot_scheda_sezioni s set testo = E'Pranzo: 13:30, mensa' where s.project_id = p and s.sezione = 'pasti';
   -- la scheda si salva anche se togliere il segno non riesce
   perform public.cnd_pasto_tocca(c2, pranzo, true);
   alter table public.stageplot_condivisi add constraint prova_rotta check (pasti_segnati <> '[]'::jsonb) not valid;

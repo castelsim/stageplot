@@ -3222,6 +3222,8 @@
   "cnd.pastoTutti1": "{chi} vede tutti i pasti.",
   "cnd.pastoTuttiN": "{chi} vedono tutti i pasti.",
   "cnd.pastoDoppio": "Due pasti hanno questo nome nello stesso giorno: chi ha «Dove è segnato» non li vede. Cambia un nome.",
+  "cnd.pastoGiorno": "Il giorno è scritto a parole o due volte: chi ha «Dove è segnato» non vede questo pasto. Scrivilo una volta, così: 17/01.",
+  "cnd.pastoSparito": "Questo pasto non c’è più: riapri la scheda.",
   "cnd.pastoSalvaPrima": "Salva prima il pasto, poi scegli chi lo vede.",
   "cnd.pastoTroppi": "Troppi pasti segnati per questa persona.",
   "cnd.pastoRiscegli": "Il pasto ha cambiato nome: scegli di nuovo chi lo vede.",
