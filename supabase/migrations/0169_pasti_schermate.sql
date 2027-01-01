@@ -13,8 +13,9 @@
 -- Ritorno completo: queste righe, poi si rilanciano 0166 (`cnd_rubrica`, `cnd_rubrica_visto`) e 0168 (`cnd_miei`, `cnd_pasti_di`).
 --   RITORNO: drop trigger if exists cnd_pasti_spariti on public.stageplot_scheda_sezioni;
 --   RITORNO: drop function public.cnd_pasti_spariti();
---   RITORNO: drop function public.cnd_pasto_scritto(jsonb, text, text, text[]);
+--   RITORNO: drop function public.cnd_pasto_scritto(jsonb, jsonb, text[]);
 --   RITORNO: drop function public.cnd_pasti_scritti(text, text);
+--   RITORNO: drop function public.cnd_pasto_quando(text);
 --   RITORNO: drop function public.cnd_pasti_casa(uuid);
 --   RITORNO: drop function public.cnd_invita(uuid, text, text, text[], text, boolean);
 --   RITORNO: drop function public.cnd_cambia(uuid, text, text[], text, boolean);
@@ -128,7 +129,7 @@ begin
       -- un foglio rimasto aperto altrove: il pasto intanto è stato cancellato. Un segno senza pasto varrebbe per il prossimo con quel nome
       if p_vede and not exists (select 1 from public.cnd_pasti_scritti((select s.testo from public.stageplot_scheda_sezioni s where s.project_id = c.project_id and s.sezione = 'pasti'),
              (select s.testo from public.stageplot_scheda_sezioni s where s.project_id = c.project_id and s.sezione = 'convocazioni')) r
-           where r.nome = public.cnd_pasto_nome(z ->> 'nome') or r.largo and string_to_array(public.cnd_pasto_nome(z ->> 'nome'), ' ') <@ string_to_array(r.nome, ' ')) then
+           where r.nome = public.cnd_pasto_nome(z ->> 'nome') or r.largo and starts_with(r.nome || ' ', public.cnd_pasto_nome(z ->> 'nome') || ' ')) then
         v := jsonb_build_object('ok', false, 'errore', 'pasto_sparito'); raise exception using errcode = 'CND01'; end if;
       -- tolta la cena di un altro giorno, resta il segno di quella del concerto (senza giorno): `cnd_pasto_vede` toglierebbe anche lui
       if not p_vede and z ->> 'giorno' is not null and not public.cnd_pasto_giorno(z ->> 'giorno') = any(v_casa) then
@@ -145,8 +146,18 @@ begin
 end $$;
 
 -- ═══════════════════════════════════════════════ 4. cancellato o rinominato il pasto, cade il segno
+-- il giorno scritto in una riga: '' nessuno, '?' più d'uno. Un civico («via Roma 12/3»), una conferma o una scadenza («confermato il 12/01», «entro il 10/01») e un telefono non sono
+-- il giorno del pasto: gemella di `pastoGiorno` (src/pasti-chi.js) e di `pulita` (condivisi.ts)
+create or replace function public.cnd_pasto_quando(p text)
+returns text language sql immutable set search_path = '' as $$
+  select case count(distinct g.g) when 0 then '' when 1 then min(g.g) else '?' end
+    from (select lpad(m[1], 2, '0') || '/' || lpad(m[2], 2, '0') as g from regexp_matches(regexp_replace(regexp_replace(left(coalesce(p, ''), 4000),
+      '\m(?:(?:chiest|richiest|confermat|prenotat|sentit|aggiornat|chiamat)[oaie]|entro)\s+(?:il\s+)?\d{1,2}/\d{1,2}(?:/\d{2,4})?', ' ', 'gi'),
+      '\m(?:via|viale|piazza|piazzale|corso|largo|vicolo)\s+[^,;|[:digit:]]{2,40},?\s*\d{1,4}/[a-z1-9](?![a-z[:digit:]])', ' ', 'gi'),
+      '(?<!\d)(\d{1,2})/(\d{1,2})(?:/\d{2,4})?(?!\d)', 'g') m) g
+$$;
 -- i pasti scritti nella scheda, col loro nome e giorno: gemella di `pastiScritti` (src/pasti-chi.js). `giorno`: '' non detto, '?' scritto in un modo che non si legge (vale per tutti).
--- `largo`: una riga libera degli Orari, senza tabella: il nome può stare in mezzo ad altre parole
+-- `largo`: una riga libera degli Orari, senza tabella («ore 20:00 cena al Faro»): comincia col nome, tolta l'ora. «Smontaggio dopo la cena» non è una cena
 create or replace function public.cnd_pasti_scritti(p_pasti text, p_orari text)
 returns table(nome text, giorno text, largo boolean) language plpgsql immutable set search_path = '' as $$
 declare r text; c text[]; v_cosa integer := 2; v_chi integer := 3; v_sopra text := ''; v_et text; v_n text; v_c text; i integer;
@@ -155,13 +166,13 @@ begin
   foreach r in array regexp_split_to_array(coalesce(p_pasti, ''), '\n') loop
     v_et := substring(regexp_replace(btrim(r), '^[-*•]\s+', '') from '^([^:|]{1,60}):(?:\s|$)');
     nome := public.cnd_pasto_nome(v_et); largo := false;
-    giorno := case when public.cnd_pasto_nome(r) ~ parole then '?' else coalesce(public.cnd_pasto_giorno(v_et), public.cnd_pasto_giorno(r), '') end;
+    giorno := case when public.cnd_pasto_nome(r) ~ parole then '?' else public.cnd_pasto_quando(r) end;
     if nome <> '' then return next; end if;
   end loop;
   foreach r in array regexp_split_to_array(coalesce(p_orari, ''), '\n') loop
     if btrim(r) = '' then continue; end if;
     if btrim(r) !~ '^\|' then
-      nome := public.cnd_pasto_nome(r); giorno := '?'; largo := true;
+      nome := regexp_replace(public.cnd_pasto_nome(r), '^(?:(?:ore|alle|dalle|h|la|il|\d+) )+', ''); giorno := '?'; largo := true;
       if nome <> '' then return next; end if;
       continue;
     end if;
@@ -174,10 +185,10 @@ begin
       end loop;
       continue;
     end if;
-    v_sopra := coalesce(public.cnd_pasto_giorno(c[1]), v_sopra);   -- il giorno di una riga vale per quelle sotto
+    v_sopra := coalesce(nullif(public.cnd_pasto_quando(c[1]), ''), v_sopra);   -- il giorno di una riga vale per quelle sotto
     v_n := public.cnd_pasto_nome(c[v_cosa]); v_c := public.cnd_pasto_nome(c[v_chi]);
     nome := case when v_c <> '' and v_c !~ '^(tutti|tutte|all|everyone|\d+( (persone|pax|coperti))?)$' and not string_to_array(v_c, ' ') <@ string_to_array(v_n, ' ') then public.cnd_pasto_nome(coalesce(c[v_cosa], '') || ' ' || c[v_chi]) else v_n end;
-    giorno := case when public.cnd_pasto_nome(r) ~ parole then '?' else coalesce(public.cnd_pasto_giorno(array_to_string(c[2:], ' | ')), v_sopra) end; largo := false;
+    giorno := case when public.cnd_pasto_nome(r) ~ parole then '?' else coalesce(nullif(public.cnd_pasto_quando(array_to_string(c[2:], ' | ')), ''), v_sopra) end; largo := false;
     if nome <> '' then return next; end if;
   end loop;
 end $$;
@@ -192,23 +203,25 @@ returns text[] language sql stable security definer set search_path = '' as $$
      where p.id = p_progetto) g
 $$;
 -- il segno vale ancora? Un nome più lungo è un altro pasto («Cena» non è «Cena tecnici»), e lo stesso nome in un altro giorno anche
-create or replace function public.cnd_pasto_scritto(p_segno jsonb, p_pasti text, p_orari text, p_casa text[])
+create or replace function public.cnd_pasto_scritto(p_segno jsonb, p_scritti jsonb, p_casa text[])
 returns boolean language sql immutable set search_path = '' as $$
-  select exists (select 1 from public.cnd_pasti_scritti(p_pasti, p_orari) r
-    where case when r.largo then string_to_array(p_segno ->> 'nome', ' ') <@ string_to_array(r.nome, ' ') else r.nome = p_segno ->> 'nome' end
+  select exists (select 1 from jsonb_to_recordset(p_scritti) r(nome text, giorno text, largo boolean)
+    where case when r.largo then starts_with(r.nome || ' ', (p_segno ->> 'nome') || ' ') else r.nome = p_segno ->> 'nome' end
       and (r.giorno = '?' or r.giorno = coalesce(p_segno ->> 'giorno', '') or (r.giorno = '' or r.giorno = any(p_casa)) and (p_segno ->> 'giorno' is null or p_segno ->> 'giorno' = any(p_casa))))
 $$;
 create or replace function public.cnd_pasti_spariti()
 returns trigger language plpgsql security definer set search_path = '' as $$
-declare v_id uuid := case when tg_op = 'DELETE' then old.project_id else new.project_id end; v_pasti text; v_orari text; v_casa text[];
+declare v_id uuid := case when tg_op = 'DELETE' then old.project_id else new.project_id end; v_scritti jsonb; v_casa text[];
 begin
   if (case when tg_op = 'DELETE' then old.sezione else new.sezione end) not in ('pasti', 'convocazioni') then return null; end if;
-  if not exists (select 1 from public.stageplot_condivisi c where c.project_id = v_id and c.pasti_segnati <> '[]'::jsonb) then return null; end if;
-  select max(s.testo) filter (where s.sezione = 'pasti'), max(s.testo) filter (where s.sezione = 'convocazioni') into v_pasti, v_orari from public.stageplot_scheda_sezioni s where s.project_id = v_id and s.sezione in ('pasti', 'convocazioni');
+  if not exists (select 1 from public.stageplot_condivisi c where c.project_id = v_id and c.stato in ('invitato', 'attivo') and c.pasti_segnati <> '[]'::jsonb) then return null; end if;
+  -- la scheda si legge una volta sola, qualunque sia il numero di invitati e di segni: il salvataggio non deve aspettare
+  select coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) into v_scritti from (select max(s.testo) filter (where s.sezione = 'pasti') as p, max(s.testo) filter (where s.sezione = 'convocazioni') as o
+    from public.stageplot_scheda_sezioni s where s.project_id = v_id and s.sezione in ('pasti', 'convocazioni')) t cross join lateral public.cnd_pasti_scritti(t.p, t.o) r;
   v_casa := public.cnd_pasti_casa(v_id);
   update public.stageplot_condivisi c set versione = c.versione + 1,
-         pasti_segnati = (select coalesce(jsonb_agg(z.v order by z.o), '[]'::jsonb) from jsonb_array_elements(c.pasti_segnati) with ordinality z(v, o) where public.cnd_pasto_scritto(z.v, v_pasti, v_orari, v_casa))
-   where c.project_id = v_id and exists (select 1 from jsonb_array_elements(c.pasti_segnati) z where not public.cnd_pasto_scritto(z, v_pasti, v_orari, v_casa));
+         pasti_segnati = (select coalesce(jsonb_agg(z.v order by z.o), '[]'::jsonb) from jsonb_array_elements(c.pasti_segnati) with ordinality z(v, o) where public.cnd_pasto_scritto(z.v, v_scritti, v_casa))
+   where c.project_id = v_id and c.stato in ('invitato', 'attivo') and exists (select 1 from jsonb_array_elements(c.pasti_segnati) z where not public.cnd_pasto_scritto(z, v_scritti, v_casa));
   return null;
 exception when others then return null;   -- la scheda si salva sempre: un segno rimasto è meno grave di un orario perso
 end $$;
@@ -236,7 +249,7 @@ $$;
 -- ═══════════════════════════════════════════════ 6. permessi (le funzioni ridefinite tengono i loro)
 do $r$ declare f record; begin
   for f in select p.oid::regprocedure as firma, p.proname, p.pronargs from pg_proc p where p.pronamespace = 'public'::regnamespace
-              and (p.proname in ('cnd_pasto_scritto', 'cnd_pasti_scritti', 'cnd_pasti_casa', 'cnd_pasti_spariti', 'cnd_pasto_tocca') or (p.proname, p.pronargs) in (('cnd_invita', 6), ('cnd_cambia', 5), ('cnd_anteprima', 5), ('cnd_rubrica_salva', 5))) loop
+              and (p.proname in ('cnd_pasto_quando', 'cnd_pasto_scritto', 'cnd_pasti_scritti', 'cnd_pasti_casa', 'cnd_pasti_spariti', 'cnd_pasto_tocca') or (p.proname, p.pronargs) in (('cnd_invita', 6), ('cnd_cambia', 5), ('cnd_anteprima', 5), ('cnd_rubrica_salva', 5))) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.firma);
     if f.proname in ('cnd_invita', 'cnd_cambia', 'cnd_rubrica_salva', 'cnd_pasto_tocca') then execute format('grant execute on function %s to authenticated', f.firma); end if;
     if f.proname = 'cnd_anteprima' then execute format('grant execute on function %s to service_role', f.firma); end if;

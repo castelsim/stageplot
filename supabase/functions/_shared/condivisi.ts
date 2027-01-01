@@ -453,14 +453,16 @@ function oreIn(testo: string): Set<string> {
   for (const m of t.matchAll(/(?<![\d./:])([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d/])|\b(?:(?:alle|ore|dalle|delle|(?:verso|per|dopo|entro) le|at)\s+|h\s*)([01]?\d|2[0-3])(?![\d:./]|\s*(?:persone|pax|coperti|posti)\b)/gi)) ore.add((m[1] ?? m[3]).padStart(2, "0") + ":" + (m[2] ?? "00"));
   return ore;
 }
-/** «Pranzo: 13-14», «Pranzo: 13,30»: nei Pasti un numero così è un'ora, altrove può essere altro. */
-const oreNude = (t: string) => [...t.matchAll(/(?<![\d./:,-])([01]?\d|2[0-3])(?:,([0-5]\d)|\s*[-–—]\s*(?:[01]?\d|2[0-3]))(?![\d:./]|\s*(?:persone|pax|coperti|posti|anni)\b)/gi)].map((m) => m[1].padStart(2, "0") + ":" + (m[2] ?? "00"));
+/** «Pranzo: 13-14», «Pranzo: 13,30», «13h30», «13 e 30», «Pranzo: 13, mensa»: nei Pasti un numero così è un'ora, altrove può essere altro. */
+const oreNude = (t: string) => [...t.matchAll(/(?<![\d./:,-])([01]?\d|2[0-3])(?:(?:,|\s*h\s*|\s+e\s+)([0-5]\d)|\s*[-–—]\s*(?:[01]?\d|2[0-3])|\s*h)(?![\d:./a-z]|\s*(?:persone|pax|coperti|posti|anni)\b)/gi), ...t.matchAll(/:\s*([01]?\d|2[0-3])()(?=\s*(?:$|[,;|]))/g)].map((m) => m[1].padStart(2, "0") + ":" + (m[2] || "00"));
 /** Chi mangia: un gruppo che il nome del pasto segnato non dice è il pasto di qualcun altro. */
 const UN_GRUPPO = /\b(orchestra|coro|band|tecnici|musicisti|artisti|staff|crew|service|cantanti|solisti|vocalist|archi|fiati|ospiti|ballerini|maestranze|fonici|comparse|altri|altre|others|il resto|orchestrali|coristi|corist[ao]|cori|banda|trio|quartetto|quintetto|sestetto|direttore|solist[ae]|cantante|tecnico|musicist[ae]|artista|attori|danzatori|ragazz[ie]|musicians?|choir|technicians?|singers?|soloists?|actors|dancers|conductor)\b/g;
 /** Gente che intorno a un concerto mangia per conto suo. A parte: «Famiglia» può essere anche il nome di una trattoria, e là deve continuare a distinguerla. */
 const ALTRA_GENTE = /\b(autist[ai]|facchin[oi]|volontar[io]|famigli[ae]|parenti|sponsor|autorita|accompagnator[ie]|sicurezza|security|hostess|giornalist[ai]|fotograf[oi]|figurant[ei]|vigili|drivers?|volunteers?|famil(?:y|ies))\b/g;
 /** Le occasioni: «catering», «buffet», «panini» dicono come si mangia, queste quando. */
 const OCCASIONE = /\b(colazion[ei]|pranz(o|i|are|ano|iamo|etto)|cen(a|e|are|ano|iamo|one)|merend[ae]|spuntin[oi]|rinfresc\w+|brunch|aperitiv[oi]|apericen[ae]|brindisi|coffee break|lunch|dinner|supper|breakfast)\b/g;
+/** … e là dove quelle parole non dicono chi mangia: «Trattoria La Famiglia», «servono i volontari», «passare dalla sicurezza», «chiedere agli autisti la strada». */
+const NON_MANGIANO = new RegExp("\\b(?:trattoria|osteria|ristorante|pizzeria|locanda|bar|hotel|albergo|agriturismo|casa|via|piazza|serv(?:e|ono|iti|ito|ita|ite)|passa(?:re|te|no)|chied(?:ere|ete|i)|avvisa(?:re|te)|sentire|entra(?:re|te)|ingresso|controllo)(?: (?:da|dal|dalla|dai|dagli|a|al|alla|ai|agli|i|gli|la|il|lo|le|della|dei|di|del))* (?=" + ALTRA_GENTE.source.slice(2) + ")(?:[a-z]+)", "g");
 const fuoriNome = (testo: string, re: RegExp, nome: string) => (piega(testo).match(re) ?? []).some((w) => !` ${nome} `.includes(` ${w} `));
 /** Dentro il pasto segnato, un altro giro: «secondo turno al Faro», «la mattina brioche». */
 const ALTRO_TURNO = /\b(secondo turno|altro turno|mattina|mattino|pomeriggio|ottoni|legni|percussioni|fonico|direttrice|prima panini|poi panini)\b/;
@@ -516,7 +518,9 @@ const radice = (w: string) => w.length > 4 ? w.replace(/[aeiou]$/, "") : w;
 const VAGHE = insieme("via viale piazza sala tavolo tavoli atrio foyer giardino piano primo secondo terzo grande piccolo piccola interno esterno dietro davanti vicino accanto portate portano porta porti offre offerta offerto fornisce fornito prenotato prenotata prenotare " +
   "numero finale confermare confermato circa totale panini panino pizza pizze vassoi cestini acqua libero libera turno turni ore alle dalle");
 /** Un momento vuoto: alla stessa ora e nello stesso posto di un pasto, è il pasto. */
-const PAUSA = /\b(intervallo|pausa|break|sosta|riposo)\b/;
+const PAUSA = /\b(intervallo|pausa|break|sosta|riposo|ritrovo|appuntamento|incontro)\b/;
+/** … e uno che parla di cibo («Montaggio catering», «Ritrovo per mangiare») a quell'ora e in quel posto è il pasto. */
+const parlaDiCibo = (x: unknown) => CIBO.test(String(x ?? "")) || CIBO_INSOLITO.test(piega(String(x ?? ""))) || NOMINA_PASTO.test(piega(String(x ?? "")));
 const mezze = (x: string) => x.replace(/\bmezzogiorno\b/gi, "ore 12:00").replace(/\bmezzanotte\b/gi, "ore 00:00");
 function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string, luogo = ""): Segnati {
   const casa = giornoMese(data), settimana = /^\d{4}-\d\d-\d\d$/.test(String(data)) ? SETTIMANA[new Date(data + "T00:00:00Z").getUTCDay()] : "";
@@ -558,7 +562,7 @@ function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string, luo
   const daPasti = righePasti.findIndex((r) => { const nome = nomePasto(voceDi(r)?.[1] ?? r.replace(/^[-*•#\s]+/, "")); return !NON_PASTI.has(nome) && !eUnPasto(nome) && !segnatiNomi.has(nome) && giornoDi(giorni(r)) !== ""; });
   const datate = new Set(inPasti.filter((x) => x.datata).map((x) => (x.giorno || casa) + "|" + x.nome));
   const segnato = (giorno: string, nome: string, senzaData: boolean) => !doppio(nome, giorno) && (giorno !== "" && chiavi.has(giorno + "|" + nome) || senzaData && chiavi.has("|" + nome));
-  const altroChi = (t: string, nome: string) => fuoriNome(t, UN_GRUPPO, nome) || fuoriNome(t, ALTRA_GENTE, nome);
+  const altroChi = (t: string, nome: string) => fuoriNome(t, UN_GRUPPO, nome) || fuoriNome(piega(t).replace(NON_MANGIANO, " "), ALTRA_GENTE, nome);
   const gruppo = (w: string) => GRUPPI.has(w) || w === "staff" || new RegExp("^(?:" + UN_GRUPPO.source + ")$").test(w), comune = (w: string) => w.length < 3 || /^\d+$/.test(w) || SENZA_PESO.has(w) || ACCANTO.has(w) || gruppo(w);
   /* ciò che distingue un pasto: le parole insolite del suo nome, e le parole del posto */
   const pastiVeri = inPasti.filter((x) => !nonUnPasto(x.nome) && !(x.dieta && !x.ore.size)), nomi = new Set(pastiVeri.map((x) => x.nome));
@@ -623,7 +627,7 @@ function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string, luo
     altra: (r, sicura) => {
       const celle = [r.cosa, r.chi, r.dove, r.appunto, ...(Array.isArray(r.extra) ? r.extra : [])], ora = String(r.ora || r.ord || ""), oraSua = oreAltrui.has(ora), suoPosto = celle.some((x) => nelPosto(x));
       const certo = sicura && !ha(r.cosa, daNome) && certa(r, oraSua);
-      if (oraSua && suoPosto || doveUguale(r) && !(certo && !PAUSA.test(piega(String(r.cosa ?? "")))) || (nominaPasto(r.chi) || ha(r.chi, daNome, oraSua || suoPosto ? undefined : BATTESIMO)) && (oraSua || suoPosto)) return "via";
+      if (oraSua && suoPosto || doveUguale(r) && !(certo && !PAUSA.test(piega(String(r.cosa ?? ""))) && !parlaDiCibo(r.cosa)) || (nominaPasto(r.chi) || ha(r.chi, daNome, oraSua || suoPosto ? undefined : BATTESIMO)) && (oraSua || suoPosto)) return "via";
       if (sicura && racconta(r.cosa)) return "copri";
       if (certo) return "si";
       /* «Partenza per la grigliata»: tolte le parole dei pasti resta un impegno. Ha la sua ora, il testo no */
