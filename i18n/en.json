@@ -3228,7 +3228,7 @@
   "prp.persone": "{n} people",
   "prp.oggi": "today {ora}",
   "prp.ieri": "yesterday {ora}",
-  "prp.niente": "not set",
+  "prp.niente": "to be written",
   "prp.haiProposto": "You suggested {cosa} · waiting for {chi}",
   "prp.haAccettato": "{chi} accepted your suggestion",
   "prp.nonHaAccettato": "{chi} didn’t accept {cosa}",
