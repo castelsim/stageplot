@@ -36058,6 +36058,7 @@ function renderScaletta(forza){
 /*__SCALETTA_ALTRO__*/
 /*__VESTE_TAVOLA_JS__*/
 /*__CONDIVIDI__*/
+/*__PASTI_CHI__*/
 function addStageBlock(){
   var bb=stageBlocks(); recalcStageBBox();
   var base=bb[0], r;
@@ -62304,7 +62305,7 @@ function maybeAskStageSize(explicit){
     invii: { rpc:function(fn, args, cb){ if(!/^invii_(stato|leggi|copia|impronta|foglio|segna|cambia|togli)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
     /* Condivisione con le persone (1b, 0161 e 0163): le RPC con la sessione normale e la porta condiviso-leggi. Interruttore `condivisi` spento → nessuna interfaccia. */
     condivisi: {
-      rpc:function(fn, args, cb){ if(!/^cnd_(invita|cambia|togli|chi|miei|rispondi|esci|rubrica|rubrica_salva|rubrica_togli)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); },
+      rpc:function(fn, args, cb){ if(!/^cnd_(invita|cambia|togli|chi|miei|rispondi|esci|rubrica|rubrica_salva|rubrica_togli|pasto_tocca)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); },
       leggi:condivisoLeggi, invita:condivisoInvita, basta:condivisoBasta, esciPoi:function(poi){ signOut(poi); }, apriElenco:openModal
     },
     deptAssign: { list:deptAssignList, set:deptAssignSet, remove:deptAssignRemove,

@@ -95,7 +95,7 @@ function schedaVoceApri(blocco, sez, n){
   s.ed={blocco:blocco, sez:sez, n:n, idx:idx, riga:riga, base:testo, tipo:c.tipo, col:c.col, campi0:c.campi, campi:Object.assign({}, c.campi), msg:""};
   orariApri(s, s.ed);
   s.ed.gemello=orariGemello(s, s.ed); s.ed.senzaNome=sez==="pasti" ? pastoSenzaNome(s.sezioni, n) : "";   /* lo stesso pasto in due posti, o un pasto senza nome */
-  if(giornataAttiva(s)){ s.ed.stima=giornataStimaPer(s, s.ed); if(!s.ed.voce || s.ed.tipo!=="pasto") oraRigaApri(s.ed); }
+  if(giornataAttiva(s)){ s.ed.stima=giornataStimaPer(s, s.ed); if(!s.ed.voce || s.ed.tipo!=="pasto") oraRigaApri(s.ed); pastoChiLeggi(s, s.ed); }
   schedaDisegna();
 }
 /* Dopo una rilettura la riga del modulo aperto può essersi spostata: il modulo la segue. Se la sezione è cambiata e la riga non è unica
@@ -161,6 +161,7 @@ function schedaVoceSalva(){
   }
   /* «Salva» senza aver toccato la stima: l'ora non si scrive, e lo si dice */
   var avvisa=function(){ if(e.stima && e.stima.ora && giornataSenzaOra(e.campi.ora)) schedaAvviso(uiT("scheda.stima.nonConfermata")); };
+  pastoPrimaDiSalvare(s, e);
   if(e.voce && !e.persa){ orariSalva(e, avvisa); return; }
   if(e.persa && schedaVoceSporca()){ e.msg=schedaNo("sparita"); schedaDisegna(); return; }   /* il foglio non si chiude su ciò che non è salvato */
   var nuova=pianoRigaModifica(e.riga, {tipo:e.tipo, col:e.col, campi:e.campi0}, e.campi);
@@ -168,7 +169,7 @@ function schedaVoceSalva(){
   if(/^[\s|*•:-]*$/.test(nuova)){ e.msg=schedaNo("vuota"); schedaDisegna(); return; }
   var r=schedaVoceTesto(nuova); if(!r) return;
   e.msg="";
-  schedaScrivi(e.sez, r.testo, function(no, davanti){ if(no){ e.msg=e.persa?schedaNo("sparita"):no; return; } s.ed=null; s.elim=null; avvisa(); if(giornataAttiva(s)) giornataDopoSalva(s, e, r.testo, davanti); else schedaAvviso(uiT("scheda.salvata")); });
+  schedaScrivi(e.sez, r.testo, function(no, davanti){ if(no){ e.msg=e.persa?schedaNo("sparita"):no; return; } s.ed=null; s.elim=null; avvisa(); pastoDopoSalvato(s, e); if(giornataAttiva(s)) giornataDopoSalva(s, e, r.testo, davanti); else schedaAvviso(uiT("scheda.salvata")); });
 }
 function schedaVoceElimina(){
   var s=SC, e=s&&s.ed; if(!e||s.salvando||(schedaSola()&&!s.offline)) return;
@@ -244,6 +245,7 @@ function schedaPianoClic(a, b){
   else if(a==="pg-torna") giornataAnnulla();
   else if(a==="po-comera") orariComEra();
   else if(a==="po-ora") orariScegliOra(b.getAttribute("data-v"));
+  else if(a==="po-vede") pastoChiTocca(b.getAttribute("data-v"));
   else if(a==="po-nome") orariScegliNome(b.getAttribute("data-v"));
   else if(a==="pg-stima") giornataStimaTocco();
   else if(a==="pg-piuora") giornataAggiungiOra();

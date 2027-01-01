@@ -150,23 +150,15 @@ end $$;
 drop trigger if exists cnd_pasti_spariti on public.stageplot_scheda_sezioni;
 create trigger cnd_pasti_spariti after update of testo or delete on public.stageplot_scheda_sezioni for each row execute function public.cnd_pasti_spariti();
 
--- ═══════════════════════════════════════════════ 5. chi ha accesso: la stessa della 0168, con `pasti` = i nomi sui pasti sono accesi per chi guarda
-create or replace function public.cnd_chi(p_progetto uuid)
+-- ═══════════════════════════════════════════════ 5. il sito sa all'avvio se i nomi sui pasti sono accesi: la stessa della 0168, con `pasti` SOLO quando lo sono. Da spento la risposta è quella di prima
+create or replace function public.cnd_miei()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
-declare v_uid uuid := public.mcp_uid_app(); v_doc jsonb; v_out jsonb;
+declare v jsonb := public.cnd_miei_per(public.mcp_uid_app()); k text;
 begin
-  if v_uid is null then return jsonb_build_object('ok', false, 'errore', 'non_autenticato'); end if;
-  select p.data into v_doc from public.stageplot_projects p where p.id = p_progetto and p.user_id = v_uid and p.deleted_at is null;
-  if not found then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;
-  select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'email', c.email, 'nome', case when c.stato = 'attivo' then public.cnd_titolare(c.user_id) ->> 'nome' end, 'livello', c.livello, 'parti', to_jsonb(c.parti), 'versione', c.versione,
-           'pasti_solo', c.pasti_solo, 'pasti_segnati', c.pasti_segnati,
-           'stato', case when c.stato = 'invitato' and c.scade_il <= now() then 'scaduto' else c.stato end,
-           'creato_il', c.creato_il, 'scade_il', c.scade_il, 'risposto_il', c.risposto_il, 'chiuso_il', c.chiuso_il,
-           -- quale versione vede (§ 6). `null` = la sua alternativa non c'è più: vede «sta sistemando il palco» e il titolare lo deve sapere
-           'vede', case when c.stato in ('invitato', 'attivo') then (select case when s.x is null then null else (s.x - 'stato') - 'gruppo' end from (select public.cnd_scelta(v_doc, c.ancora, c.ancora_gruppo) x) s) end)
-           order by c.creato_il desc, c.id), '[]'::jsonb) into v_out
-    from (select * from public.stageplot_condivisi y where y.project_id = p_progetto order by (y.stato in ('invitato', 'attivo')) desc, y.creato_il desc limit 200) c;
-  return jsonb_build_object('ok', true, 'attivo', public.cnd_attivo_per(v_uid), 'pasti', public.cnd_pasti_attivo_per(v_uid), 'condivisi', v_out);
+  foreach k in array array['inviti', 'concerti'] loop
+    if v ? k then v := jsonb_set(v, array[k], (select coalesce(jsonb_agg(((z.x - 'titolo') - 'luogo') - 'pasti_solo' order by z.o), '[]'::jsonb) from jsonb_array_elements(v -> k) with ordinality z(x, o))); end if;
+  end loop;
+  return v || case when public.cnd_pasti_attivo_per(public.mcp_uid_app()) then '{"pasti": true}'::jsonb else '{}'::jsonb end;
 end $$;
 
 -- ═══════════════════════════════════════════════ 6. permessi (le funzioni ridefinite tengono i loro)

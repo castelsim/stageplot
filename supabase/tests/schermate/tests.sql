@@ -4,7 +4,7 @@
 -- permessi, firma per firma: una funzione nuova senza riga qui è rossa
 do $$
 declare r record; n integer := 0; attesi jsonb := '{"cnd_invita/5":"authenticated", "cnd_invita/6":"authenticated", "cnd_cambia/4":"authenticated", "cnd_cambia/5":"authenticated", "cnd_anteprima/4":"service_role", "cnd_anteprima/5":"service_role",
-  "cnd_rubrica_salva/4":"authenticated", "cnd_rubrica_salva/5":"authenticated", "cnd_pasto_tocca/3":"authenticated", "cnd_pasto_scritto/2":"", "cnd_pasti_spariti/0":"", "cnd_chi/1":"authenticated", "cnd_rubrica/0":"authenticated"}';
+  "cnd_rubrica_salva/4":"authenticated", "cnd_rubrica_salva/5":"authenticated", "cnd_pasto_tocca/3":"authenticated", "cnd_pasto_scritto/2":"", "cnd_pasti_spariti/0":"", "cnd_miei/0":"authenticated", "cnd_rubrica/0":"authenticated"}';
 begin
   for r in select p.proname || '/' || p.pronargs as k, coalesce((select string_agg(ru, ',' order by ru) from unnest(array['anon', 'authenticated', 'service_role']) ru where has_function_privilege(ru, p.oid, 'execute')), '') as chi
              from pg_proc p where p.pronamespace = 'public'::regnamespace and exists (select 1 from jsonb_object_keys(attesi) a where split_part(a, '/', 1) = p.proname) loop
@@ -30,13 +30,13 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', tit, 'role', 'authenticated')::text, true);
 
   -- interruttore spento: il sito lo sa, e non si invita con «solo». Dell'invito rifiutato non resta niente
-  perform t.ok(public.cnd_chi(p) -> 'pasti' = 'false', 'spento: cnd_chi lo dice');
+  perform t.ok(not public.cnd_miei() ? 'pasti', 'spento: la risposta è quella di prima');
   r := public.cnd_invita(p, 'sc@esempio.test', 'guarda', '{orari,pasti}', null, true);
   perform t.ok(r ->> 'errore' = 'spento', 'invito con «solo» a interruttore spento: ' || r::text);
   perform t.ok((select count(*) from public.stageplot_condivisi x where x.project_id = p) = 0 and (select count(*) from public.stageplot_condivisi_eventi e where e.project_id = p) = 0, 'invito rifiutato: nessuna riga e nessun evento');
   perform t.ok((public.cnd_invita(p, 'sa@esempio.test', 'guarda', '{orari,pasti}', null, false) ->> 'ok')::boolean, 'a interruttore spento «tutti» passa');
   update public.mcp_impostazioni set valore = 1 where chiave = 'condivisi_pasti';
-  perform t.ok(public.cnd_chi(p) -> 'pasti' = 'true', 'acceso: cnd_chi lo dice');
+  perform t.ok(public.cnd_miei() -> 'pasti' = 'true', 'acceso: il sito lo sa');
 
   -- invito che nasce su «dove è segnato», e la rubrica se lo ricorda
   perform t.ok(public.cnd_invita(p, 'sc@esempio.test', 'guarda', '{orari,pasti}', null, null) ->> 'errore' = 'dati_non_validi', 'posizione non detta');

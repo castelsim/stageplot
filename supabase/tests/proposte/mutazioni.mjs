@@ -81,7 +81,7 @@ const ROTTURE_SCHERMATE = [
   ["un segno rovinato ferma la scheda", M9, "exception when others then return null;", "exception when sqlstate 'CND01' then return null;"],
   ["la rubrica dimentica la posizione", M9, "insert or update of parti, pasti_solo on", "insert or update of parti on"],
   ["la rubrica ricorda «dove è segnato» a pasti spenti", M9, "set pasti_solo = p_solo and 'pasti' = any(coalesce(c.parti, '{}'))", "set pasti_solo = p_solo"],
-  ["il sito crede l'interruttore acceso", M9, "'pasti', public.cnd_pasti_attivo_per(v_uid), 'condivisi'", "'pasti', true, 'condivisi'"],
+  ["il sito crede l'interruttore acceso", M9, "case when public.cnd_pasti_attivo_per(public.mcp_uid_app()) then", "case when true then"],
   ["l'anteprima la chiama chiunque", M9, "'cnd_rubrica_salva', 'cnd_pasto_tocca') then execute", "'cnd_rubrica_salva', 'cnd_anteprima', 'cnd_pasto_tocca') then execute"],
 ];
 const LOTTO = process.env.LOTTO ?? "proposte", PASTI = LOTTO === "pasti", TUTTE = PASTI ? ROTTURE_PASTI : LOTTO === "schermate" ? ROTTURE_SCHERMATE : ROTTURE;
