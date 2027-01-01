@@ -606,6 +606,11 @@ Deno.test({ name: "una proposta su una riga che non c'è più dice in quale sche
   assertEquals((await mie()).map((x) => [x.nome, x.sez, (x.prima as Rec).titolo]).sort(), [["Pranzo", "pasti", undefined], ["Scarico", "orari", undefined]]);
 } });
 
+Deno.test("le persone già cambiate da una sua modifica: la stessa rimandata risponde «era già così»", async () => {
+  await prepara(); const v = await vocePasto("Cena", { persone: 12 }), x = await accetta(await una(v));
+  assertEquals(x.stato, 200, JSON.stringify(x.corpo)); assert((await testi())[1].includes("12 persone")); assertEquals(esiti(await manda([v])), ["gia_cosi"]);
+});
+
 Deno.test("«era già così» vale per la riga che aveva davanti, non per un'omonima messa sopra con proprio quell'ora", async () => {
   await prepara(); const v = await voceOra("Prova", "16:00"); await scrivi("convocazioni", CONV.replace("| 17:00 | Prova", "| 16:00 | Prova | | Retro | |\n| 17:00 | Prova"));
   const r = await manda([v]); assertEquals(esiti(r), ["cambiato"], JSON.stringify(r.corpo));

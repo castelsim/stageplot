@@ -104,8 +104,9 @@ export function traduci(q: Voce, sua: Vista, suo: Vista): Tradotta {
   const k = chiavi(pasto), adesso = scegli(mia, k);
   const voluto: Rec = q.gesto === "pasto" ? { ora: q.ora, persone: q.persone, fornitore: q.fornitore } : { ora: q.ora };
   const campi = Object.keys(voluto).filter((c) => voluto[c] !== undefined && adesso[c] !== voluto[c]);
+  const campiDelTesto = (voluto.persone ?? voluto.fornitore) !== undefined;   // le persone e chi se ne occupa stanno scritti nel testo: una sua modifica già entrata lo cambia
   /* «era già così» solo se è ancora la riga che aveva davanti: un'omonima messa sopra prende il suo codice, e può avere proprio l'ora chiesta */
-  if (!campi.length) return uguali(q.prima, adesso, k.filter((c) => voluto[c] === undefined)) && omonime(sua, pasto, mia).length < 2 ? { esito: "gia_cosi" } : { esito: "cambiato", adesso };
+  if (!campi.length) return uguali(q.prima, adesso, k.filter((c) => voluto[c] === undefined && !(c === "testo" && campiDelTesto))) && omonime(sua, pasto, mia).length < 2 ? { esito: "gia_cosi" } : { esito: "cambiato", adesso };
   if (!uguali(q.prima, adesso, k)) return { esito: "cambiato", adesso };
   const sola = Object.fromEntries(campi.map((c) => [c, voluto[c]]));
   const sua_ = rigaTitolare(suo, posto, pasto), base = sua_ ? scegli(sua_, [...k, "giorno"]) : null;

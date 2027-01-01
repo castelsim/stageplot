@@ -113,6 +113,7 @@ const ROTTURE_PROPOSTE_SCHERMATE = [
   ["a interruttore spento il ruolo è quello scritto", M10, "x.livello = 'propone' and not public.prp_attivo_per(p.user_id)", "false"],
   ["il ruolo guarda l'invitato e non il proprietario", M10, "not public.prp_attivo_per(p.user_id) then 'guarda'", "not public.prp_attivo_per(x.user_id) then 'guarda'"],
   ["la scheda di una proposta è sempre Orari", M10, "case when m.gesto ->> 'pasto' = 'true' then 'pasti' else 'orari' end", "'orari'"],
+  ["una sua modifica già entrata risulta cambiata", PURE, '&& !(c === "testo" && campiDelTesto)', ""],
   ["«era già così» detto di un'omonima", PURE, "&& omonime(sua, pasto, mia).length < 2 ?", "|| true ?"],
   ["«Un'altra ora» ritirata mentre si scrive", M10, "if p_stato in ('accettata', 'altra_ora') then\n    if not", "if p_stato = 'accettata' then\n    if not"],
   ["senza le intestazioni del sito", PORTA, "headers: { ...CORS_CONDIVISO, ", "headers: { "],
