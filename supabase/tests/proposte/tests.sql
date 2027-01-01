@@ -17,7 +17,7 @@ do $$
 declare r record; attesi jsonb := '{
   "prp_attivo_per":"", "prp_errore":"", "prp_condiviso_cambia":"", "prp_chiudi_gemelle":"", "prp_chi_riga":"",
   "prp_contesto":"service_role", "prp_registra":"service_role", "prp_scheda":"service_role", "prp_applica":"service_role", "prp_mie":"service_role", "prp_ritira":"service_role",
-  "prp_elenco":"authenticated", "prp_prendi":"authenticated", "prp_segna":"authenticated", "prp_annulla":"authenticated", "prp_interruttore":"authenticated"}';
+  "prp_elenco":"authenticated", "prp_prendi":"authenticated", "prp_segna":"authenticated", "prp_annulla":"authenticated", "prp_interruttore":"authenticated", "prp_vista":"authenticated"}';
   n integer := 0;
 begin
   for r in select p.proname, coalesce((select string_agg(ru, ',' order by ru) from unnest(array['anon', 'authenticated', 'service_role']) ru where has_function_privilege(ru, p.oid, 'execute')), '') as chi
@@ -25,7 +25,7 @@ begin
     n := n + 1;
     perform t.ok(attesi ? r.proname and attesi ->> r.proname = r.chi, 'permessi di ' || r.proname || ': ' || r.chi);
   end loop;
-  perform t.ok(n = (select count(*) from jsonb_object_keys(attesi)), 'funzioni prp_: ' || n);
+  perform t.ok(n = (select count(*) from jsonb_object_keys(attesi) k where k <> 'prp_vista' or to_regprocedure('public.prp_vista(uuid)') is not null), 'funzioni prp_: ' || n);
   foreach r.chi in array array['anon', 'authenticated', 'service_role'] loop
     perform t.ok(not has_table_privilege(r.chi, 'public.stageplot_proposte', 'select,insert,update,delete'), 'la tabella è raggiungibile da ' || r.chi);
   end loop;

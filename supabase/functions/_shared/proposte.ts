@@ -61,6 +61,23 @@ export function vistaCollaboratore(id: string, dati: Rec): Vista | null {
   const v = concertoCondiviso(rispostaCollaboratore(dati as Parameters<typeof rispostaCollaboratore>[0], "", false, righe), id, "", dove, righe);
   return v ? { vista: v as Vista["vista"], dove, giorno: String(v.giorno) } : null;
 }
+/**
+ * Le righe che il collaboratore può proporre di cambiare, per la pagina del sito: codice, valori di adesso (`prima`) e posto nell'elenco che ha già davanti
+ * (`orari[i]`, `pasti[i]` di `condiviso-leggi`). Si parte dalla sua vista filtrata e da nient'altro: niente numeri di riga del proprietario, niente righe coperte.
+ */
+export function righeProponibili(id: string, dati: Rec): Rec[] {
+  const r = rispostaCollaboratore(dati as Parameters<typeof rispostaCollaboratore>[0], "", false) as Rec, dove: Dove = new Map();
+  const v = concertoCondiviso(r, id, "", dove) as Vista["vista"] | null;
+  if (!v) return [];
+  const voci = (Array.isArray(r.pasti) ? r.pasti : []) as Rec[], piene = voci.flatMap((x, i) => `${x.etichetta ?? ""}${x.testo ?? ""}`.trim() ? [i] : []);
+  const di = (righe: Rec[], pasto: boolean) => righe.flatMap((x) => {
+    const p = dove.get(String(x.id));
+    if (!p || x.coperta || (p.sez === "pasti") !== pasto) return [];
+    const i = pasto ? piene[p.n] : p.n - 2;
+    return i === undefined ? [] : [{ riga: x.id, sez: pasto ? "pasti" : "orari", i, prima: scegli(x, chiavi(pasto)) }];
+  });
+  return [...di(v.orari, false), ...di(v.pasti, true)];
+}
 /** Orari e pasti come li vede il proprietario, dal testo delle due sezioni. */
 export function vistaTitolare(id: string, giorno: string, sezioni: Rec): Vista {
   const dove: Dove = new Map();

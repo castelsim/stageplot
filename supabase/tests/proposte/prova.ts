@@ -291,7 +291,7 @@ Deno.test("la stessa persona sulla stessa riga: vale l'ultima. Ritirare, rifiuta
   assertEquals((await va(A, { azione: "altra_ora", proposta: no, ora: "18:30" })).corpo.ok, true);
   const m = (await mie()).find((x) => x.id === no)!;
   assertEquals([m.stato, m.altra_ora], ["altra_ora", "18:30"]);
-  assertEquals(await testi(), [CONV, PASTI]);
+  assertEquals(await testi(), [CONV.replace("17:00", "18:30"), PASTI], "l'ora del proprietario è scritta, e solo quella");
 });
 
 Deno.test("il messaggio arriva al proprietario; troppo lungo, con un telefono o su più righe non parte", async () => {
@@ -525,6 +525,84 @@ Deno.test("accettata da sola: le persone di un pasto scritto a parole, e «Annul
   assertEquals((await va(A, { azione: "annulla", proposta: x.id })).corpo.ok, true);
   assertEquals(await testi(), [CONV, PASTI]);
 });
+
+Deno.test("per la pagina: ogni riga che può proporre, con il posto che ha davanti e nient'altro", async () => {
+  await prepara();
+  const r = (await va(B, { azione: "mie", concerto: P, righe: true })).corpo, righe = r.righe as Rec[];
+  const d = rispostaCollaboratore((await chiama("service_role", null)("cnd_dati", { p_uid: B, p_progetto: P })).data as never, "") as Rec;
+  assertEquals(righe.map((x) => [x.sez, x.i, (x.prima as Rec).titolo ?? (x.prima as Rec).nome]).sort(),
+    [["orari", 0, "Scarico"], ["orari", 1, "Prova"], ["orari", 2, "Cena"], ["orari", 3, "Concerto"], ["orari", 4, "Smontaggio"], ["pasti", 0, "Cena"], ["pasti", 1, "Pranzo"]].sort());
+  for (const x of righe) { const sua = (d[x.sez as string] as Rec[])[x.i as number]; assertEquals(x.sez === "orari" ? sua.cosa : sua.etichetta, (x.prima as Rec).titolo ?? (x.prima as Rec).nome); }
+  /* il codice è quello buono per proporre */
+  const prova = righe.find((x) => (x.prima as Rec).titolo === "Prova")!;
+  assertEquals(esiti(await manda([{ gesto: "ora", orario: prova.riga, ora: "17:15", prima: prova.prima }])), ["mandata"]);
+  const pranzo = righe.find((x) => (x.prima as Rec).nome === "Pranzo")!;
+  assertEquals(esiti(await manda([{ gesto: "pasto", pasto: pranzo.riga, persone: 20, prima: pranzo.prima }])), ["mandata"]);
+  assertEquals((await va(B, { azione: "mie", concerto: P })).corpo.righe, undefined, "senza chiederle non escono");
+  assertEquals((await va(C, { azione: "mie", concerto: P, righe: true })).corpo, { error: "solo_lettura" });
+  await interruttore("condivisi_proposte", 0);
+  assertEquals((await va(B, { azione: "mie", concerto: P, righe: true })).corpo, { error: "spento" });
+  /* pasti spenti: nessuna riga dei pasti, e negli orari la cena non c'è */
+  await prepara({ parti: ["orari"] });
+  const senza = (await va(B, { azione: "mie", concerto: P, righe: true })).corpo.righe as Rec[];
+  assert(senza.length > 0 && !senza.some((x) => x.sez === "pasti") && !/cena|pranzo/i.test(JSON.stringify(senza)), JSON.stringify(senza));
+});
+
+Deno.test("la pagina del sito può chiamarla: preflight e intestazioni, anche sugli errori", async () => {
+  const chiede = (init: RequestInit) => gestisciProposte(new Request("https://x.test/proposte", init), deps(B));
+  const o = await chiede({ method: "OPTIONS" });
+  assertEquals([o.status, o.headers.get("Access-Control-Allow-Origin")], [200, "https://stageplot.it"]); await o.text();
+  for (const h of [{}, { Authorization: "Bearer " + jwt({ sub: B, client_id: "x" }) }] as Record<string, string>[]) {
+    const r = await chiede({ method: "POST", headers: h, body: "{}" });
+    assertEquals([r.status, r.headers.get("Access-Control-Allow-Origin")], [401, "https://stageplot.it"]); await r.text();
+  }
+});
+
+Deno.test("«Metti un'altra ora»: si scrive quella del proprietario, e se la riga è cambiata si ferma come «Accetta»", async () => {
+  await prepara();
+  const id = await una(await voceOra("Cena", "19:30"));
+  const altra = (extra: Rec = {}) => va(A, { azione: "altra_ora", proposta: id, ora: "20:00", ...extra });
+  assertEquals((await altra({ ora: "25:00" })).stato, 400);
+  await scrivi("convocazioni", CONV.replace("| 19:00 | Cena", "| 18:45 | Cena"));
+  const no = await altra();
+  assertEquals([no.stato, no.corpo.error, (no.corpo.adesso as Rec).ora], [409, "cambiata", "18:45"]);
+  assertEquals((await elenco()).map((x) => x.stato), ["in_attesa"], "resta da decidere");
+  const si = await altra({ confermo: no.corpo.adesso });
+  assertEquals([si.stato, si.corpo.esito], [200, "salvato"], JSON.stringify(si.corpo));
+  assert((await testo("convocazioni")).includes("| 20:00 | Cena"));
+  const [m] = await mie();
+  assertEquals([m.stato, m.altra_ora, (m.voluto as Rec).ora], ["altra_ora", "20:00", "19:30"]);
+  assertEquals((await altra()).corpo, { error: "gia_decisa" });
+  /* solo il proprietario */
+  await prepara(); const sua = await una(await voceOra("Prova", "17:15"));
+  for (const u of [B, C, D]) assertEquals((await va(u, { azione: "altra_ora", proposta: sua, ora: "18:00" })).corpo, { error: "non_trovato" });
+  assertEquals(await testi(), [CONV, PASTI]);
+});
+
+/* con la 0170 (supabase/tests/proposte_schermate/banco.sh) */
+const CON_0170 = (await sql("select to_regprocedure('public.prp_vista(uuid)') is not null")) === "t";
+Deno.test({ name: "l'elenco dice prima del tocco che cosa risponderebbe «Accetta», e niente di interno esce", ignore: !CON_0170, fn: async () => {
+  await prepara();
+  const prova = await una(await voceOra("Prova", "17:15")), scarico = await una(await voceOra("Scarico", "14:30")), fine = await una(await voceOra("Smontaggio", "23:30"));
+  assertEquals((await elenco()).map((x) => x.ostacolo), [undefined, undefined, undefined]);
+  await scrivi("convocazioni", CONV.replace("| 15:00 | Scarico", "| 16:00 | Scarico").replace("\n| da chiarire | Smontaggio | | | |", ""));
+  const e: Record<string, Rec> = Object.fromEntries((await elenco()).map((x) => [x.id, x]));
+  assertEquals([e[prova].ostacolo, e[scarico].ostacolo, (e[scarico].adesso as Rec).ora, e[fine].ostacolo], [undefined, "cambiata", "16:00", "riga_sparita"]);
+  assert(Object.values(e).every((x) => x.interno === undefined && typeof x.riga === "string"), JSON.stringify(e));
+  assertEquals((await accetta(scarico, { confermo: e[scarico].adesso })).corpo.esito, "salvato", "il valore mostrato basta per confermare");
+} });
+Deno.test({ name: "«Va bene» su una entrata da sola: non si mostra più, e vale solo per il proprietario e solo per quelle", ignore: !CON_0170, fn: async () => {
+  const inviti = await prepara(); await accendi(inviti.b);
+  assertEquals(esiti(await manda([await voceOra("Prova", "17:15")])), ["entrata"]);
+  const attesa = await una(await voceOra("Scarico", "15:30", E), E), [id] = (await elenco()).filter((x) => x.stato === "entrata").map((x) => x.id);
+  for (const u of [B, C, D]) assertEquals((await va(u, { azione: "vista", proposta: id })).corpo, { error: "non_trovato" });
+  assertEquals((await va(A, { azione: "vista", proposta: attesa })).corpo, { error: "non_trovato" });
+  assertEquals((await va(A, { azione: "vista", proposta: id })).corpo, { ok: true });
+  assertEquals((await elenco()).map((x) => x.id), [attesa]);
+  assertEquals((await mie()).map((x) => x.stato), ["entrata"], "chi l'ha mandata non perde niente");
+  await interruttore("condivisi_proposte", 0);
+  assertEquals((await va(A, { azione: "vista", proposta: id })).corpo, { error: "spento" });
+} });
 
 Deno.test("due giorni uguali nello stesso invio: sono due richieste, restano tutte e due", async () => {
   await prepara({ conv: TESTATA + "| 15/01 15:00 | Prove | Band | Palco | |\n| 16/01 15:00 | Prove | Band | Palco | |" });
