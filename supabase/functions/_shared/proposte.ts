@@ -96,6 +96,8 @@ export type Tradotta =
   | { esito: "cambiato"; adesso: Rec }
   | { esito: "manda"; voce: Rec };
 
+/** Il testo di un pasto senza il pezzo sulle persone e su chi se ne occupa. Gli stessi modi di dirlo che legge `app-lettura.ts`. */
+const restoDelTesto = (x: unknown) => String(x ?? "").replace(/(?<=^|[\s,])\d{1,3}\s+(?:persone|pax|coperti|people)\b/gi, "").replace(/\b(?:se ne occupa(?:no)?|(?:la|lo|li) (?:fornisce|porta|prepara)) [^,;·]+/gi, "").replace(/[\s,;·]+/g, " ").trim();
 /** Una voce del collaboratore → che cosa rispondergli, o che cosa registrare. Le prime tre risposte guardano solo la sua vista. */
 export function traduci(q: Voce, sua: Vista, suo: Vista): Tradotta {
   const pasto = q.gesto === "pasto" || q.pasto;
@@ -104,9 +106,10 @@ export function traduci(q: Voce, sua: Vista, suo: Vista): Tradotta {
   const k = chiavi(pasto), adesso = scegli(mia, k);
   const voluto: Rec = q.gesto === "pasto" ? { ora: q.ora, persone: q.persone, fornitore: q.fornitore } : { ora: q.ora };
   const campi = Object.keys(voluto).filter((c) => voluto[c] !== undefined && adesso[c] !== voluto[c]);
-  const campiDelTesto = (voluto.persone ?? voluto.fornitore) !== undefined;   // le persone e chi se ne occupa stanno scritti nel testo: una sua modifica già entrata lo cambia
+  /* le persone e chi se ne occupa stanno scritti nel testo: una sua modifica già entrata cambia quel pezzo, ma il resto (il posto) dev'essere lo stesso */
+  const stessoResto = (voluto.persone ?? voluto.fornitore) !== undefined && restoDelTesto(q.prima.testo) === restoDelTesto(adesso.testo);
   /* «era già così» solo se è ancora la riga che aveva davanti: un'omonima messa sopra prende il suo codice, e può avere proprio l'ora chiesta */
-  if (!campi.length) return uguali(q.prima, adesso, k.filter((c) => voluto[c] === undefined && !(c === "testo" && campiDelTesto))) && omonime(sua, pasto, mia).length < 2 ? { esito: "gia_cosi" } : { esito: "cambiato", adesso };
+  if (!campi.length) return uguali(q.prima, adesso, k.filter((c) => voluto[c] === undefined && !(c === "testo" && stessoResto))) && omonime(sua, pasto, mia).length < 2 ? { esito: "gia_cosi" } : { esito: "cambiato", adesso };
   if (!uguali(q.prima, adesso, k)) return { esito: "cambiato", adesso };
   const sola = Object.fromEntries(campi.map((c) => [c, voluto[c]]));
   const sua_ = rigaTitolare(suo, posto, pasto), base = sua_ ? scegli(sua_, [...k, "giorno"]) : null;
