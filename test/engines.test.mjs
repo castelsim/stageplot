@@ -65349,6 +65349,8 @@ t("PASTI PER PERSONA · un tocco vale per quel giorno e basta; senza giorno = il
   eq(A.pastoDelFoglio(PP.sez("Cena sabato: 20:00"), { sez: "pasti", n: 0 }, PP.iso).incerto, false, "il giorno del concerto");
   /* le forme che legge condiviso-leggi le legge anche lo schermo: dire «non lo vede» di un pasto che esce sarebbe falso (seconda rilettura) */
   for (const x of ["Cena 17 gennaio: 20:00", "Cena: 17 gen., 20:00", "Cena: Jan 17, 20:00", "Cena: 2027-01-17 ore 20:00", "Cena: 17th January"]) { const p = A.pastoDelFoglio(PP.sez(x), { sez: "pasti", n: 0 }, PP.iso); eq([p.incerto, PP.acceso(p, S(p.nome, "17/01")), PP.acceso(p, S(p.nome))], [false, true, false], x); }
+  for (const x of ["via 4 Novembre", "piazza 25 Aprile", "corso 1 maggio", "piazza XX settembre", "via  2 giugno 12/b"]) eq(PP.di(PP.sez("Cena: 20:00, Lanterna, " + x), "pasti", "cena").segni, [S("cena")], "un indirizzo: " + x);
+  eq(A.pastoDelFoglio(PP.sez("Cena: 20:00, confermata il 12 gennaio"), { sez: "pasti", n: 0 }, PP.iso).incerto, true, "il filtro la copre: lo schermo non può dire altro");
   eq(PP.di(PP.sez("Cena: 20:00, entro il 10/01, 2 set da 40"), "pasti", "cena").segni, [S("cena")], "una scadenza e «2 set» non sono il giorno");
   /* senza la data del concerto non si indovina: la riga aperta e basta */
   eq(A.pastoDelFoglio(due, { sez: "pasti", n: 0 }, "").segni, [S("cena", "17/01")]); eq(A.pastoVede({ parti: ["pasti"], pasti_solo: true, pasti_segnati: [S("cena", "17/01")] }, A.pastoDelFoglio(due, { sez: "convocazioni", n: 2 }, "")), false);

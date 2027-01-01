@@ -151,7 +151,7 @@ end $$;
 create or replace function public.cnd_pasto_quando(p text)
 returns text language sql immutable set search_path = '' as $$
   select case count(distinct g.g) when 0 then '' when 1 then min(g.g) else '?' end
-    from (select lpad(m[1], 2, '0') || '/' || lpad(m[2], 2, '0') as g from regexp_matches(regexp_replace(regexp_replace(left(coalesce(p, ''), 4000),
+    from (select lpad(m[1], 2, '0') || '/' || lpad(m[2], 2, '0') as g from regexp_matches(regexp_replace(regexp_replace(regexp_replace(left(coalesce(p, ''), 4000), '(?<!\d)\d{4}-(\d\d)-(\d\d)(?!\d)', ' \2/\1 ', 'g'),
       '\m(?:(?:chiest|richiest|confermat|prenotat|sentit|aggiornat|chiamat)[oaie]|entro)\s+(?:il\s+)?\d{1,2}/\d{1,2}(?:/\d{2,4})?', ' ', 'gi'),
       '\m(?:via|viale|piazza|piazzale|corso|largo|vicolo)\s+[^,;|[:digit:]]{2,40},?\s*\d{1,4}/[a-z1-9](?![a-z[:digit:]])', ' ', 'gi'),
       '(?<!\d)(\d{1,2})/(\d{1,2})(?:/\d{2,4})?(?!\d)', 'g') m) g
@@ -161,7 +161,7 @@ $$;
 create or replace function public.cnd_pasti_scritti(p_pasti text, p_orari text)
 returns table(nome text, giorno text, largo boolean) language plpgsql immutable set search_path = '' as $$
 declare r text; c text[]; v_cosa integer := 2; v_chi integer := 3; v_sopra text := ''; v_et text; v_n text; v_c text; i integer;
-  parole constant text := '\m(lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica|lun|mar|mer|gio|ven|sab|dom|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|domani|dopodomani|ieri|[a-z]+day|tomorrow|january|february|march|april|may|june|july|august|september|october|november|december)\M|\d (gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic|jan|jun|jul|aug|sep|oct|dec)\M';
+  parole constant text := '\m(lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica|lun|mar|mer|gio|ven|sab|dom|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|domani|dopodomani|ieri|[a-z]+day|tomorrow|january|february|march|april|may|june|july|august|september|october|november|december)\M|\d (st |nd |rd |th )?(of )?(genn?|febb?|mar|apr|magg?|giu|lug|ago|sett?|ott|nov|dic|jan|jun|jul|aug|sept?|oct|dec)\M|\m(jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec) \d';
 begin
   foreach r in array regexp_split_to_array(coalesce(p_pasti, ''), '\n') loop
     v_et := substring(regexp_replace(btrim(r), '^[-*•]\s+', '') from '^([^:|]{1,60}):(?:\s|$)');
@@ -172,7 +172,7 @@ begin
   foreach r in array regexp_split_to_array(coalesce(p_orari, ''), '\n') loop
     if btrim(r) = '' then continue; end if;
     if btrim(r) !~ '^\|' then
-      nome := regexp_replace(public.cnd_pasto_nome(r), '^(?:(?:ore|alle|dalle|h|la|il|\d+) )+', ''); giorno := '?'; largo := true;
+      nome := regexp_replace(public.cnd_pasto_nome(r), '^(?:(?:ore|alle|dalle|h|la|il|pausa|\d+) )+', ''); giorno := '?'; largo := true;
       if nome <> '' then return next; end if;
       continue;
     end if;

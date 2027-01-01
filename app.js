@@ -45357,10 +45357,10 @@ function pastoInCifre(t){
     .replace(/(^|\D)\d{4}-(\d\d)-(\d\d)(?!\d)/g,"$1 $3/$2 ");
 }
 /* il giorno di una riga, «gg/mm»: "" non detto, "?" scritto in un modo che condiviso-leggi non sa a chi dare («domenica», due date): là quel pasto resta coperto.
-   Il giorno della settimana del concerto non dice niente di nuovo. Una data dopo «confermato» o dentro un indirizzo non è il giorno del pasto */
+   Il giorno della settimana del concerto non dice niente di nuovo. Una data dopo «confermato» o dentro un indirizzo («via Roma 12/3», «via 4 Novembre») non è il giorno del pasto */
 var PASTO_SETTIMANA=["domenica|dom","lunedi|lun","martedi|mar","mercoledi|mer","giovedi|gio","venerdi|ven","sabato|sab"];
 function pastoGiorno(t, iso){
-  t=String(t||"").replace(/\b(?:(?:chiest|richiest|confermat|prenotat|sentit|aggiornat|chiamat)[oaie]|entro)\s+(il\s+)?\d{1,2}\/\d{1,2}(\/\d{2,4})?/gi," ").replace(/\b(via|viale|piazza|piazzale|corso|largo|vicolo)\s+[^,;|\d]{2,40}?,?\s*\d{1,4}\/[a-z1-9](?![a-z\d])/gi," "); t=pastoInCifre(t);
+  t=String(t||"").replace(/\s+/g," ").replace(/\b(via|viale|piazza|piazzale|corso|largo)\s+(?:[IVXL]+|\d{1,2})\s+(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\b/gi," ").replace(/\b(?:(?:chiest|richiest|confermat|prenotat|sentit|aggiornat|chiamat)[oaie]|entro)\s+(il\s+)?\d{1,2}\/\d{1,2}(\/\d{2,4})?/gi," ").replace(/\b(via|viale|piazza|piazzale|corso|largo|vicolo)\s+[^,;|\d]{2,40}?,?\s*\d{1,4}\/[a-z1-9](?![a-z\d])/gi," ").replace(/\b(?:(?:chiest|richiest|confermat|prenotat|sentit|aggiornat|chiamat)[oaie]|entro)\s+il\s+\d{1,2}(?![\d:./])/gi," "); t=pastoInCifre(t);
   var date={}, n=0, re=/(^|\D)(\d{1,2})\/(\d{1,2})(\/\d{2,4})?(?!\d)/g, m, g="";
   while((m=re.exec(t))){ g=pianoDue(+m[2])+"/"+pianoDue(+m[3]); if(!date[g]){ date[g]=1; n++; } }
   var resto=pastoPiega(t.replace(/\d{1,2}\/\d{1,2}(\/\d{2,4})?/g," ")), oggi=iso?PASTO_SETTIMANA[new Date(iso+"T00:00:00Z").getUTCDay()]:"";

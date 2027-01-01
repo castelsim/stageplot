@@ -146,7 +146,15 @@ begin
   perform t.ok(r -> 'segnati' = '[]', 'quella del concerto si toglie anche se il segno era senza giorno: ' || r::text);
   -- seconda rilettura: un civico, una conferma, una scadenza o un telefono non sono il giorno del pasto, e il segno resta
   perform t.ok((select bool_and(public.cnd_pasto_quando(x.a) = x.b) from (values ('via Roma 12/3, Lanterna', ''), ('confermato il 12/01', ''), ('prenotata 10/01, 8 coperti', ''), ('entro il 10/01/2027', ''), ('tel 0424/12345', ''), ('tel 24/12345', ''), ('Piazza Duomo, 3/b', ''),
-      ('17/01, via Roma 12/3', '17/01'), ('7/1/2027', '07/01'), ('16/01 o 17/01', '?'), ('', ''), (null, '')) x(a, b)), 'il giorno scritto in una riga');
+      ('17/01, via Roma 12/3', '17/01'), ('7/1/2027', '07/01'), ('2027-01-17 ore 20', '17/01'), ('16/01 o 17/01', '?'), ('', ''), (null, '')) x(a, b)), 'il giorno scritto in una riga');
+  -- le forme che lo schermo sa segnare non fanno cadere il segno al salvataggio seguente
+  foreach altro in array array['2027-01-17', 'Jan 17', '17 genn', '17th Jan', '17 gennaio', '17 gen', '17/01'] loop
+    update public.stageplot_scheda_sezioni s set testo = 'Cena: ' || altro || ', 20:00' where s.project_id = p and s.sezione = 'pasti'; perform public.cnd_pasto_tocca(c, '[{"nome":"Cena","giorno":"17/01"}]', true);
+    update public.stageplot_scheda_sezioni s set testo = s.testo || E'\nColazione: 08:00' where s.project_id = p and s.sezione = 'pasti';
+    perform t.ok((select x.pasti_segnati = '[{"nome":"cena","giorno":"17/01"}]' from public.stageplot_condivisi x where x.id = c), 'il segno del 17 resta con: ' || altro);
+    update public.stageplot_condivisi x set pasti_segnati = '[]' where x.id = c;
+  end loop;
+  perform t.ok((select string_agg(z.nome, ',') = 'pranzo,cena' from public.cnd_pasti_scritti('', E'13:00 Pausa pranzo\nore 20:00 la cena') z), 'riga libera: «Pausa pranzo» è il pranzo');
   foreach altro in array array['Cena: 19:00, via Roma 12/3', 'Cena: 19:00, confermata il 12/01', 'Cena: 19:00, prenotata 10/01', 'Cena: 19:00, tel 0424/12345'] loop
     update public.stageplot_scheda_sezioni s set testo = 'Cena: 19:00, Lanterna' where s.project_id = p and s.sezione = 'pasti'; perform public.cnd_pasto_tocca(c, cena, true);
     update public.stageplot_scheda_sezioni s set testo = altro where s.project_id = p and s.sezione = 'pasti';

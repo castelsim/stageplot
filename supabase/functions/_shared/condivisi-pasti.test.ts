@@ -609,11 +609,13 @@ Deno.test("l'ora di un pasto scritta «13-14» o «13,30» vale come un'ora; aut
     const t = JSON.stringify((rispostaCollaboratore({ ...d, documento: doc }, "s") as Rec).palco); assert(t.includes("Regia")); return t;
   };
   assert(!palco("Ore 13 Girasole").includes("Girasole")); assert(!palco("alle 13 tutti qui").includes("alle 13")); assert(palco("DI 13 Girasole").includes("DI 13"), "senza un'ora resta");
+  const insolito = (label: string) => { const d = dati(CENA, { pasti: "Ristoro: 13:00, Girasole\nCena: 18:30, Lanterna" }), doc = structuredClone(d.documento) as { variants: { state: Rec }[] }; for (const v of doc.variants) v.state.zones = [{ label }]; return JSON.stringify((rispostaCollaboratore({ ...d, documento: doc }, "s") as Rec).palco); };
+  assert(!insolito("Ristoro ore 15").includes("Ristoro"), "un nome insolito con un'ora, anche se non è la sua"); assert(insolito("Zona ristoro").includes("Zona ristoro"));
 });
 
 Deno.test("seconda rilettura: chi è nel nome del posto non mangia al posto suo; chi mangia per conto suo sì", () => {
   for (const t of ["20:00, Trattoria La Famiglia", "20:00, Lanterna, servono i volontari", "20:00, Lanterna, passare dalla sicurezza", "20:00, Lanterna, chiedere agli autisti la strada", "20:00, Osteria dei Volontari"]) assertEquals(voci(vede(CENA, { pasti: "Cena: " + t, convocazioni: orari(riga("21:00", "Concerto")) })), ["Cena: " + t], t);
-  for (const t of ["20:00, Lanterna, per la famiglia", "20:00, Lanterna, con autisti", "20:00, solo volontari", "20:00, anche la sicurezza"]) assertEquals(voci(vede(CENA, { pasti: "Cena: " + t, convocazioni: orari(riga("21:00", "Concerto")) })), ["Cena: Visibile al titolare"], t);
+  for (const t of ["20:00, Lanterna, per la famiglia", "20:00, Lanterna, con autisti", "20:00, solo volontari", "20:00, anche la sicurezza", "20:00, buffet servito ai volontari", "20:00, panini in hotel agli autisti", "20:00, in pizzeria i volontari", "20:00, bar per autisti"]) assertEquals(voci(vede(CENA, { pasti: "Cena: " + t, convocazioni: orari(riga("21:00", "Concerto")) })), ["Cena: Visibile al titolare"], t);
 });
 
 Deno.test("seconda rilettura: un impegno che parla di cibo, o un ritrovo, all'ora e nel posto di un pasto non suo sparisce; il montaggio no", () => {
@@ -623,11 +625,24 @@ Deno.test("seconda rilettura: un impegno che parla di cibo, o un ritrovo, all'or
 });
 
 Deno.test("seconda rilettura: «Pranzo: 13, camerini», «13h30», «13 e 30» sono un'ora", () => {
-  for (const [p, o] of [["13, camerini", "13:00"], ["13h30, camerini", "13:30"], ["13 e 30, camerini", "13:30"], ["13h, camerini", "13:00"]]) {
+  for (const [p, o] of [["13, camerini", "13:00"], ["13h30, camerini", "13:30"], ["13 e 30, camerini", "13:30"], ["13h, camerini", "13:00"], ["13-14h, camerini", "13:00"], ["13,30h, camerini", "13:30"], ["13,30, camerini", "13:30"]]) {
     const r = vede(CENA, { pasti: `Pranzo: ${p}\nCena: 18:30, Lanterna`, convocazioni: orari(riga(o, "Intervallo", "Band", "Camerini"), riga("21:00", "Concerto")), logistica: `Navetta: alle ${o}` });
     assertEquals(cose(r), ["Concerto"], p); senza(r, o);
   }
   assertEquals(cose(vede(CENA, { pasti: "Pranzo: 8 persone, camerini\nCena: 18:30, Lanterna", convocazioni: orari(riga("08:00", "Montaggio", "Band", "Palco"), riga("21:00", "Concerto")) })), ["Montaggio", "Concerto"]);
+});
+
+Deno.test("terza rilettura: i minuti di «12:15» non sono un'ora, e gli altri impegni restano interi", () => {
+  for (const m of ["12:15", "12:10", "12:20"]) {
+    const o = m.slice(3) + ":00", r = vede(CENA, { pasti: `Pranzo: ${m}, camerini\nCena: 18:30, Lanterna`, convocazioni: orari(riga(o, "Band", "", "Palco"), riga(o, "Soundcheck", "Band", "Camerini")), logistica: "Navetta: alle " + o });
+    assertEquals(lista(r.orari).map((x) => [x.cosa, x.dove]), [["Band", "Palco"], ["Soundcheck", "Camerini"]], m); assert(JSON.stringify(r.logistica).includes(o), m);
+  }
+});
+
+Deno.test("terza rilettura: «serviti gli autisti», «Ristorante volontari» sono il pasto di qualcun altro; l'acqua di un impegno no", () => {
+  const con = (pasti: string, ...r: string[]) => vede(CENA, { pasti: "Cena: 20:00, Lanterna\n" + pasti, convocazioni: orari(...r, riga("21:00", "Concerto")) });
+  senza(con("Autisti: 19:00, Bar Sport", riga("19:00", "Cena", "", "Bar Sport", "serviti gli autisti")), "19:00", "sport"); senza(con("Volontari: 19:00, Casa Rossi", riga("19:00", "Cena", "", "Ristorante volontari")), "19:00");
+  assertEquals(cose(con("Pranzo: 13:00, sala prove", riga("13:00", "Scarico acqua", "tecnici", "Sala grande"), riga("13:00", "Prove Musica sull'acqua", "Orchestra", "Sala grande"))).length, 3);
 });
 
 Deno.test("prova casuale: nomi insoliti, date in mezzo, colonne in un altro ordine; del pasto non suo non esce niente", () => {
