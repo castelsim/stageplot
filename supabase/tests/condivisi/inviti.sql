@@ -184,6 +184,25 @@ do $t$ declare A uuid := '00000000-0000-0000-0000-000000000611'; B uuid := '0000
      and exists (select 1 from public.stageplot_mail_no where perche = 'basta'), 'cancellazione';
 end $t$;
 
+-- i due pezzi della cancellazione dell'account (0165): l'indirizzo esce dalle rubriche degli altri, la propria si scarica, i «No» restano
+do $t$ declare A uuid := '00000000-0000-0000-0000-000000000611'; C uuid := '00000000-0000-0000-0000-000000000633'; r jsonb; n integer; f text; begin
+  delete from public.stageplot_collaboratori;
+  insert into public.stageplot_collaboratori (user_id, nome, email, parti) values (A, 'Terzo', 'rub-terzo@esempio.test', '{palco}'), (A, 'Altra', 'altra@esempio.test', null), (C, 'Marta', 'rub-titolare@esempio.test', null);
+  insert into public.stageplot_mail_no (impronta, titolare, perche) values (public.cnd_impronta_mail('rub-terzo@esempio.test'), A, 'rifiuto') on conflict do nothing;
+  r := public.account_cancella_scarico_collaboratori(C);
+  assert jsonb_array_length(r -> 'stageplot_collaboratori') = 1 and r #>> '{stageplot_collaboratori,0,email}' = 'rub-titolare@esempio.test' and r::text not like '%' || C || '%', 'scarico: solo la sua rubrica ' || r::text;
+  assert public.account_cancella_scarico_collaboratori(gen_random_uuid()) = '{"stageplot_collaboratori":[]}', 'scarico: vuoto';
+  select count(*) into n from public.stageplot_mail_no;
+  perform public.account_cancella_passo_collaboratori(C, null);
+  assert (select count(*) from public.stageplot_collaboratori) = 3, 'passo: senza indirizzo non tocca niente';
+  perform public.account_cancella_passo_collaboratori(C, 'rub-terzo@esempio.test');
+  assert (select string_agg(email, ' ' order by email) from public.stageplot_collaboratori) = 'altra@esempio.test rub-titolare@esempio.test', 'passo: esce solo il suo indirizzo';
+  assert (select count(*) from public.stageplot_mail_no) = n, 'passo: chi non vuole mail resta protetto';
+  foreach f in array array['account_cancella_passo_collaboratori(uuid, text)', 'account_cancella_scarico_collaboratori(uuid)'] loop
+    assert not (has_function_privilege('anon', 'public.' || f, 'execute') or has_function_privilege('authenticated', 'public.' || f, 'execute') or has_function_privilege('service_role', 'public.' || f, 'execute')), 'non la chiama nessuno: ' || f;
+  end loop;
+end $t$;
+
 -- un account con la sola rubrica o un solo invio non è «solo biglietteria»
 do $t$ declare D uuid := '00000000-0000-0000-0000-000000000644'; begin
   insert into auth.users (id, email, email_confirmed_at) values (D, 'rub-d@esempio.test', now());

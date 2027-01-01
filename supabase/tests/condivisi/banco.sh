@@ -92,6 +92,7 @@ do $t$ declare v text; begin
   assert v is null, 'ritorno dalla 0166: diverse ' || v;
   assert (select d from rit.bgl) = pg_get_functiondef('public.bgl_account_solo_biglietteria(uuid)'::regprocedure), 'ritorno dalla 0166: bgl diversa';
   assert (select count(*) from pg_class where relname in ('stageplot_collaboratori', 'stageplot_mail_inviate', 'stageplot_mail_no', 'stageplot_mail_chiave')) = 0, 'ritorno dalla 0166: restano tabelle';
+  assert (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname like 'account\_cancella\_%') = 0, 'ritorno dalla 0166: restano i pezzi della cancellazione';
 end $t$;
 SQL
 # RITORNO INDIETRO come scritto in testa alla migrazione: le due funzioni della 0151, poi tabelle e funzioni

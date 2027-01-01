@@ -220,6 +220,17 @@ muta gmail_punti "then replace(l, '.', '') || '@gmail.com'" "then l || '@gmail.c
 muta indirizzo_con_link "or split_part(c.email, '@', 1) ~ '\\+.*\\.'" ""
 muta dieci_minuti_per_invito "(i.invito = p_invito or (i.titolare = p_uid and i.impronta = v_imp))" "i.invito = p_invito"
 muta falso_rifiuto "and x.stato = 'attivo' and x.id <> new.id) then return new; end if;" "and false) then return new; end if;"
+muta cancella_rubrica_di_tutti "delete from public.stageplot_collaboratori c where c.email = p_email
+" "delete from public.stageplot_collaboratori c where c.email is distinct from p_email
+"
+muta cancella_indirizzo_resta "delete from public.stageplot_collaboratori c where c.email = p_email
+" "delete from public.stageplot_collaboratori c where c.user_id = p_uid
+"
+muta scarico_rubriche_altrui "from public.stageplot_collaboratori c where c.user_id = p_uid
+" "from public.stageplot_collaboratori c
+"
+muta cancella_pezzi_aperti "
+                              'account_cancella_passo_collaboratori', 'account_cancella_scarico_collaboratori') loop" " 'cnd_mail_basta') loop"
 INVITI=""
 echo "mutazioni viste: $VISTE su $TOT"
 exit $RESULT

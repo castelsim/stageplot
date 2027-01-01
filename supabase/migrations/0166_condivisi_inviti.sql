@@ -16,7 +16,8 @@
 --   drop trigger cnd_rubrica_visto on public.stageplot_condivisi;
 --   drop trigger cnd_mail_rifiuto on public.stageplot_condivisi;
 --   drop function public.cnd_rubrica(), public.cnd_rubrica_salva(uuid, text, text, text[]), public.cnd_rubrica_togli(uuid), public.cnd_rubrica_visto(), public.cnd_mail_rifiuto(),
---     public.cnd_mail_attiva_per(uuid), public.cnd_mail_prenota(uuid, uuid), public.cnd_mail_esito(bigint, boolean), public.cnd_mail_codice(text), public.cnd_mail_basta(text), public.cnd_impronta_mail(text);
+--     public.cnd_mail_attiva_per(uuid), public.cnd_mail_prenota(uuid, uuid), public.cnd_mail_esito(bigint, boolean), public.cnd_mail_codice(text), public.cnd_mail_basta(text), public.cnd_impronta_mail(text),
+--     public.account_cancella_passo_collaboratori(uuid, text), public.account_cancella_scarico_collaboratori(uuid);
 --   drop table public.stageplot_collaboratori, public.stageplot_mail_inviate, public.stageplot_mail_no, public.stageplot_mail_chiave;
 --   delete from public.mcp_impostazioni where chiave = 'condivisi_mail';
 set lock_timeout = '5s';
@@ -217,10 +218,23 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- ═══════════════════════════════════════════════ 4 bis. cancellazione dell'account (la 0165 trova queste due dal nome)
+-- la rubrica propria va via a cascata; qui il suo indirizzo esce da quelle degli altri. `stageplot_mail_no` resta di proposito (chi non vuole mail deve restare protetto),
+-- `stageplot_mail_inviate` si pota da sé dopo 30 giorni: tengono solo impronte
+create or replace function public.account_cancella_passo_collaboratori(p_uid uuid, p_email text)
+returns void language sql volatile security definer set search_path = '' as $$
+  delete from public.stageplot_collaboratori c where c.email = p_email
+$$;
+create or replace function public.account_cancella_scarico_collaboratori(p_uid uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('stageplot_collaboratori', coalesce(jsonb_agg(to_jsonb(c) - 'user_id' order by c.nome, c.id), '[]'::jsonb)) from public.stageplot_collaboratori c where c.user_id = p_uid
+$$;
+
 -- ═══════════════════════════════════════════════ 5. permessi
 do $p$ declare f record; begin
   for f in select p.oid::regprocedure as firma, p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace
-            and p.proname in ('cnd_rubrica', 'cnd_rubrica_salva', 'cnd_rubrica_togli', 'cnd_rubrica_visto', 'cnd_mail_rifiuto', 'cnd_mail_attiva_per', 'cnd_impronta_mail', 'cnd_mail_codice', 'cnd_mail_prenota', 'cnd_mail_esito', 'cnd_mail_basta') loop
+            and p.proname in ('cnd_rubrica', 'cnd_rubrica_salva', 'cnd_rubrica_togli', 'cnd_rubrica_visto', 'cnd_mail_rifiuto', 'cnd_mail_attiva_per', 'cnd_impronta_mail', 'cnd_mail_codice', 'cnd_mail_prenota', 'cnd_mail_esito', 'cnd_mail_basta',
+                              'account_cancella_passo_collaboratori', 'account_cancella_scarico_collaboratori') loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.firma);
     if f.proname in ('cnd_rubrica', 'cnd_rubrica_salva', 'cnd_rubrica_togli') then execute format('grant execute on function %s to authenticated', f.firma);
     elsif f.proname in ('cnd_mail_prenota', 'cnd_mail_esito', 'cnd_mail_basta') then execute format('grant execute on function %s to service_role', f.firma); end if;
