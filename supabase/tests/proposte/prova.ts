@@ -595,7 +595,7 @@ Deno.test({ name: "l'elenco dice prima del tocco che cosa risponderebbe «Accett
 } });
 Deno.test({ name: "«Metti un'altra ora»: chi ritira mentre si scrive non cancella ciò che è scritto, e legge l'ora messa", ignore: !CON_0170, fn: async () => {
   await prepara(); const id = await una(await voceOra("Prova", "17:15")), mio = chiama("authenticated", A); let ritiro: unknown = null;
-  const come = () => async (fn: string, args: Rec) => { const r = await mio(fn, args); if (fn === "spazio_modifica" && ritiro === null) ritiro = (await va(B, { azione: "ritira", proposta: id })).corpo; return r; };
+  const come = () => async (fn: string, args: Rec) => { const r = await mio(fn, args); if (fn === "spazio_modifica" || fn === "prp_segna" && args.p_stato === "in_attesa") ritiro = (await va(B, { azione: "ritira", proposta: id })).corpo; return r; };
   const r = await gestisciProposte(new Request("https://x.test/proposte", { method: "POST", headers: { Authorization: "Bearer " + jwt({ sub: A }) }, body: JSON.stringify({ azione: "altra_ora", proposta: id, ora: "18:00" }) }), { ...deps(A), come });
   assertEquals([((await r.json()) as Rec).esito, ritiro === null], ["salvato", false]); assert((await testo("convocazioni")).includes("| 18:00 | Prova"));
   const [m] = await mie(); assertEquals([m.stato, m.altra_ora], ["altra_ora", "18:00"]);
