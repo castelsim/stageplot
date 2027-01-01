@@ -8363,6 +8363,7 @@ function sweepVenueBlobs(tolti){
     loadVersions().forEach(function(v){ if(v&&typeof v.venueKey==="string") keep.push(v.venueKey); });
     var all=[]; for(var i=0;i<localStorage.length;i++) all.push(localStorage.key(i));
     var orfani=orphanVenueKeys(all,keep), n=0;
+    orfani=orfani.filter(function(k){ return !daParteTiene(k); });
     orfani.forEach(function(k){ try{ if(tolti) tolti.push([k,localStorage.getItem(k)]); localStorage.removeItem(k); n++; }catch(_e){} });
     return n;
   }catch(e){ return 0; }
@@ -9543,7 +9544,7 @@ function m3Dati(tel){
     if(typeof docUnita==="function") o.unita=docUnita();
     o.snap=snapMode;
     o.scaletta=!!scalettaRigaBreve(); o.cambi=cambiLista().length>0; o.area=!!state.printFrame;
-    o.ripristini=loadVersions().length;
+    o.ripristini=puntiTutti().filter(puntoVisibile).length;
     o.funzioni=FUNZIONI.filter(function(f){ return funzOn(f.id); }).length;
   }catch(_e){}
   return o;
@@ -10128,7 +10129,7 @@ function recuperoSegnaOffertoPunto(data,nome){   /* per data e nome, non per ind
   }catch(e){}
 }
 function recuperoRiprendi(i,onFatto,daOnline){   /* daOnline = si legge dal progetto online anche se il punto si potrebbe rimettere com'era (online è andato avanti) */
-  var v=loadVersions()[i]; if(!v) return false;
+  var v=puntiTutti()[i]; if(!v) return false;
   if(!daOnline && riapreInAttesa(v)) return riapriInAttesa(i,onFatto);
   var dataPunto=v.date, nomePunto=v.name, chiave=chiavePunto(v);
   var fatto=function(){ recuperoSegnaOffertoPunto(dataPunto,nomePunto); if(typeof onFatto==="function") onFatto(); };   /* la proposta si consuma SOLO se il ripristino è riuscito */
@@ -10136,13 +10137,13 @@ function recuperoRiprendi(i,onFatto,daOnline){   /* daOnline = si legge dal prog
   var loggato=!!(C && typeof C.user==="function" && C.user());
   if(v.cloudId && v.cloudId!==cur && loggato && typeof C.open==="function"){
     var apri=function(){ C.open(v.cloudId, function(){
-      var j=trovaPunto(loadVersions(),chiave);
+      var j=trovaPunto(puntiTutti(),chiave);
       if(j>=0) restoreVersion(j,fatto); else puntoSparito();
-    }, false, function(){ return trovaPunto(loadVersions(),chiave)>=0 ? uiT("ripristino.nonAperto") : ""; }); };
+    }, false, function(){ return trovaPunto(puntiTutti(),chiave)>=0 ? uiT("ripristino.nonAperto") : ""; }); };
     if(typeof C.revOnline!=="function") apri();
     else C.revOnline(v.cloudId, function(rev){
       if(rev!=="sparito"){ apri(); return; }
-      var j=trovaPunto(loadVersions(),chiave);   /* il progetto non c'è più: il lavoro torna come progetto nuovo, dicendolo */
+      var j=trovaPunto(puntiTutti(),chiave);   /* il progetto non c'è più: il lavoro torna come progetto nuovo, dicendolo */
       if(j>=0) restoreVersion(j,fatto,uiT("ripristino.sparito")); else puntoSparito();
     });
     return "apri";
@@ -10692,6 +10693,7 @@ window.addEventListener("storage",function(e){
    | stageplot_v1_venue, stageplot_v1_venue.*| local   | CANCELLA   | planimetrie del progetto (immagini)
    | stageplot_v1_noora_planimetrie          | local   | CANCELLA   | firme (non immagini) delle planimetrie per cui si è detto «Non ora» all'alleggerimento; ultime 50 (25/12)
    | stageplot_versions                      | local   | CANCELLA   | punti di ripristino = copie intere dei progetti
+   | sp_daparte_<account>_<impronta>         | local   | resta      | punto mai arrivato online, uno per chiave, nascosto finché il suo account non rientra (01/01/2027). «Esci» cancella solo quelli di chi esce
    | stageplot_v1_scheda_<id progetto>       | local   | CANCELLA   | copia di sola lettura dell'ultima scheda evento letta (fuori rete); ultime 10 (S3, 24/12)
    | stageplot_v1_nota_lasciata_<id>         | local   | CANCELLA   | Giornata sul computer: quali «nota che smentisce» si è scelto di lasciare (date, ore e un'impronta della riga, nessun testo), ultime 30 (28/12)
    | sb-*-auth-token*                        | local   | CANCELLA   | sessione Supabase (la toglie già signOut: qui per sicurezza)
@@ -10767,22 +10769,30 @@ function azzeraMemoriaDocumento(){
   }catch(e){}
 }
 /* Cancella dal browser i dati dell'account (tabella sopra) e azzera la memoria. Restituisce le chiavi tolte.
-   `ls`/`ss` si possono passare (test); di norma sono quelli del browser. */
-function pulisciDatiAccount(ls, ss){
+   `ls`/`ss` si possono passare (test); di norma sono quelli del browser. `diChi` = l'account che ha premuto «Esci» (ha risposto alla domanda): le SUE copie
+   si cancellano. I punti mai online di altri account, o di un account non riconosciuto, vanno da parte con le loro planimetrie: prima di togliere l'elenco e,
+   se non c'era posto, subito dopo. */
+function pulisciDatiAccount(ls, ss, diChi){
   try{ if(!ls) ls=window.localStorage; }catch(e){ ls=null; }
   try{ if(!ss) ss=window.sessionStorage; }catch(e){ ss=null; }
   try{ spzDimentica(); }catch(e){}   /* la scaletta in memoria è dell'account che esce */
   azzeraMemoriaDocumento();
-  var tolte=[];
+  var tolte=[], vs=loadVersions(); if(!Array.isArray(vs)) vs=[];
+  var restano=vs.filter(function(v){ return puntoMaiOnline(v,vs) && v.uid!==diChi; });
+  daParteInUso=null; if(diChi) daParteChiavi(diChi).forEach(function(k){ try{ localStorage.removeItem(k); tolte.push(k); }catch(e){} });
+  restano.forEach(daParteCopia);
+  var piante=restano.concat(daParteChiavi().map(daParteTesta)).map(function(v){ return v && v.venueKey; });
   /* prima il segnale per le altre schede, poi le chiavi: così l'altra scheda si azzera PRIMA di vedere
      sparire il documento, e non lo scambia per un conflitto fra schede */
   try{ if(ls){ ls.setItem(USCITA_SEGNALE, String(Date.now())); ls.removeItem(USCITA_SEGNALE); } }catch(e){}
   [[ls,"local"],[ss,"session"]].forEach(function(p){
     uscitaChiavi(p[0]).forEach(function(k){
-      if(!uscitaChiaveDaCancellare(k,p[1])) return;
+      if(!uscitaChiaveDaCancellare(k,p[1]) || piante.indexOf(k)>=0) return;
       try{ p[0].removeItem(k); tolte.push(k); }catch(e){}
     });
   });
+  restano.forEach(daParteCopia);
+  piante.forEach(function(k){ if(k && !daParteTiene(k)) try{ localStorage.removeItem(k); }catch(e){} });
   localStorageIdentity=ls; localExpectedRevision="";   /* il documento non c'è più: «vuoto» è la revisione attesa */
   window.__localStorageUnavailable=false; __localSaveWarned=false;
   return tolte;
@@ -10821,37 +10831,87 @@ var USCITA_PUNTI_GIORNI=14;
 /* PRIVACY DEI PUNTI DI RIPRISTINO (revisione Opus 20/12/2026). Il punto lasciato da «un'altra scheda è uscita» nasce DOPO che
    l'uscita ha ripulito il browser: senza un legame con l'account lo vedeva chiunque usasse quel browser (anonimo o con un altro
    account) e «Ripristina» lo trasformava in un progetto nuovo del suo account. Ora il punto «conflitto» porta il `uid` dell'account
-   a cui appartiene: si mostra e si apre solo con lo stesso account, si cancella quando entra un ALTRO account e dopo 14 giorni.
-   I punti senza `uid` (lavoro senza account) restano com'erano; la scadenza dei 14 giorni vale solo per i punti «conflitto», e mai
-   per il lavoro che online non è arrivato (`soloQui`): quello resta, visibile al solo proprietario, finché non lo riprende (30/12). */
+   a cui appartiene: si mostra e si apre solo con lo stesso account; esce dall'elenco quando entra un ALTRO account e dopo 14 giorni
+   (`soloQui` non scade: resta finché non lo si riprende, 30/12). Se online non risulta non si cancella: va da parte (sotto).
+   I punti senza `uid` (lavoro senza account) restano com'erano. */
 var uidAccountNoto=null;   /* l'ultimo account visto in QUESTA scheda: serve quando la sessione è già stata chiusa da un'altra scheda */
 function uidAccountCorrente(){
   var u=null; try{ var C=window.__cloud; u=C&&typeof C.user==="function"?C.user():null; }catch(e){}
   if(u&&u.id){ uidAccountNoto=String(u.id); return uidAccountNoto; }
   return null;
 }
-function puntoScaduto(v){ return !!(v && v.uid && v.tipo==="conflitto" && v.soloQui!==true && Date.now()-(v.date||0)>=USCITA_PUNTI_GIORNI*86400000); }
+function puntoScaduto(v){
+  if(v && v.daParte) return v.soloQui!==true && v.visto>0 && Date.now()-v.visto>=USCITA_PUNTI_GIORNI*86400000;
+  return !!(v && v.uid && v.tipo==="conflitto" && v.soloQui!==true && Date.now()-(v.date||0)>=USCITA_PUNTI_GIORNI*86400000); }
 function puntoVisibile(v){
   if(!v) return false;
   if(!v.uid) return true;
-  if(puntoScaduto(v)) return false;
   var u=uidAccountCorrente(); return !!u && u===v.uid;
 }
-/* togli dal browser i punti con `uid` scaduti o di un altro account (uidAttuale = account che sta entrando; null = nessuno) */
+/* LAVORO MAI ONLINE DA PARTE (01/01/2027, Simone: «teniamola nascosta finché il proprietario non l'ha vista»). L'elenco dei punti resta com'era. Ciò che ne
+   usciva da solo (entra un altro account, 14 giorni, «Inizia senza account») e online non risulta passa in una chiave SUA, una per copia: due schede non si
+   coprono. Non torna nell'elenco: il proprietario la legge da lì (puntiTutti). Valore: una riga di testa, a capo, il punto com'era; `visto` e `avvisato`
+   sono a larghezza fissa, così si riscrivono anche a browser pieno. Quando una scrittura non entra escono tutte, per prime (daParteVia). */
+var DAPARTE="sp_daparte_", daParteInUso=null;   /* daParteInUso = la copia di cui si è premuto «Ripristina», con la sua planimetria: aprire il suo progetto può riempire il browser e farla uscire */
+function daParteOra(t){ return ("000000000000"+(t||0)).slice(-13); }
+function daParteChiave(v){ return DAPARTE+v.uid+"_"+venueDataHash(chiavePunto(v)+"|"+(v.venueKey||"")+"|"+v.data).replace(":","_"); }
+function daParteChiavi(uid){ try{ return uscitaChiavi(localStorage).filter(function(k){ return k.indexOf(DAPARTE+(uid?uid+"_":""))===0; }); }catch(e){ return []; } }
+function daParteTesta(k){ try{ var g=localStorage.getItem(k); return JSON.parse(g.slice(0,g.indexOf("\n"))); }catch(e){ return null; } }
+function daParteScrivi(k,testa,v){ try{ localStorage.setItem(k,JSON.stringify(testa)+"\n"+JSON.stringify(v)); }catch(e){} }
+function daParteSegna(k,campo){ var g=localStorage.getItem(k), t=daParteTesta(k); if(!t) return; t[campo]=daParteOra(Date.now()); try{ localStorage.setItem(k,JSON.stringify(t)+g.slice(g.indexOf("\n"))); }catch(e){} }
+/* se c'è già non si riscrive: la sua testa dice se è stata vista */
+function daParteCopia(v){
+  var k=daParteChiave(v), c=daParteLeggi(k); if(c && c.data===v.data) return;
+  daParteScrivi(k,{visto:daParteOra(v.offerto===true?Date.now():0),avvisato:daParteOra(0),sola:daParteOra(0),date:v.date||0,venueKey:v.venueKey||null},v);
+}
+/* la spazzata delle planimetrie: una citata solo da una copia da parte resta, e la copia se lo segna (`sola`): senza di lei qui non ci sarebbe più */
+function daParteTiene(pianta){
+  var ks=daParteChiavi().filter(function(k){ var t=daParteTesta(k); return !!t && t.venueKey===pianta; });
+  ks.forEach(function(k){ daParteSegna(k,"sola"); }); return ks.length>0;
+}
+function daParteLeggi(k){
+  try{ var g=localStorage.getItem(k), v=JSON.parse(g.slice(g.indexOf("\n")+1)), t=daParteTesta(k); v.daParte=k; v.visto=+t.visto||0; return v; }catch(e){ return null; }
+}
+/* le copie dell'account che è dentro ADESSO; senza accesso nessuna */
+function daParteMie(){
+  var u=uidAccountCorrente(), mie=u ? daParteChiavi(u).map(daParteLeggi).filter(Boolean) : [], p=daParteInUso;
+  if(p && p.uid===u && !mie.some(function(v){ return v.daParte===p.daParte; })) mie.push(p);
+  return mie.sort(function(a,b){ return (b.date||0)-(a.date||0); });
+}
+/* per chi LEGGE (pannello, Ripristina, ✕, conteggi): l'elenco, con gli stessi indici, e in coda le copie da parte di chi è dentro. Chi scrive l'elenco usa loadVersions */
+function puntiTutti(){
+  var vs=loadVersions(), mie=daParteMie(); if(!mie.length) return vs;
+  return vs.concat(mie.filter(function(m){ return !vs.some(function(v){ return v && chiavePunto(v)===chiavePunto(m) && v.data===m.data; }); }));
+}
+function puntoMaiOnline(v,vs){ return !!v && !!v.uid && typeof v.data==="string" && v.online!==2 && !puntoGiaOnline(v,vs); }
+/* toglie dall'elenco i punti scelti da `esce`. Quelli mai online prima si copiano e si rileggono, poi l'elenco si rilegge (un'altra scheda può averlo appena
+   scritto) e si accorcia. Chi non era entrato ritenta nel posto appena liberato; se non entra nemmeno lì sparisce, come prima del 01/01/2027. */
+function puntiEscono(esce){
+  function salva(vs){ return vs.filter(function(v){ return esce(v) && puntoMaiOnline(v,vs) && !(v.offerto===true && puntoScaduto(v)); }); }
+  salva(loadVersions()).forEach(daParteCopia);
+  var vs=loadVersions(), mai=salva(vs), tenuti=vs.filter(function(v){ return !esce(v); });
+  if(tenuti.length!==vs.length) localStorage.setItem(VER_KEY, JSON.stringify(tenuti));
+  mai.forEach(daParteCopia);
+  return vs.length-tenuti.length;
+}
+/* togli dall'elenco i punti con `uid` scaduti o di un altro account, e le copie da parte che il proprietario ha visto da 14 giorni */
 function purgaPuntiAccount(uidAttuale){
   try{
-    var vs=loadVersions(), tenuti=vs.filter(function(v){
-      if(!v || !v.uid) return true;
-      if(puntoScaduto(v)) return false;
-      return !(uidAttuale && v.uid!==uidAttuale);
-    });
-    if(tenuti.length!==vs.length) localStorage.setItem(VER_KEY, JSON.stringify(tenuti));
-    return vs.length-tenuti.length;
+    daParteTogli(daParteChiavi().filter(function(k){ var t=daParteTesta(k); return !!t && +t.visto>0 && puntoScaduto(daParteLeggi(k)); }),"");
+    return puntiEscono(function(v){ return !!(v && v.uid) && (puntoScaduto(v) || !!(uidAttuale && v.uid!==uidAttuale)); });
   }catch(e){ return 0; }
+}
+/* al rientro del proprietario, una volta sola per copia; non conta come «visto» */
+function daParteAvvisa(){
+  if(foreignDoc() || window.__invitoAccesso || document.hidden || !window.__toast) return;
+  var nuove=daParteMie().filter(function(v){ var t=daParteTesta(v.daParte); return !v.visto && t && !(+t.avvisato); }); if(!nuove.length) return;
+  nuove.forEach(function(v){ daParteSegna(v.daParte,"avvisato"); });
+  window.__toast(nuove.length>1 ? uiT("recupero.daParteTanti") : uiT("recupero.daParte",{titolo:titoloDelPunto(nuove[0])||uiT("uscita.senzaTitolo")}), false,
+    {label:uiT("punti.apri"), neutra:true, run:function(){ if(!versEdit) toggleVersionEdit(); }});
 }
 /* chiamata da setCloudUser quando l'account cambia (accesso, uscita, cambio) */
 function accountCambiato(nextId){
-  if(nextId){ uidAccountNoto=String(nextId); purgaPuntiAccount(uidAccountNoto); try{ if(typeof renderVersionPanel==="function") renderVersionPanel(); }catch(e){} }
+  if(nextId){ uidAccountNoto=String(nextId); purgaPuntiAccount(uidAccountNoto); try{ if(typeof renderVersionPanel==="function") renderVersionPanel(); }catch(e){} setTimeout(daParteAvvisa, 4000); }
 }
 /* Un disegno fatto senza account e lasciato con «Nuovo» sta solo nel suo punto di ripristino (29/12/2026): chi poi accedeva lo perdeva all'uscita, senza una
    domanda. `senzaAccount` lo scrive saveVersion; i punti di prima non ce l'hanno e nel dubbio contano (meglio una domanda in più). */
@@ -10862,16 +10922,16 @@ function puntoRimesso(chiave){
   try{ var vs=loadVersions(), i=trovaPunto(vs,chiave); if(i>=0 && puntoSenzaAccount(vs[i])){ vs[i].senzaAccount=false; localStorage.setItem(VER_KEY, JSON.stringify(vs)); } }catch(e){}
 }
 function puntiDaConflittoRecenti(){
-  var n=0, ora=Date.now(), lim=USCITA_PUNTI_GIORNI*86400000;
-  try{ loadVersions().forEach(function(v){ if(v && (v.soloQui===true || (v.tipo==="conflitto" && ora-(v.date||0)<lim)) && puntoVisibile(v)) n++; }); }catch(e){}
+  var n=0;
+  try{ puntiTutti().forEach(function(v){ if(v && (v.soloQui===true || (v.tipo==="conflitto" && (v.uid || Date.now()-(v.date||0)<USCITA_PUNTI_GIORNI*86400000)) || v.daParte) && puntoVisibile(v)) n++; }); }catch(e){}
   return n;
 }
 /* «Inizia senza account» a sessione scaduta toglie i dati dell'account: che cosa si perde, in parole («» = niente, non si chiede).
-   Senza accesso i punti di ripristino dell'account non si vedono (puntoVisibile), ma ci sono: si contano tutti quelli non scaduti. */
+   I punti mai online di un account non si perdono: vanno da parte (pulisciDatiAccount) e chi li ha fatti li ritrova accedendo. Si contano quelli di nessuno. */
 function senzaAccountPerde(){
   var frasi=[], n=0;
   if(window.__bootCloudPending===true) frasi.push(uiT("senzaAccount.modifiche"));
-  try{ loadVersions().forEach(function(v){ if(v && (v.tipo==="conflitto" || v.soloQui===true) && !puntoScaduto(v)) n++; }); }catch(e){}
+  try{ loadVersions().forEach(function(v){ if(v && !v.uid && (v.tipo==="conflitto" || v.soloQui===true)) n++; }); }catch(e){}
   n+=puntiSenzaAccount();
   if(n) frasi.push(uiT("senzaAccount.punti",{n:n}));
   return frasi.join(" ");
@@ -38526,7 +38586,8 @@ function puntoVerificato(chiave){
 }
 /* il punto è tornato nel suo progetto: non è più «solo qui», l'uscita dall'account non ne avvisa più */
 function puntoRipreso(chiave){
-  try{ var vs=loadVersions(), i=trovaPunto(vs,chiave); if(i>=0 && vs[i].soloQui===true){ delete vs[i].soloQui; localStorage.setItem(VER_KEY, JSON.stringify(vs)); } }catch(e){}
+  try{ var vs=loadVersions(), i=trovaPunto(vs,chiave); if(i>=0 && vs[i].soloQui===true){ delete vs[i].soloQui; localStorage.setItem(VER_KEY, JSON.stringify(vs)); }
+    daParteMie().forEach(function(v){ if(chiavePunto(v)!==chiave || v.soloQui!==true) return; var k=v.daParte, t=daParteTesta(k); delete v.soloQui; delete v.daParte; delete v.visto; if(t) daParteScrivi(k,t,v); }); }catch(e){}
 }
 /* Il segno cade solo quando quel lavoro è scritto in questo browser, o online. Riaperto a browser pieno, o con lo spazio locale di un'altra scheda, il punto è
    ancora l'unica copia: ci si ricorda quale (in questa pagina: se si chiude, il segno resta) e lo si toglie alla prima scrittura riuscita. */
@@ -38546,7 +38607,7 @@ function riapreInAttesa(v){ var C=window.__cloud; return !!(v && v.soloQui===tru
 /* «Riapri quello di prima» e «Ripristina» su un punto lasciato mentre le planimetrie arrivavano: rileggere il progetto online era proprio ciò che non
    riusciva. Si rimette com'era, in attesa, legato al suo progetto; da lì vale tutto ciò che vale alla riapertura della scheda. */
 function riapriInAttesa(i,onFatto,visto){
-  var v=loadVersions()[i], chiave=chiavePunto(v), prepared, piante=null, C=window.__cloud, t=titoloDelPunto(v)||uiT("uscita.senzaTitolo");
+  var v=puntiTutti()[i], chiave=chiavePunto(v), prepared, piante=null, C=window.__cloud, t=titoloDelPunto(v)||uiT("uscita.senzaTitolo");
   if(!puntoVisibile(v)){ if(window.__toast) window.__toast("Questo punto di ripristino appartiene a un altro account.",true); return false; }
   /* Rimettere il punto com'era vale solo se online c'è ancora la versione da cui è nato, o se non si riesce a saperlo. Se è andato avanti (anche da qui:
      il progetto riaperto e salvato dopo il punto) si passa dalla strada di sempre: si apre quello online e si chiede. Eliminato: torna come progetto nuovo. */
@@ -38554,7 +38615,7 @@ function riapriInAttesa(i,onFatto,visto){
     var giro=++riapreGiro, epoca=window.__docEpoch||0;
     C.revOnline(v.cloudId, function(rev){
       if(giro!==riapreGiro) return;   /* due tocchi con la rete lenta: vale l'ultimo */
-      var j=trovaPunto(loadVersions(),chiave); if(j<0){ puntoSparito(); return; }
+      var j=trovaPunto(puntiTutti(),chiave); if(j<0){ puntoSparito(); return; }
       if((window.__docEpoch||0)!==epoca){ restoreVersion(j,onFatto); return; }   /* intanto si è aperto un altro documento, forse proprio questo: si decide da capo */
       if(rev && rev!==v.rev) recuperoRiprendi(j,onFatto,true);   /* anche «sparito» */
       else riapriInAttesa(j,onFatto,true); });
@@ -38563,13 +38624,13 @@ function riapriInAttesa(i,onFatto,visto){
   try{
     prepared=prepareDoc(JSON.parse(v.data));
     if(v.radice.attesa!==true && v.venueSig){   /* non aspettava niente: le sue planimetrie sono quelle del punto, magari cambiate senza rete */
-      piante=normalizeVenueImageBundle(JSON.parse(localStorage.getItem(v.venueKey)),prepared.active);
+      piante=normalizeVenueImageBundle(JSON.parse(localStorage.getItem(v.venueKey)||v.pianta),prepared.active);
       if(!piante || venueImageBundleSig(piante)!==v.venueSig) throw new Error("Version venue mismatch");
     }
   }catch(e){ if(window.__toast) window.__toast("Punto di ripristino non valido o non più compatibile.",true); return false; }
   guardDocumentReplacement({bastaIlPunto:true, reason:"riaprire un altro progetto", skipConfirm:!hasMeaningfulDocument(true), title:uiT("nuovo.attesaRiapri",{titolo:t}),
     message:uiT("ripristino.punto"), confirmText:uiT("ripristino.bottone"), cancelText:uiT("ripristino.annulla")}, function(){
-      puntoRimessoQui(chiave, window.__cloud.riprendiInAttesa(v,prepared,piante));
+      daParteInUso=null; puntoRimessoQui(chiave, window.__cloud.riprendiInAttesa(v,prepared,piante));
       if(typeof onFatto==="function") onFatto();
   });
   return "attesa";
@@ -46467,6 +46528,26 @@ function renderFramePanel(){
 /* ===== Versioni salvate ===== */
 var VER_KEY='stageplot_versions';
 function loadVersions(){ try{ return JSON.parse(localStorage.getItem(VER_KEY)||'[]'); }catch(e){ return []; } }
+/* BROWSER PIENO: le copie da parte escono PER PRIME, tutte insieme, e non tornano. Basta una scrittura qualunque che non entra (documento, punto, planimetria,
+   prova del margine, sessione): da lì il browser è come se non ci fossero mai state e vale il codice di sempre (faiPosto, saveVersion), che di loro non sa
+   niente. L'aggancio sta sul browser e non nelle funzioni: nessuna scrittura lo può saltare. Con loro escono le planimetrie rimaste solo per loro (`sola`). */
+function daParteVia(valore){ var ks=daParteChiavi(); daParteTogli(ks,valore); return ks.length>0; }
+/* con la copia se ne va la planimetria che la spazzata aveva lasciato solo per lei: se restasse, occuperebbe posto senza servire a nessuno */
+function daParteTogli(ks,valore){
+  var piante=ks.map(daParteTesta).filter(function(t){ return t && +t.sola>0; }).map(function(t){ return String(t.venueKey); });
+  ks.forEach(function(k){ localStorage.removeItem(k); });
+  var citate=[localStorage.getItem(LS_KEY),localStorage.getItem(VER_KEY),valore].join(" ");   /* non quella che la scheda ricorda: senza la copia non ci sarebbe già più, e la scheda la riscrive */
+  piante.forEach(function(k){ if(k.indexOf(LS_KEY_VENUE+".")===0 && citate.indexOf(k)<0 && !daParteTiene(k)) localStorage.removeItem(k); });
+}
+function daParteAggancia(memoria){
+  var scrivi=memoria.setItem;
+  memoria.setItem=function(k,v){
+    try{ return scrivi.call(this,k,v); }
+    catch(e){ if(this!==localStorage || String(k).indexOf(DAPARTE)===0 || !daParteVia(String(v))) throw e; }   /* una copia nuova non fa uscire le altre: se non entra non si fa */
+    return scrivi.call(this,k,v);
+  };
+}
+if(window.__RENDER!==true && typeof Storage!=="undefined") daParteAggancia(Storage.prototype);
 /* Riferimento al blob della planimetria, quando esiste ed è raggiungibile. La chiave è indirizzata
    dal CONTENUTO (venueStorageKey = hash della firma), quindi due documenti con la stessa immagine
    condividono lo stesso blob e una versione può puntarci senza duplicare megabyte. */
@@ -46682,14 +46763,16 @@ function saveNamedVersion(nome){
 }
 /* le righe del pannello: l'identità del punto presa quando si disegna, cercata di nuovo al clic (SR-06) */
 var versRighe={};
-function rigaElimina(n){ var i=trovaPunto(loadVersions(),versRighe[n]); if(i<0){ puntoSparito(); return; } deleteVersion(i); }
+function rigaElimina(n){ var vs=puntiTutti(), i=trovaPunto(vs,versRighe[n]); if(i<0){ puntoSparito(); return; }
+  var k=vs[i].uid && (vs[i].daParte||daParteChiave(vs[i])); if(daParteInUso && daParteInUso.daParte===k) daParteInUso=null; if(k) try{ localStorage.removeItem(k); }catch(e){}   /* se sta nell'elenco può avere anche la copia da parte */
+  deleteVersion(vs[i].daParte ? -1 : i); }
 /* un punto di un ALTRO progetto online passa da «Riprendi», che prima apre quel progetto: sopra quello aperto ne nascerebbe un doppione */
-function rigaRipristina(n){ var i=trovaPunto(loadVersions(),versRighe[n]); if(i<0){ puntoSparito(); return; }
-  var v=loadVersions()[i], C=window.__cloud;
+function rigaRipristina(n){ var i=trovaPunto(puntiTutti(),versRighe[n]); if(i<0){ puntoSparito(); return; }
+  var v=puntiTutti()[i], C=window.__cloud; if(v.daParte){ daParteInUso=v; if(v.venueKey) v.pianta=localStorage.getItem(v.venueKey)||v.pianta; }
   if(v.cloudId && puntoVisibile(v) && C && C.user && C.user() && C.currentId()!==v.cloudId) recuperoRiprendi(i); else restoreVersion(i); }
 function deleteVersion(idx){
-  var vs=loadVersions(); vs.splice(idx,1);
-  try{ localStorage.setItem(VER_KEY, JSON.stringify(vs)); sweepVenueBlobs(); }catch(e){}   /* tolto a mano per fare posto: se ne va anche la planimetria che citava solo lui */
+  var vs=loadVersions();   /* -1 = era una copia da parte: l'elenco non cambia */
+  try{ if(idx>=0){ vs.splice(idx,1); localStorage.setItem(VER_KEY, JSON.stringify(vs)); } sweepVenueBlobs(); }catch(e){}   /* tolto a mano per fare posto: se ne va anche la planimetria che citava solo lui */
   conflittoRiprova();
   renderVersionPanel();
 }
@@ -46728,13 +46811,13 @@ function pianteRimetti(qui){
   });
 }
 function restoreVersion(idx,onFatto,avviso,diretto){
-  var vs=loadVersions(); if(!vs[idx]) return;
+  var vs=puntiTutti(); if(!vs[idx]) return;
   if(avviso===undefined && riapreInAttesa(vs[idx])) return riapriInAttesa(idx,onFatto);
   if(!puntoVisibile(vs[idx])){ if(window.__toast) window.__toast("Questo punto di ripristino appartiene a un altro account.",true); return false; }
   var Cr=window.__cloud;
   if(avviso===undefined && vs[idx].cloudId && Cr && typeof Cr.revOnline==="function" && Cr.user && Cr.user() && Cr.currentId()===vs[idx].cloudId){
     var punto=vs[idx], chiave=chiavePunto(punto);
-    Cr.revOnline(punto.cloudId, function(rev){ var j=trovaPunto(loadVersions(),chiave); if(j<0){ puntoSparito(); return; }
+    Cr.revOnline(punto.cloudId, function(rev){ var j=trovaPunto(puntiTutti(),chiave); if(j<0){ puntoSparito(); return; }
       if(Cr.currentId()!==punto.cloudId){ recuperoRiprendi(j); return; }   /* rete lenta e intanto si è aperto un altro progetto: si riapre il suo */
       restoreVersion(j,onFatto,avvisoRipristino(punto,rev),diretto); });
     return "controllo";
@@ -46745,7 +46828,7 @@ function restoreVersion(idx,onFatto,avviso,diretto){
     var versionVenue=null;
     if(vs[idx].venueSig){
       if(typeof vs[idx].venueKey!=="string" || vs[idx].venueKey.indexOf(LS_KEY_VENUE+".")!==0) throw new Error("Version venue ref");
-      var venueRaw=localStorage.getItem(vs[idx].venueKey); if(!venueRaw) throw new Error("Version venue missing");
+      var venueRaw=localStorage.getItem(vs[idx].venueKey)||vs[idx].pianta; if(!venueRaw) throw new Error("Version venue missing");
       versionVenue=normalizeVenueImageBundle(JSON.parse(venueRaw),prepared.active);
       if(!versionVenue || venueImageBundleSig(versionVenue)!==vs[idx].venueSig) throw new Error("Version venue mismatch");
     }
@@ -46793,6 +46876,7 @@ function restoreVersion(idx,onFatto,avviso,diretto){
       title:planimetriaCambiata ? uiT("ripristino.chiediPlanimetria",{nome:nomePuntoRip}) : chiedi,
       message:(planimetriaCambiata || avviso || avvisoPiante) ? [avviso||"", planimetriaCambiata ? uiT("ripristino.planimetriaCambiata") : "", avvisoPiante, (avvisoPiante && !hasMeaningfulDocument()) ? "" : uiT("ripristino.punto")].filter(Boolean).join(" ") : uiT("ripristino.punto"),
       confirmText:uiT("ripristino.bottone"), cancelText:uiT("ripristino.annulla")},function(){
+      if(vs[idx].daParte) daParteInUso=null;
       if(sameCloud) unisciChiaviCondivisione(prepared.extra, DOC_EXTRA);   /* link fisso (25/11): tornare indietro non spegne i link già mandati */
       var adesso=(mancano.length && quiStesso) ? pianteDiAdesso() : null;   /* presa ora, non prima della conferma */
       activatePreparedProject(prepared,{keepCloud:sameCloud,persist:false,autosave:false});
@@ -46811,10 +46895,11 @@ function renderVersionPanel(){
   var p=document.getElementById('versPanel'); if(!p) return;
   p.hidden=!versEdit; if(!versEdit) return;
   purgaPuntiAccount(uidAccountCorrente());
-  var vs=loadVersions();
+  var vs=puntiTutti();
   var d=document.getElementById('versList');
   var righe=[]; vs.forEach(function(v,i){ if(puntoVisibile(v)) righe.push([v,i]); });   /* l'indice resta quello dell'elenco intero: restoreVersion/deleteVersion lo usano */
   if(!righe.length){ d.innerHTML='<div style="color:var(--text-2);font-size:12px;padding:6px 0">Nessun punto di ripristino.</div>'; return; }
+  if(!document.hidden) righe.forEach(function(r){ if(r[0].daParte && !r[0].visto) daParteSegna(r[0].daParte,"visto"); });   /* il proprietario le ha davanti: da qui 14 giorni */
   versRighe={};
   d.innerHTML=righe.map(function(r){ var v=r[0], i=r[1]; versRighe[i]=chiavePunto(v);
     var dt=new Date(v.date), ds='';
@@ -60819,6 +60904,7 @@ function maybeAskStageSize(explicit){
   function uscita(tutti, poi){
     preparaUscita(function(ok){
       if(!ok) return;
+      var diChi=uidAccountCorrente();   /* prima di chiudere la sessione: dopo non si sa più */
       var fatto=false, altriDentro=false;
       function fine(){
         if(fatto) return; fatto=true;
@@ -60826,7 +60912,7 @@ function maybeAskStageSize(explicit){
         closeModal();
         try{ schedaDimentica(); }catch(e){}   /* uscita: il pannello non resta aperto */
         try{ var ct=document.getElementById("cloudToast"); if(ct) ct.hidden=true; }catch(e){}   /* «Salvo le ultime modifiche online…» non vale più */
-        pulisciDatiAccount();
+        pulisciDatiAccount(null, null, diChi);
         /* l'utente in memoria e i suoi bottoni si azzerano qui: senza risposta del server non arriva SIGNED_OUT */
         try{ setCloudUser(null); updateBtn(); orcSeatsSync(); if(window.renderAccountBtn) window.renderAccountBtn(); if(typeof window.renderContacts==="function") window.renderContacts(); }catch(e){}
         if(typeof poi==="function"){ poi(); return; }

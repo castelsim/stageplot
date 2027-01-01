@@ -59,6 +59,26 @@
     sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + back } });
   }
 
+  /* Browser pieno: le copie nascoste dell'editor (sp_daparte_…, daParteVia in index.template.html) escono per prime anche qui, con le planimetrie
+     tenute solo per loro. Senza, la sessione non entrerebbe e l'errore darebbe la colpa alla rete. */
+  function copieVia() {
+    var ks = Object.keys(localStorage).filter(function (k) { return k.indexOf("sp_daparte_") === 0; }), piante = [];
+    ks.forEach(function (k) {
+      try { var t = JSON.parse(localStorage.getItem(k).split("\n")[0]); if (+t.sola > 0) piante.push(String(t.venueKey)); } catch (e) { /* copia rovinata: via lo stesso */ }
+      localStorage.removeItem(k);
+    });
+    var citate = localStorage.getItem("stageplot_v1") + " " + localStorage.getItem("stageplot_versions");
+    piante.forEach(function (k) { if (k.indexOf("stageplot_v1_venue.") === 0 && citate.indexOf(k) < 0) localStorage.removeItem(k); });
+    return ks.length > 0;
+  }
+  if (typeof Storage !== "undefined") {
+    var scrivi = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      try { return scrivi.call(this, k, v); } catch (e) { if (this !== localStorage || !copieVia()) throw e; }
+      return scrivi.call(this, k, v);
+    };
+  }
+
   if (!G) { errore("rete", "/app/"); return; }
   var salvato = null;
   try { salvato = JSON.parse(sessionStorage.getItem(G.CHIAVE) || "null"); } catch (e) { salvato = null; }
