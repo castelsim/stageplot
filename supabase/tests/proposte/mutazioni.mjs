@@ -96,7 +96,29 @@ const ROTTURE_SCHERMATE = [
   ["il sito crede l'interruttore acceso", M9, "case when public.cnd_pasti_attivo_per(public.mcp_uid_app()) then", "case when true then"],
   ["l'anteprima la chiama chiunque", M9, "'cnd_rubrica_salva', 'cnd_pasto_tocca') then execute", "'cnd_rubrica_salva', 'cnd_anteprima', 'cnd_pasto_tocca') then execute"],
 ];
-const LOTTO = process.env.LOTTO ?? "proposte", PASTI = LOTTO === "pasti", TUTTE = PASTI ? ROTTURE_PASTI : LOTTO === "schermate" ? ROTTURE_SCHERMATE : ROTTURE;
+/* ciò che serve alle schermate delle proposte: la 0170 e le voci nuove della porta */
+const M10 = "migrations/0170_proposte_schermate.sql";
+const ROTTURE_PROPOSTE_SCHERMATE = [
+  ["«Va bene» sulla modifica nel concerto di un altro", M10, "and p.user_id = v_uid and p.deleted_at is null and x.stato", "and p.deleted_at is null and x.stato"],
+  ["«Va bene» chiude anche quelle da decidere", M10, "and x.stato = 'entrata' returning", "returning"],
+  ["«Va bene» a interruttore spento", M10, "if not public.prp_attivo_per(v_uid) then return jsonb_build_object('ok', false, 'errore', 'spento'); end if;\n  update", "update"],
+  ["le entrate già viste restano in elenco", M10, "and not (x.stato = 'entrata' and x.vista_il is not null)", ""],
+  ["il sito crede le proposte accese", M10, "case when public.prp_attivo_per(public.mcp_uid_app()) then", "case when true then"],
+  ["«Va bene» lo chiama chiunque", M10, "grant execute on function public.prp_vista(uuid) to authenticated;", "grant execute on function public.prp_vista(uuid) to anon, authenticated;"],
+  ["ciò che è interno esce", PORTA, "if (!eRec(interno)) return p;", "if (interno) return { ...p, interno };"],
+  ["le righe coperte si propongono dalla pagina", PURE, "if (!p || x.coperta || (p.sez", "if (!p || (p.sez"],
+  ["il posto dei pasti è sbagliato di uno", PURE, "pasto ? piene[p.n] : p.n - 2", "pasto ? piene[p.n] : p.n - 1"],
+  ["«Un'altra ora» segna senza scrivere quella", PORTA, 'campi: ["ora"], voluto: { ora: altraOra }', "campi: p.campi, voluto: p.voluto"],
+  ["«Un'altra ora» risulta accettata", PORTA, 'altraOra !== null ? { p_id: id, p_stato: "altra_ora", p_altra_ora: altraOra } : {', "{"],
+  ["a interruttore spento il ruolo è quello scritto", M10, "x.livello = 'propone' and not public.prp_attivo_per(p.user_id)", "false"],
+  ["il ruolo guarda l'invitato e non il proprietario", M10, "not public.prp_attivo_per(p.user_id) then 'guarda'", "not public.prp_attivo_per(x.user_id) then 'guarda'"],
+  ["la scheda di una proposta è sempre Orari", M10, "case when m.gesto ->> 'pasto' = 'true' then 'pasti' else 'orari' end", "'orari'"],
+  ["una sua modifica già entrata risulta cambiata", PURE, '&& !(c === "testo" && campiDelTesto)', ""],
+  ["«era già così» detto di un'omonima", PURE, "&& omonime(sua, pasto, mia).length < 2 ?", "|| true ?"],
+  ["«Un'altra ora» ritirata mentre si scrive", M10, "if p_stato in ('accettata', 'altra_ora') then\n    if not", "if p_stato = 'accettata' then\n    if not"],
+  ["senza le intestazioni del sito", PORTA, "headers: { ...CORS_CONDIVISO, ", "headers: { "],
+];
+const LOTTO = process.env.LOTTO ?? "proposte", PASTI = LOTTO === "pasti", TUTTE = PASTI ? ROTTURE_PASTI : LOTTO === "schermate" ? ROTTURE_SCHERMATE : LOTTO === "proposte_schermate" ? ROTTURE_PROPOSTE_SCHERMATE : ROTTURE;
 function banco(dir) {
   return spawnSync("sh", [join(dir, `tests/${LOTTO}/banco.sh`)], { encoding: "utf8", timeout: 300_000, env: { ...process.env, AL_PRIMO_ROSSO: "1", ...(LOTTO === "proposte" ? {} : { SENZA_BASE: "1" }) } });
 }

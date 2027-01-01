@@ -71,20 +71,21 @@ function cndNascosta(){ return '<span class="cnd-tit">'+esc(uiT("cnd.soloTitolar
 function cndCosa(r, k){ return r.nascosta ? cndNascosta() : esc(r[k]||""); }
 function cndOrariHtml(righe){
   var g=null;
-  return (righe||[]).map(function(r){
-    var t=""; if(r.giorno && r.giorno!==g){ g=r.giorno; t='<h3 class="cnd-h">'+esc(cndMaiusc(cndData(r.giorno)||r.giorno))+'</h3>'; }
+  return (righe||[]).map(function(r, i){
+    var x=prpDi("orari", i, r), t=""; if(r.giorno && r.giorno!==g){ g=r.giorno; t='<h3 class="cnd-h">'+esc(cndMaiusc(cndData(r.giorno)||r.giorno))+'</h3>'; }
     var sotto=[r.chi,r.dove].filter(Boolean).map(esc).join(" · ")+(r.nota?((r.chi||r.dove)?"<br>":"")+esc(r.nota):"");
     var ora=r.ora ? esc(r.ora)+(r.fine?'<small>'+esc(r.fine)+'</small>':"") : '<i>'+esc(uiT("cnd.oraManca"))+'</i>';
-    return t+cndRiga(ora, cndCosa(r,"cosa"), sotto, r.da_chiarire?'<span class="cnd-tag am">'+esc(uiT("cnd.daChiarire"))+'</span>':"");
+    var tag=r.da_chiarire?'<span class="cnd-tag am">'+esc(uiT("cnd.daChiarire"))+'</span>':"";
+    return t+(x ? cndRiga(x.ora||ora, cndCosa(r,"cosa"), sotto+x.sotto, tag+x.lato, x.cl) : cndRiga(ora, cndCosa(r,"cosa"), sotto, tag));
   }).join("");
 }
 function cndScalettaHtml(righe){
   return (righe||[]).map(function(r){ return cndRiga('<em>'+esc(r.n||"")+'</em>', cndCosa(r,"titolo"), [r.chi,r.nota].filter(Boolean).map(esc).join(" · "), "", "sc"); }).join("");
 }
-function cndVociHtml(righe){
-  return (righe||[]).map(function(r){
-    var testo=r.nascosta?cndNascosta():esc(r.testo||"");
-    return r.etichetta ? cndRiga(null, esc(r.etichetta), testo) : cndRiga(null, '<span class="cnd-n">'+testo+'</span>', "");
+function cndVociHtml(righe, p){
+  return (righe||[]).map(function(r, i){
+    var testo=r.nascosta?cndNascosta():esc(r.testo||""), x=prpDi(p, i, r); if(x) testo+=x.ora?'<span class="prp-st">'+x.ora+'</span>':"";
+    return r.etichetta ? cndRiga(null, esc(r.etichetta), testo+(x?x.sotto:""), x?x.lato:"", x?x.cl:"") : cndRiga(null, '<span class="cnd-n">'+testo+'</span>', x?x.sotto:"", x?x.lato:"", x?x.cl:"");
   }).join("");
 }
 function cndChiNome(d){ var t=(d&&d.titolare)||{}; return cndPrimoNome(t.nome||t.email||""); }
@@ -96,8 +97,8 @@ function cndCorpoHtml(d, p){
   if(p==="palco") return d.palco && d.palco.stato ? "" : cndVuoto(p,chi);
   /* il filtro toglie pranzi e cene dagli orari quando i pasti non sono condivisi: lo si dice, senza dire quali né a che ora */
   var pasti=p==="orari" && (d.parti||[]).indexOf("pasti")<0 ? '<p class="cnd-no">'+esc(uiT("cnd.pastiNonCondivisi"))+'</p>' : "";
-  var r=d[p]||[]; if(!r.length) return (p==="pasti" ? cndPastiVuoto(d, chi) : cndVuoto(p,chi))+pasti;
-  return (p==="orari"?cndOrariHtml(r):p==="scaletta"?cndScalettaHtml(r):cndVociHtml(r))+pasti+'<p class="cnd-no">'+esc(uiT("cnd.vediQuello",{chi:chi}))+'</p>';
+  var r=d[p]||[]; if(!r.length) return prpOrfane(p)+(p==="pasti" ? cndPastiVuoto(d, chi) : cndVuoto(p,chi))+pasti;
+  return (p==="orari"?cndOrariHtml(r):p==="scaletta"?cndScalettaHtml(r):cndVociHtml(r,p))+prpOrfane(p)+pasti+(prpFondo(p)||'<p class="cnd-no">'+esc(uiT("cnd.vediQuello",{chi:chi}))+'</p>');
 }
 function cndTabHtml(voci, su){ return '<div class="cnd-tb" role="tablist">'+voci.map(function(v){ return '<button type="button" role="tab" data-cnd="scheda" data-v="'+esc(v[0])+'" aria-selected="'+(v[0]===su)+'">'+esc(v[1])+'</button>'; }).join("")+'</div>'; }
 var CND_INDIETRO='<svg width="11" height="19" viewBox="0 0 11 19" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9.5 1.5l-8 8 8 8"/></svg>',
@@ -107,7 +108,7 @@ function cndLogo(){ return '<a class="cnd-logo" href="/" aria-label="stageplot.i
 function cndEl(id, cl){
   var e=document.getElementById(id); if(e) return e;
   e=document.createElement("div"); e.id=id; e.className="cnd "+cl; document.body.appendChild(e);
-  e.addEventListener("click", cndTocco); e.addEventListener("change", cndCambio); e.addEventListener("submit", function(ev){ ev.preventDefault(); if(ev.target.id==="cndForm") cndInvita(); });
+  e.addEventListener("click", cndTocco); e.addEventListener("change", cndCambio); e.addEventListener("input", prpScrive); e.addEventListener("submit", function(ev){ ev.preventDefault(); if(ev.target.id==="cndForm") cndInvita(); });
   return e;
 }
 function cndVia(id){ var e=document.getElementById(id); if(e && e.remove) e.remove(); }
@@ -132,7 +133,7 @@ function cndAccessoPronto(cb){
   })();
 }
 function cndUtente(){ var C=window.__cloud; return C && C.user ? C.user() : null; }
-function cndVistaRitorno(){ cndVistaEta(); cndVistaLeggi(); }
+function cndVistaRitorno(){ cndVistaEta(); if(CND.V && CND.V.prp) CND.V.prp.giri=9; cndVistaLeggi(); }
 /* Oltre dodici ore dall'ultima risposta il concerto non si mostra più, anche se la pagina era rimasta aperta nel telefono spento. */
 function cndVistaEta(){ var V=CND.V; if(V && V.dati && Date.now()-V.ricevuti>CND_ETA_MAX_MS) cndVistaSvuota("vecchio"); }
 function cndVistaLeggi(){
@@ -148,12 +149,14 @@ function cndVistaLeggi(){
     var e=cndEsito(stato, d);
     if(e==="via" || e==="accesso"){ cndVistaSvuota(e); return; }
     if(e==="rete"){ cndVistaFallita(); return; }
+    var ferma=e==="uguale" && !V.fallita && V.prp && V.prp.modo;   /* chi sta proponendo scrive in un campo: se non è cambiato niente non si ridisegna */
     V.ricevuti=Date.now(); V.fallita=false; V.stato="ok";
     if(e==="dati"){
       V.dati=d; var s=cndSchedeDi(d); if(s.indexOf(V.scheda)<0) V.scheda=s[0]||null;
       cndPalcoMetti(d, function(){ if(V.prova && V.dati===d) cndProvaDiCasa(function(w){ w.cndProvaArrivata(V.palcoRotto ? null : {schede:s, scheda:V.scheda, nascoste:d.nascoste||{}, visto:d.visto}); }); });   /* un palco che non si disegna non è stato guardato */
     }
-    cndVistaDisegna(); cndVistaProssimo();
+    if(!ferma) cndVistaDisegna();
+    if(e==="dati") prpMie(V); else if(V.prp) prpGiro(V); cndVistaProssimo();
   });
 }
 function cndVistaProssimo(){ var V=CND.V; if(!V || V.prova) return; clearTimeout(V.giro); V.giro=setTimeout(function(){ if(!document.hidden) cndVistaLeggi(); }, CND_GIRO_MS); }
@@ -167,7 +170,7 @@ function cndConferma(o, cb){ var u=CND.uid; CND.domanda=true; window.confirmDial
 function cndConfermaVia(){ if(CND.domanda && typeof window.confirmDialog.__chiudi==="function") window.confirmDialog.__chiudi(false); }
 /* Accesso tolto, uscita, sessione finita o dati troppo vecchi: si toglie tutto, anche il palco sotto. */
 function cndVistaSvuota(stato){
-  var V=CND.V; clearTimeout(V.giro); V.stato=stato; V.dati=null; V.scheda=null; V.inVolo=false; V.n=(V.n||0)+1;
+  var V=CND.V; clearTimeout(V.giro); V.stato=stato; V.dati=null; V.prp=null; V.scheda=null; V.inVolo=false; V.n=(V.n||0)+1;
   if(V.palco){ V.palco=""; cndPalcoApri({titolo:"", stage:{w:1200,d:800,blocks:[{x:0,y:0,w:1200,d:800}]}, items:[]}, "", null); }
   V.disegnato=V.adattato="";   /* tengono il palco intero, planimetria compresa */
   cndConfermaVia(); ["cfmTitle","cfmMsg"].forEach(function(i){ var x=document.getElementById(i); if(x) x.textContent=""; }); try{ document.title="stageplot.it"; }catch(e){}
@@ -209,12 +212,12 @@ function cndVistaDisegna(){
   }
   var ev=d.evento||{}, t=d.titolare||{}, sotto=[uiT("cnd.diChi",{chi:t.nome||t.email||""}), cndQuando(ev), ev.luogo||""].filter(Boolean).join(" · ");
   try{ if(!V.prova) document.title=uiT("cnd.titoloPagina")+" · stageplot.it"; }catch(x){}
-  var c=e.querySelector(".cnd-c"), su=c&&V.ultima===V.scheda?c.scrollTop:0;
-  e.innerHTML='<div class="cnd-hd">'+(V.prova?"":'<button type="button" class="cnd-bk" data-cnd="elenco" aria-label="'+esc(uiT("cnd.indietro"))+'">'+CND_INDIETRO+'</button>')+'<div class="cnd-ht"><h1>'+esc(ev.titolo||"")+'</h1><p>'+esc(sotto)+'</p></div></div>'+
+  var c=e.querySelector(".cnd-c"), su=c&&V.ultima===V.scheda?c.scrollTop:0, S=prpSua(), modo=!!(S && S.modo), fuoco=prpFuoco(); if(modo) sotto=uiT("prp.proponiA",{chi:cndChiNome(d)});
+  e.innerHTML='<div class="cnd-hd">'+(V.prova?"":'<button type="button" class="cnd-bk" data-cnd="'+(modo?"prpAnnulla":"elenco")+'" aria-label="'+esc(uiT("cnd.indietro"))+'">'+CND_INDIETRO+'</button>')+'<div class="cnd-ht"><h1>'+esc(ev.titolo||"")+'</h1><p>'+esc(sotto)+'</p></div></div>'+
     cndTabHtml(cndSchedeDi(d).map(function(p){ return [p, cndSchedaTitolo(p)]; }), V.scheda)+
     (palcoSu?'<p class="cnd-zoom">'+esc(uiT("cnd.ingrandisci"))+'</p>':'<div class="cnd-c media" role="tabpanel">'+(V.scheda?cndCorpoHtml(d,V.scheda):"")+'</div>')+
-    (V.prova?"":'<div class="cnd-ft"><small id="cndFresco">'+esc(cndFresco(V.ricevuti,Date.now(),V.fallita))+'</small><button type="button" class="cnd-lnk" data-cnd="esci">'+esc(uiT("cnd.esci"))+'</button></div>');
-  c=e.querySelector(".cnd-c"); if(c && su) c.scrollTop=su; V.ultima=V.scheda;
+    (V.prova?"":'<div class="cnd-ft'+(modo?" prp-f":prpPuo(V.scheda)?" prp-f prp-due":"")+'">'+(modo?prpPieHtml():'<small id="cndFresco">'+esc(cndFresco(V.ricevuti,Date.now(),V.fallita))+'</small><button type="button" class="cnd-lnk" data-cnd="esci">'+esc(uiT("cnd.esci"))+'</button>'+(prpPuo(V.scheda)?'<button type="button" class="cnd-bt" data-cnd="prpModo">'+esc(uiT("prp.proponi"))+'</button>':""))+'</div>');
+  c=e.querySelector(".cnd-c"); if(c && su) c.scrollTop=su; V.ultima=V.scheda; fuoco();
   cndMisura();
 }
 /* il palco è la tela dell'editor, fra la testa e il piè: le si dice quanto spazio ha */
@@ -273,7 +276,7 @@ function cndInvitoCorpo(I, utente){
   if(I.stato==="altro") return '<h1>'+esc(uiT("cnd.nonQui"))+'</h1><p class="cnd-lead">'+esc(uiT("cnd.eAltro"))+'</p><p class="cnd-no">'+esc(uiT("cnd.oScaduto"))+'</p><p class="cnd-no come">'+esc(uiT("cnd.seiEntrato"))+' '+em+'</p><div class="cnd-due">'+cambia+(I.concerti?'<button type="button" class="cnd-bt n" data-cnd="elenco">'+esc(uiT("cnd.conMe"))+'</button>':'<a class="cnd-bt n" href="/app/">'+esc(uiT("cnd.vaiEditor"))+'</a>')+'</div>';
   var v=I.voce, t=v.titolare||{}, chi=cndPrimoNome(t.nome||t.email);
   return '<p class="cnd-lead">'+esc(uiT("cnd.tiHaInvitato",{chi:t.nome||t.email||""}))+'</p><h1>'+esc(v.titolo||"")+'</h1><p class="cnd-lead g">'+esc([cndMaiusc(cndQuando(v)),v.luogo||""].filter(Boolean).join(" · "))+'</p><p class="cnd-no">'+esc(uiT("cnd.mandatoDa",{email:t.email||""}))+'</p>'+
-    '<h2 class="cnd-h">'+esc(uiT("cnd.cosaPuoi"))+'</h2>'+cndRiga(null, esc(uiT("cnd.guardare")), esc(uiT("cnd.sempreAggiornati",{cosa:cndMaiusc(cndPartiFrase(v.parti))})))+
+    '<h2 class="cnd-h">'+esc(uiT("cnd.cosaPuoi"))+'</h2>'+cndRiga(null, esc(uiT("cnd.guardare")), esc(uiT("cnd.sempreAggiornati",{cosa:cndMaiusc(cndPartiFrase(v.parti))})))+(v.livello==="propone"?cndRiga(null, esc(uiT("prp.proporre")), esc(uiT("prp.proporreSotto",{chi:chi}))):"")+
     '<h2 class="cnd-h">'+esc(uiT("cnd.cosaVedeDiTe",{chi:chi}))+'</h2>'+cndRiga(null, esc(uiT("cnd.nomeEmail")), esc(uiT("cnd.puoiUscire")))+
     '<p class="cnd-no come">'+esc(uiT("cnd.seiEntrato"))+' '+em+'</p>'+(I.errore?'<p class="cnd-err" role="alert">'+esc(I.errore)+'</p>':"")+
     '<button type="button" class="cnd-bt p" data-cnd="accetta"'+(I.busy?" disabled":"")+'>'+esc(uiT("cnd.accetta"))+'</button><div class="cnd-due"><button type="button" class="cnd-bt n" data-cnd="rifiuta"'+(I.busy?" disabled":"")+'>'+esc(uiT("cnd.noGrazie"))+'</button>'+cambia+'</div>'+
@@ -300,7 +303,7 @@ function cndCambiaAccount(){ var C=window.__cloud; if(C && C.condivisi) C.condiv
 /* ══ L'ELENCO «Condivisi con me», dentro la finestra dei progetti, e l'avviso di un invito ══ */
 function cndAccount(uid){
   cndConfermaVia();
-  CND.uid=uid||null; CND.daAprire=null; CND.attivo=false; CND.pasti=false; PASTI_CHI=null; CND.miei=null; CND.viste={}; cndVia("cndPan"); cndPanChiudi(); cndVia("cndAvviso");
+  CND.uid=uid||null; CND.daAprire=null; CND.attivo=false; CND.pasti=false; PASTI_CHI=null; CND.proposte=false; prpProgetto(); CND.miei=null; CND.viste={}; cndVia("cndPan"); cndPanChiudi(); cndVia("cndAvviso");
   cndElencoMonta(); if(CND.V){ if(CND.V.dati || CND.V.inVolo || CND.V.stato!=="attesa") cndVistaSvuota("attesa"); cndVistaRitorno(); } else if(CND.I && CND.I.stato!=="attesa") cndInvitoLeggi();
   if(!CND.V && !CND.I && uid) cndMieiCarica();
 }
@@ -308,7 +311,7 @@ function cndMieiCarica(){
   var C=window.__cloud, uid=CND.uid; if(!C || !C.condivisi || !uid) return;
   cndMieiLeggi(function(d){
     if(CND.uid!==uid || !d || d.ok!==true) return;
-    CND.attivo=d.attivo===true; CND.pasti=d.pasti===true; CND.miei=d; cndElencoMonta(); cndAvviso();
+    CND.attivo=d.attivo===true; CND.pasti=d.pasti===true; CND.proposte=d.proposte===true; CND.miei=d; cndElencoMonta(); cndAvviso(); prpProgetto();
     var chiesto=CND.daAprire; CND.daAprire=null; if(chiesto && C.currentId && C.currentId()===chiesto) cndApri();
     var su=false; try{ su=sessionStorage.getItem("cndElenco")==="1"; sessionStorage.removeItem("cndElenco"); }catch(e){}
     if(su && ((d.concerti||[]).length||(d.inviti||[]).length)){ CND.conMe=true; if(C.condivisi.apriElenco) C.condivisi.apriElenco(); }
@@ -326,7 +329,7 @@ function cndElencoHtml(m){
     var data=v.data ? '<span class="cloudData"><b>'+esc(cndData(v.data,"g"))+'</b><small>'+esc(cndData(v.data,"m"))+'</small></span>' : '<span class="cloudData vuota"><small>'+esc(uiT("cnd.dataManca"))+'</small></span>';
     return '<a class="cloudRiga cnd-a" href="'+url+'" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--border)">'+data+
       '<div class="cloudTesto" style="flex:1;min-width:0"><div class="cloudTitolo"><span class="ct-t">'+esc(v.titolo||"")+'</span></div>'+
-      '<div style="font-size:12px;color:var(--text-3)">'+esc([v.luogo||"",uiT("cnd.diChiMin",{chi:t.nome||t.email||""}),inv?uiT("cnd.daAccettare"):uiT("cnd.solaLettura")].filter(Boolean).join(" · "))+'</div></div>'+
+      '<div style="font-size:12px;color:var(--text-3)">'+esc([v.luogo||"",uiT("cnd.diChiMin",{chi:t.nome||t.email||""}),inv?uiT("cnd.daAccettare"):v.livello==="propone"?uiT("prp.collaboratore"):uiT("cnd.solaLettura")].filter(Boolean).join(" · "))+'</div></div>'+
       '<div class="cloudAzioni" style="display:flex;align-items:center;gap:2px;margin-left:auto"><span class="cloudApri">'+esc(uiT("cnd.apri"))+'</span></div></a>';
   };
   return (m.inviti||[]).map(function(v){ return riga(v,true); }).join("")+(m.concerti||[]).map(function(v){ return riga(v,false); }).join("");
@@ -446,8 +449,8 @@ function cndBasta(){
 /* «Condividi» apre questo pannello solo se la condivisione è accesa per l'account e il progetto è online; altrimenti la finestra del link, come sempre. */
 function cndApri(){
   var C=window.__cloud; if(!CND.attivo || !C || !C.condivisi || !cndUtente() || window.__consultMode) return false;
-  var P=CND.P={id:C.currentId&&C.currentId(), email:"", parti:["palco","orari","scaletta"], solo:false, lista:null, aperta:null, modifica:null, modSolo:null, pronto:null, msg:"", busy:false, epoch:window.__docEpoch||0, rubrica:null, mail:false, nome:"", gest:false, corr:null};
-  document.body.classList.add("cnd-su"); cndPanDisegna(); cndRubrica();
+  var P=CND.P={id:C.currentId&&C.currentId(), email:"", parti:["palco","orari","scaletta"], solo:false, lista:null, aperta:null, modifica:null, modSolo:null, pronto:null, msg:"", busy:false, epoch:window.__docEpoch||0, rubrica:null, mail:false, nome:"", gest:false, corr:null, livello:"guarda", prp:false};
+  document.body.classList.add("cnd-su"); cndVia("prpAvviso"); cndPanDisegna(); cndRubrica(); if(PRP) prpLeggi();
   cndOnline(function(id){ if(CND.P!==P) return; if(!id){ P.msg=uiT("cnd.nonSalvato"); P.rotto=true; cndPanDisegna(); return; } P.id=id; cndChi(); });
   return true;
 }
@@ -476,7 +479,7 @@ function cndPanVale(P){
   cndPanChiudi(); return false;
 }
 function cndDocCambiato(){ if(CND.P) cndPanChiudi(); }
-function cndPanChiudi(){ CND.P=null; cndVia("cndPan"); cndProvaChiudi(); document.body.classList.remove("cnd-su"); cndPanPosto(); }
+function cndPanChiudi(){ CND.P=null; if(PRP){ PRP.msg=""; PRP.ora=null; } cndVia("cndPan"); cndProvaChiudi(); document.body.classList.remove("cnd-su"); cndPanPosto(); }
 /* dal computer il pannello sta di fianco: la tela si stringe a ciò che resta e il palco si riadatta; chiudendo torna la vista di prima */
 function cndPanPosto(){
   var m=document.querySelector("main"), e=document.getElementById("cndPan"); if(!m || !m.style) return;
@@ -501,18 +504,20 @@ function cndChiHtml(P){
   return (dentro.length?"":'<p class="cnd-no">'+esc(uiT("cnd.nessuno"))+'</p>')+dentro.map(function(c){
     var su=P.aperta===c.id, m=P.modifica||c.parti||[], sol=P.modSolo===null ? c.pasti_solo===true : P.modSolo, cambiato=su && (cndPartiOrdina(m).join()!==cndPartiOrdina(c.parti).join() || !!CND.pasti && cndPastiModo(m, sol)!==cndPastiModo(c.parti, c.pasti_solo));
     var nome=c.nome||(cndSalvato(P,c.email)||{}).nome;
-    return '<div class="cnd-v'+(su?" su":"")+'">'+cndRiga(null, esc(nome||c.email), (nome?esc(c.email)+"<br>":"")+esc(cndStatoFrase(c)), '<button type="button" class="cnd-bt s n" data-cnd="apriRiga" data-id="'+esc(c.id)+'" aria-expanded="'+su+'">'+esc(uiT("cnd.guarda"))+" "+CND_GIU+'</button>')+
-      (su?'<div class="cnd-sotto">'+cndCaselle(m,"riga",sol,c.pasti_segnati||[])+'<div class="cnd-az">'+(cambiato?'<button type="button" class="cnd-bt s p" data-cnd="salvaRiga">'+esc(uiT("cnd.salva"))+'</button>':CND.pasti?'<button type="button" class="cnd-bt s" data-cnd="comeVede">'+esc(uiT("cnd.comeVede",{chi:cndPrimoNome(nome||c.email)}))+'</button>':"")+
+    return '<div class="cnd-v'+(su?" su":"")+'">'+cndRiga(null, esc(nome||c.email), (nome?esc(c.email)+"<br>":"")+esc(cndStatoFrase(c)), '<button type="button" class="cnd-bt s n" data-cnd="apriRiga" data-id="'+esc(c.id)+'" aria-expanded="'+su+'">'+esc(!CND.proposte?uiT("cnd.guarda"):c.livello==="propone"?uiT("prp.collaboratore"):uiT("cnd.solaLettura"))+" "+CND_GIU+'</button>')+
+      (su?'<div class="cnd-sotto">'+prpRuoloHtml(c.livello,"riga",c.parti||[])+prpAutoHtml(c,cndPrimoNome(nome||c.email))+cndCaselle(m,"riga",sol,c.pasti_segnati||[])+'<div class="cnd-az">'+(cambiato?'<button type="button" class="cnd-bt s p" data-cnd="salvaRiga">'+esc(uiT("cnd.salva"))+'</button>':CND.pasti?'<button type="button" class="cnd-bt s" data-cnd="comeVede">'+esc(uiT("cnd.comeVede",{chi:cndPrimoNome(nome||c.email)}))+'</button>':"")+
         (c.stato==="invitato"&&P.mail?'<button type="button" class="cnd-bt s" data-cnd="rimanda"'+(P.busy?" disabled":"")+'>'+esc(uiT("cnd.rimanda"))+'</button>':"")+(c.stato==="invitato"?'<button type="button" class="cnd-bt s" data-cnd="copiaRiga">'+esc(uiT("cnd.copiaInvito"))+'</button>':"")+'<button type="button" class="cnd-bt s r" data-cnd="togli">'+esc(uiT("cnd.togli"))+'</button></div></div>':"")+'</div>';
   }).join("")+(fuori.length?'<div class="cnd-ex">'+fuori.map(function(c){ return '<p><span>'+esc(c.email)+' · '+esc(cndStatoFrase(c))+'</span><button type="button" class="cnd-lnk" data-cnd="rifai" data-id="'+esc(c.id)+'">'+esc(uiT("cnd.rifai"))+'</button></p>'; }).join("")+'</div>':"");
 }
 function cndProvaTesto(em){ var n=cndNomeDaEmail(em); return n ? uiT("cnd.provaCome",{chi:n}) : uiT("cnd.provaComeChi"); }
+function cndFraseSotto(P){ return CND.proposte ? prpFraseRuolo(P.livello) : uiT("cnd.puoGuardare"); }
 function cndPanHtml(P){
+  if(P.prp) return prpPaginaHtml(P);
   var tit=String(state.titolo||"").trim()||uiT("cnd.senzaTitolo"), q=cndData(state.evDate), ok=cndPartiValide(P.parti);
-  return '<div class="cnd-hd"><button type="button" class="cnd-bk" data-cnd="chiudiPan" aria-label="'+esc(uiT("cnd.chiudi"))+'">'+CND_INDIETRO+CND_CHIUDI+'</button><div class="cnd-ht"><h1 id="cndPanT">'+esc(uiT("cnd.condividiCon"))+'</h1><p>'+esc(tit+(q?", "+q:""))+'</p></div></div><div class="cnd-c">'+
+  return '<div class="cnd-hd"><button type="button" class="cnd-bk" data-cnd="chiudiPan" aria-label="'+esc(uiT("cnd.chiudi"))+'">'+CND_INDIETRO+CND_CHIUDI+'</button><div class="cnd-ht"><h1 id="cndPanT">'+esc(uiT("cnd.condividiCon"))+'</h1><p>'+esc(tit+(q?", "+q:""))+'</p></div></div><div class="cnd-c">'+prpIngresso()+
     '<form id="cndForm" class="cnd-form" novalidate><input class="cnd-f" id="cndMail" type="'+(P.rubrica?"text":"email")+'" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="'+esc(P.rubrica?uiT("cnd.scriviNomeMail"):uiT("cnd.scriviMail"))+'" aria-label="'+esc(P.rubrica?uiT("cnd.scriviNomeMail"):uiT("cnd.scriviMail"))+'" value="'+esc(P.email)+'"><button type="submit" class="cnd-bt p" id="cndInvitaB"'+(P.busy||!ok||!P.id?" disabled":"")+'>'+esc(uiT("cnd.invita"))+'</button></form>'+
-    '<div id="cndSugg">'+cndSuggHtml(P)+'</div>'+
-    '<p class="cnd-no" id="cndMsg" role="status">'+esc(P.msg||uiT("cnd.puoGuardare"))+'</p>'+
+    '<div id="cndSugg">'+cndSuggHtml(P)+'</div>'+prpRuoloHtml(P.livello,"nuovo",P.parti)+
+    '<p class="cnd-no" id="cndMsg" role="status">'+esc(P.msg||cndFraseSotto(P))+'</p>'+
     cndProntoHtml(P)+
     '<h2 class="cnd-h"><span>'+esc(uiT("cnd.cosaVede"))+'</span><button type="button" class="cnd-lnk" id="cndProvaB" data-cnd="prova"'+(ok&&P.id?"":" disabled")+'>'+esc(cndProvaTesto(P.email))+'</button></h2>'+cndCaselle(P.parti,"nuovo",P.solo)+
     '<p class="cnd-no">'+esc(ok?uiT("cnd.nonSiMostrano"):uiT("cnd.scegliUna"))+'</p>'+
@@ -521,11 +526,11 @@ function cndPanHtml(P){
 }
 function cndAscoltaNome(P){ var n=document.getElementById("cndNome"); if(n){ n.addEventListener("input", function(){ P.nome=n.value; }); n.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); cndSalvaNuovo(); } }); } }
 function cndPanDisegna(){
-  var P=CND.P; if(!P) return; var e=cndEl("cndPan","cnd-lato"), c=e.querySelector(".cnd-c"), su=c?c.scrollTop:0, f=document.activeElement&&document.activeElement.id;
+  var P=CND.P; if(!P) return; var e=cndEl("cndPan","cnd-lato"), c=e.querySelector(".cnd-c"), su=c?c.scrollTop:0, f=document.activeElement&&document.activeElement.id, fuoco=prpFuoco();
   e.setAttribute("role","dialog"); e.setAttribute("aria-labelledby","cndPanT"); e.innerHTML=cndPanHtml(P);
-  c=e.querySelector(".cnd-c"); if(c) c.scrollTop=su; if(f==="cndMail"){ var m=document.getElementById("cndMail"); if(m) m.focus(); }
+  c=e.querySelector(".cnd-c"); if(c) c.scrollTop=su; if(f==="cndMail"){ var m=document.getElementById("cndMail"); if(m) m.focus(); } fuoco();
   var i=document.getElementById("cndMail"); if(i) i.addEventListener("input", function(){ P.email=i.value;
-    if(P.msg===uiT("cnd.oraMail") && cndEmail(P.email)){ P.msg=""; var mm=document.getElementById("cndMsg"); if(mm) mm.textContent=uiT("cnd.puoGuardare"); }   /* l'indirizzo c'è: la richiesta non resta */
+    if(P.msg===uiT("cnd.oraMail") && cndEmail(P.email)){ P.msg=""; var mm=document.getElementById("cndMsg"); if(mm) mm.textContent=cndFraseSotto(P); }   /* l'indirizzo c'è: la richiesta non resta */
     var b=document.getElementById("cndProvaB"); if(b) b.textContent=cndProvaTesto(P.email);
     var g=document.getElementById("cndSugg"); if(g){ g.innerHTML=cndSuggHtml(P); cndAscoltaNome(P); } });   /* solo i suggerimenti: ridisegnando tutto il campo perderebbe il cursore */
   cndAscoltaNome(P);
@@ -547,12 +552,12 @@ function cndInvita(){
   cndOnline(function(id){ if(CND.P!==P) return;
   if(!cndPanVale(P) || id!==P.id){ cndDi(uiT("cnd.nonSalvato")); return; }
   if(!CND.viste[k]){ P.busy=false; P.msg=""; cndProvaApri({parti:parti, solo:solo, email:em, poi:"invita"}); return; }
-  var q={p_id:P.id, p_email:em, p_livello:"guarda", p_parti:parti, p_visto:CND.viste[k]}; if(CND.pasti) q.p_solo=solo;
+  var q={p_id:P.id, p_email:em, p_livello:CND.proposte?P.livello:"guarda", p_parti:parti, p_visto:CND.viste[k]}; if(CND.pasti) q.p_solo=solo;
   window.__cloud.condivisi.rpc("cnd_invita",q,function(d){
     if(CND.P!==P) return; P.busy=false;
     if(d && d.errore==="versione_cambiata"){ delete CND.viste[k]; P.msg=""; cndProvaApri({parti:parti, solo:solo, email:em, poi:"invita"}); return; }
     if(!d || d.ok!==true){ cndDi(cndErrore(d&&d.errore)); return; }
-    P.pronto={email:em, testo:cndMessaggio(em,parti,d.id), mail:P.mail?"invio":undefined, solo:solo}; P.msg=""; P.email="";
+    P.pronto={email:em, testo:cndMessaggio(em,parti,d.id), mail:P.mail?"invio":undefined, solo:solo}; P.msg=""; P.email=""; P.livello="guarda";
     if(P.rubrica && String(P.nome).trim() && !cndSalvato(P,em)) cndRubricaSalva(null, P.nome.trim(), em, parti, null, solo);   /* il nome scritto vale come «salva» */
     P.nome=""; cndPanDisegna(); cndChi();
     if(P.mail){ var pr=P.pronto; cndMailManda(d.id, function(x){ if(CND.P!==P || P.pronto!==pr) return; pr.mail=x; cndPanDisegna(); }); }
@@ -620,7 +625,7 @@ function cndProvaAvanti(p){ var f=document.getElementById("cndFrame"); try{ f.co
 
 /* ══ tocchi ══ */
 function cndCambio(e){
-  var i=e.target, P=CND.P; if(!i || i.getAttribute("data-cnd")!=="parte" || !P) return;
+  var i=e.target, P=CND.P; if(i && /^prp/.test(i.id||"")){ prpFinita(i); return; } if(!i || i.getAttribute("data-cnd")!=="parte" || !P) return;
   var c=i.getAttribute("data-dove")==="riga" ? cndRigaDi(P.aperta) : null, a=(c ? (P.modifica||c.parti||[]) : P.parti).filter(function(p){ return p!==i.value; });
   if(i.checked) a.push(i.value); if(c) P.modifica=cndPartiOrdina(a); else P.parti=cndPartiOrdina(a);
   cndPanDisegna(); var k=document.querySelector('#cndPan input[data-dove="'+i.getAttribute("data-dove")+'"][value="'+i.value+'"]'); if(k) k.focus();
@@ -628,6 +633,7 @@ function cndCambio(e){
 function cndTocco(e){
   var b=e.target.closest ? e.target.closest("[data-cnd]") : null; if(!b || b.disabled) return;
   var a=b.getAttribute("data-cnd"), P=CND.P, c;
+  if(prpTocco(a, b)) return;
   if(a==="scheda") cndScheda(b.getAttribute("data-v"));
   else if(a==="entra") cndEntra(); else if(a==="cambia") cndCambiaAccount();
   else if(a==="riprova"){ if(CND.V){ CND.V.stato="attesa"; cndVistaDisegna(); cndVistaLeggi(); } }
@@ -646,7 +652,7 @@ function cndTocco(e){
   else if(a==="comeVede"){ c=cndRigaDi(P.aperta); if(c) cndProvaApri({parti:(c.parti||[]).slice(), solo:c.pasti_solo===true, email:c.email, nome:c.nome||(cndSalvato(P,c.email)||{}).nome, poi:"guarda", come:c.id}); }
   else if(a==="salvaRiga") cndSalvaRiga(); else if(a==="togli") cndTogli();
   else if(a==="copiaRiga"){ c=cndRigaDi(P.aperta); if(c) cndCopia(cndMessaggio(c.email,c.parti,c.id),""); }
-  else if(a==="rifai"){ c=cndRigaDi(b.getAttribute("data-id")); if(c){ P.email=c.email; P.parti=cndPartiDi(c); P.solo=c.pasti_solo===true; P.msg=uiT("cnd.rifaiMsg"); cndPanDisegna(); var pc=document.querySelector("#cndPan .cnd-c"); if(pc) pc.scrollTop=0; } }
+  else if(a==="rifai"){ c=cndRigaDi(b.getAttribute("data-id")); if(c){ P.email=c.email; P.parti=cndPartiDi(c); P.solo=c.pasti_solo===true; if(CND.proposte) P.livello=c.livello==="propone"?"propone":"guarda"; P.msg=uiT("cnd.rifaiMsg"); cndPanDisegna(); var pc=document.querySelector("#cndPan .cnd-c"); if(pc) pc.scrollTop=0; } }
   else if(a==="scegli"){ c=(P.rubrica||[]).filter(function(x){ return x.id===b.getAttribute("data-id"); })[0]; if(c){ cndUsa(P,c); P.msg=""; cndPanDisegna(); } }
   else if(a==="nuovoNome"){ P.nome=String(P.email).trim(); P.email=""; P.msg=uiT("cnd.oraMail"); cndPanDisegna(); var cm=document.getElementById("cndMail"); if(cm) cm.focus(); }
   else if(a==="salvaNuovo") cndSalvaNuovo(); else if(a==="rimanda") cndRimanda(); else if(a==="basta") cndBasta();
@@ -659,7 +665,7 @@ function cndTocco(e){
   else if(a==="link"){ cndPanChiudi(); if(window.__shareUi && window.__shareUi.apriLink) window.__shareUi.apriLink(); }
 }
 /* cambio di lingua: si riscrive quello che è aperto */
-function cndRilingua(){ if(CND.V) cndVistaDisegna(); if(CND.I) cndInvitoDisegna(); if(CND.P) cndPanDisegna(); if(CND.R) cndProvaPie(); if(CND.B) cndBastaDisegna(); cndElencoMonta(); cndAvviso(); }
+function cndRilingua(){ if(CND.V) cndVistaDisegna(); if(CND.I) cndInvitoDisegna(); if(CND.P) cndPanDisegna(); if(CND.R) cndProvaPie(); if(CND.B) cndBastaDisegna(); cndElencoMonta(); cndAvviso(); if(PRP) prpSegno(); }
 /* avvio: chiamata una volta, prima di decidere che documento aprire */
 function cndAvvia(){
   document.addEventListener("keydown", function(e){ if(e.key!=="Escape") return; var c=document.getElementById("confirmModal"); if(c && !c.hidden) return; if(CND.R){ cndProvaChiudi(); e.stopPropagation(); } else if(CND.P){ cndPanChiudi(); e.stopPropagation(); } }, true);

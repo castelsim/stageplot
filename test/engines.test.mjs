@@ -3058,9 +3058,11 @@ t("una funzione SQL a cui si toglie l'execute lo ridà alla service_role", () =>
   eTrigger["public.rls_auto_enable"] = true;
   /* Funzioni INTERNE chiuse apposta anche a service_role: le chiama solo un'altra funzione SQL, che gira coi permessi dell'owner (0164: `app_leggi_per`
      → `app_concerto`). Se una Edge Function le chiamasse prenderebbe un errore di permessi: l'eccezione vale finché nessuna le nomina in una rpc. */
-  const interne = ["public.app_concerto"], fdir = join(root, "supabase/functions");
+  /* 0170: `prp_ruolo` la chiamano solo `cnd_dati` e `cnd_miei`; `prp_vista` è del proprietario e passa dal SUO token (`mio` in proposte-porta.ts), mai dalla chiave di
+     servizio: lo tengono fermo oauth-guard-funzioni.test.mjs (elenco delle chiamate con la chiave) e supabase/tests/proposte/tests.sql (permessi veri). */
+  const interne = ["public.app_concerto", "public.prp_ruolo", "public.prp_vista"], fdir = join(root, "supabase/functions");
   const funzioni = readdirSync(fdir, { recursive: true }).filter((x) => /\.ts$/.test(x)).map((x) => readFileSync(join(fdir, x), "utf8")).join("\n");
-  for (const fn of interne) if (!new RegExp("rpc\\(\\s*[\"'`]" + fn.replace("public.", "") + "[\"'`]").test(funzioni)) eTrigger[fn] = true;
+  for (const fn of interne) if (!new RegExp("(?:rpc|servizio)(?:\\(|,)\\s*[\"'`]" + fn.replace("public.", "") + "[\"'`]").test(funzioni)) eTrigger[fn] = true;
   for (const f of file) {
     const sql = readFileSync(join(dir, f), "utf8");
     /* i nomi delle funzioni a cui questa migrazione toglie l'execute */
@@ -65397,6 +65399,42 @@ t("PASTI PER PERSONA · due versioni del palco in giorni diversi: il pasto senza
 t("PASTI PER PERSONA · rubrica e «Rifai» a interruttore riportato a spento: chi era su «dove è segnato» non torna con tutti i pasti", () => {
   const era = A.CND.pasti; A.CND.pasti = false; eq(A.cndPartiDi({ parti: ["orari", "pasti"], pasti_solo: true }), ["orari"]); eq(A.cndPartiDi({ parti: ["orari", "pasti"], pasti_solo: false }), ["orari", "pasti"]);
   A.CND.pasti = true; eq(A.cndPartiDi({ parti: ["orari", "pasti"], pasti_solo: true }), ["orari", "pasti"]); A.CND.pasti = era;
+});
+t("PROPOSTE · l'ora scritta a mano: 24 ore in ogni browser, e niente ore inventate", () => {
+  for (const [da, scrivendo, finita] of [["17:15", "17:15", "17:15"], ["17.15", "17:15", "17:15"], ["1715", "17:15", "17:15"], ["9:05", "09:05", "09:05"], ["17", "", "17:00"], ["9", "", "09:00"], ["24:00", "", ""], ["12:60", "", ""], ["5:15 PM", "", ""], ["", "", ""], ["alle 9", "", ""]]) eq([A.prpOraDa(da), A.prpOraDa(da, true)], [scrivendo, finita], da);
+  eq([A.prpOraPiu("23:50", 15), A.prpOraPiu("00:05", -15), A.prpOraPiu("", 15)], ["00:05", "23:50", ""]);
+});
+t("PROPOSTE · parte solo ciò che è cambiato, e mai sulla riga sbagliata", () => {
+  const b = { prima: { nome: "Cena", ora: "19:45", persone: 8 }, v: { ora: "19:45", persone: "8", fornitore: "" } }; eq(A.prpCambi(b), {}); b.v.persone = 12; eq(A.prpCambi(b), { persone: 12 }); b.v.persone = ""; eq(A.prpCambi(b), {}, "svuotare non è una proposta");
+  const S = { righe: [{ sez: "orari", i: 2, riga: "r2", prima: { titolo: "Soundcheck", ora: "15:00" } }], mie: [] };
+  eq(A.prpRiga(S, "orari", 2, { ora: "15:00", cosa: "Soundcheck" }).riga, "r2"); for (const r of [{ ora: "15:00", cosa: "Concerto" }, { ora: "16:00", cosa: "Soundcheck" }, { ora: "15:00", cosa: "Soundcheck", nascosta: true }]) eq(A.prpRiga(S, "orari", 2, r), null, JSON.stringify(r)); eq(A.prpRiga(S, "orari", 1, { ora: "15:00", cosa: "Soundcheck" }), null);
+  /* la bozza segue la riga quando il concerto cambia; se la riga non c'è più si toglie e si dice */
+  const Z = { msg: "", righe: [{ sez: "orari", riga: "r2", prima: { titolo: "Soundcheck", ora: "16:00" } }], boz: { r2: { sez: "orari", omonime: 1, prima: { titolo: "Soundcheck", ora: "15:00" }, v: { ora: "15:20" } }, r9: { sez: "orari", omonime: 1, prima: { titolo: "Prove", ora: "10:00" }, v: {} } } }; A.prpRiallinea(Z);
+  eq([Object.keys(Z.boz), Z.boz.r2.prima.ora, Z.boz.r2.v.ora, !!Z.boz.r2.nota, !!Z.msg], [["r2"], "16:00", "15:20", true, true]);
+  /* un'omonima messa sopra prende il codice della riga: la bozza segue la riga, non il codice; se non si sa quale sia si toglie */
+  const sc = (riga, ora, dettaglio) => ({ sez: "orari", riga, prima: { titolo: "Soundcheck", ora, dettaglio } }), boz = (x, n) => ({ [x.riga]: { sez: "orari", omonime: n, prima: x.prima, v: { ora: "17:15" } } }), dopo = (righe, b) => { const T = { msg: "", righe, boz: b }; A.prpRiallinea(T); return [Object.keys(T.boz), Object.values(T.boz).map((b) => b.prima.ora), Object.values(T.boz).map((b) => !!b.nota), !!T.msg]; };
+  eq(dopo([sc("a", "10:00", "Bar"), sc("b", "17:00", "Palco")], boz(sc("a", "17:00", "Palco"), 1)), [["b"], ["17:00"], [false], false], "segue la sua riga");
+  eq(dopo([sc("a", "10:00", "Bar"), sc("b", "17:30", "Palco")], boz(sc("a", "17:00", "Palco"), 1)), [[], [], [], true], "ritoccata e con un'omonima: non si indovina");
+  eq(dopo([sc("a", "10:00", "Bar")], boz(sc("a", "17:00", "Palco"), 2)), [[], [], [], true], "delle due ne resta una: può essere l'altra");
+  eq(dopo([sc("a", "17:00"), sc("b", "17:00")], boz(sc("b", "17:00"), 2)), [["b"], ["17:00"], [false], false]); eq(dopo([sc("a", "17:00"), sc("b", "17:00")], boz(sc("a", "17:00"), 1))[3], true, "gemelle nate dopo");
+  eq(A.prpRiga({ righe: [{ sez: "orari", i: 0, riga: "q", prima: { titolo: "Репетиция", ora: "15:00" } }] }, "orari", 0, { ora: "15:00", cosa: "Репетиция" }).riga, "q", "un titolo in un altro alfabeto");
+});
+t("PROPOSTE · gli esiti sotto la riga giusta: in attesa tutte, decise l'ultima e per sette giorni, due righe uguali distinte dall'ora", () => {
+  const g = (n) => new Date(Date.now() - n * 864e5).toISOString(), p = (stato, x = {}) => ({ id: stato, stato, nome: "Prove", campi: ["ora"], prima: { ora: "15:00" }, voluto: { ora: "15:20" }, creata_il: g(1), decisa_il: g(0), ...x }), x = { sez: "orari", riga: "a", prima: { titolo: "Prove", ora: "15:00" } }, S = (mie, righe) => ({ righe: righe || [x], mie }), nomi = (s, y) => A.prpStati(s, y || x).map((z) => z.stato);
+  eq(nomi(S([p("in_attesa"), p("in_attesa"), p("rifiutata")])), ["in_attesa", "in_attesa"]); eq(nomi(S([p("rifiutata"), p("accettata")])), ["rifiutata"]); eq(nomi(S([p("rifiutata", { decisa_il: g(8) })])), []); eq(nomi(S([p("ritirata")])), []); eq(nomi(S([p("in_attesa", { nome: "Concerto" })])), []);
+  const y = { sez: "orari", riga: "b", prima: { titolo: "Prove", ora: "18:00" } }; eq([nomi(S([p("in_attesa")], [x, y]), x), nomi(S([p("in_attesa")], [x, y]), y)], [["in_attesa"], []]);
+});
+t("PROPOSTE · in un colpo solo mai due proposte sulla stessa riga né una riga cambiata; spento non si disegna niente", () => {
+  const era = [A.PRP, A.CND.proposte, A.CND.V], p = (id, riga, x) => ({ id, riga, stato: "in_attesa", ...x });
+  try {
+    A.PRP = { lista: [p("1", "a"), p("2", "b"), p("3", "b"), p("4", "c", { ostacolo: "cambiata" }), p("5", "d", { stato: "entrata" })] }; eq(A.prpLisce().map((z) => z.id), ["1"]); eq([A.prpDaDecidere().length, A.prpEntrate().length], [4, 1]);
+    eq(A.prpOstacolo({ ostacolo: "cambiata", prima: { ora: "11:00" }, adesso: { ora: "12:00" } }), "Nel frattempo hai messo le 12:00."); eq(A.prpOstacolo({}), "");
+    A.PRP.auto = []; A.CND.proposte = false; eq(A.prpRuoloHtml("guarda", "nuovo", []), ""); eq(A.prpAutoHtml({ livello: "propone", id: "x" }, "Anna"), ""); A.CND.V = { dati: { livello: "guarda" }, prp: { si: true } }; eq([A.prpSua(), A.prpDi("orari", 0, { cosa: "x" }), A.prpPuo("orari"), A.prpFondo("orari")], [null, null, false, ""]);
+    /* in attesa su una riga che non c'è più: si vede in fondo alla sua scheda e si ritira */
+    const att = (id, nome, sez, ora) => ({ id, stato: "in_attesa", nome, sez, prima: { ora }, campi: ["ora"], voluto: { ora: "17:15" }, creata_il: new Date().toISOString() });
+    A.CND.V = { dati: { livello: "propone", titolare: { nome: "Marta" } }, prp: { si: true, righe: [{ sez: "orari", i: 0, riga: "a", prima: { titolo: "Prova", ora: "15:00" } }], boz: {}, mie: [att("p1", "Prova", "orari", "15:00"), att("p2", "Scarico", "orari", "11:00"), att("p3", "Cena", "pasti", "19:00"), { id: "p4", stato: "in_attesa" }] } };
+    const orf = A.prpOrfane("orari"); ok(/data-id="p2"/.test(orf) && /Scarico/.test(orf) && !/p1|p3|p4/.test(orf), orf); ok(/p3/.test(A.prpOrfane("pasti"))); eq(A.prpOrfane("logistica"), "");
+  } finally { [A.PRP, A.CND.proposte, A.CND.V] = era; }
 });
 t("INVITI · dopo l'invito le parti scelte restano", () => {
   const corpo = /function cndInvita\(\)\{[\s\S]*?\n\}/.exec(appjs)[0]; ok(!/P\.parti=\[/.test(corpo), "le caselle non tornano a quelle di partenza");
