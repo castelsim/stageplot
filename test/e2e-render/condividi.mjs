@@ -1,6 +1,6 @@
 /* CONDIVISIONE CON LE PERSONE, a schermo (lotto 1b, 29/12/2026), FUORI dalla CI come gli altri e2e-*. Nessuna rete e nessun dato vero: cloud finto (e2e-salvataggio/cloud-finto.mjs),
    le RPC cnd_* finte qui sotto, e la risposta di condiviso-leggi fatta dal filtro VERO (condividi-risposta.ts, serve deno).
-   Uso: zsh ~/COWORK/AGENTE/strumenti/a_turno.sh browser node test/e2e-render/condividi.mjs     SOLO=base|inviti|pasti una parte sola, TEL=0|1 solo computer o solo telefono     SCHERMATE=<cartella> salva le schermate */
+   Uso: zsh ~/COWORK/AGENTE/strumenti/a_turno.sh browser node test/e2e-render/condividi.mjs     SOLO=base|inviti|pasti una parte sola, TEL=0|1 solo computer o solo telefono, PICCOLO=1 telefono 360×640     SCHERMATE=<cartella> salva le schermate */
 import { createRequire } from "node:module";
 import { execFileSync } from "../aiuti/processi.mjs";
 import { createHash } from "node:crypto";
@@ -81,7 +81,7 @@ function porta(uid, q) {
 const CORS = { "access-control-allow-origin": "https://stageplot.it", "access-control-allow-headers": "authorization,apikey,content-type,x-client-info" };
 const browser = await pw[process.env.PW_BROWSER || "chromium"].launch(), errori = [];
 async function contesto(utente, telefono) {
-  const ctx = await browser.newContext({ viewport: telefono ? { width: 390, height: 844 } : { width: 1440, height: 900 }, deviceScaleFactor: FOTO ? 2 : 1, isMobile: !!telefono, hasTouch: !!telefono, serviceWorkers: "block", locale: "it-IT", timezoneId: "Europe/Rome" });
+  const ctx = await browser.newContext({ viewport: telefono ? (process.env.PICCOLO ? { width: 360, height: 640 } : { width: 390, height: 844 }) : { width: 1440, height: 900 }, deviceScaleFactor: FOTO ? 2 : 1, isMobile: !!telefono, hasTouch: !!telefono, serviceWorkers: "block", locale: "it-IT", timezoneId: "Europe/Rome" });
   await ctx.exposeFunction("__dbRun", (st, sc) => { const s = JSON.parse(st); return db.run(s, sc); });
   await ctx.exposeFunction("__cndRpc", (uid, fn, a) => rpc(uid, fn, JSON.parse(a)));
   const chi = { io: utente || TOMMASO }; ctx.entra = (u) => { chi.io = u; };   // lo stesso browser, un altro account
