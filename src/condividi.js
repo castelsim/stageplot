@@ -625,7 +625,7 @@ function cndProvaAvanti(p){ var f=document.getElementById("cndFrame"); try{ f.co
 
 /* ══ tocchi ══ */
 function cndCambio(e){
-  var i=e.target, P=CND.P; if(!i || i.getAttribute("data-cnd")!=="parte" || !P) return;
+  var i=e.target, P=CND.P; if(i && /^prp/.test(i.id||"")){ prpFinita(i); return; } if(!i || i.getAttribute("data-cnd")!=="parte" || !P) return;
   var c=i.getAttribute("data-dove")==="riga" ? cndRigaDi(P.aperta) : null, a=(c ? (P.modifica||c.parti||[]) : P.parti).filter(function(p){ return p!==i.value; });
   if(i.checked) a.push(i.value); if(c) P.modifica=cndPartiOrdina(a); else P.parti=cndPartiOrdina(a);
   cndPanDisegna(); var k=document.querySelector('#cndPan input[data-dove="'+i.getAttribute("data-dove")+'"][value="'+i.value+'"]'); if(k) k.focus();

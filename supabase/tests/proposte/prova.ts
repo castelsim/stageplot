@@ -424,6 +424,8 @@ Deno.test("una riga che il collaboratore vede coperta non si propone", async () 
   await prepara({ conv: CONV.replace("| 19:00 | Cena", "| 18:00 | Compensi | Ugo | Cassa | |\n| 19:00 | Cena") });
   const coperta = (await vista()).orari.find((x) => x.titolo === "Visibile al titolare") as Rec;
   assert(coperta, "la riga deve essere coperta");
+  const pagina = (await va(B, { azione: "mie", concerto: P, righe: true })).corpo.righe as Rec[];
+  assert(pagina.length && !pagina.some((x) => x.riga === coperta.id || JSON.stringify(x).includes("Visibile al titolare")), "la pagina del sito non la offre: " + JSON.stringify(pagina));
   const r = await manda([{ gesto: "ora", orario: coperta.id, ora: "18:30", prima: scegli(coperta, K_ORA) }]);
   assertEquals(esiti(r), ["riga_sparita"], JSON.stringify(r.corpo));
 });

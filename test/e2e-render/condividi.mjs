@@ -1,6 +1,6 @@
 /* CONDIVISIONE CON LE PERSONE, a schermo (lotto 1b, 29/12/2026), FUORI dalla CI come gli altri e2e-*. Nessuna rete e nessun dato vero: cloud finto (e2e-salvataggio/cloud-finto.mjs),
    le RPC cnd_* finte qui sotto, e la risposta di condiviso-leggi fatta dal filtro VERO (condividi-risposta.ts, serve deno).
-   Uso: zsh ~/COWORK/AGENTE/strumenti/a_turno.sh browser node test/e2e-render/condividi.mjs     SOLO=base|inviti|pasti una parte sola, TEL=0|1 solo computer o solo telefono, PICCOLO=1 telefono 360×640     SCHERMATE=<cartella> salva le schermate */
+   Uso: zsh ~/COWORK/AGENTE/strumenti/a_turno.sh browser node test/e2e-render/condividi.mjs     SOLO=base|inviti|pasti|proposte una parte sola, TEL=0|1 solo computer o solo telefono, PICCOLO=1 telefono 360×640     SCHERMATE=<cartella> salva le schermate */
 import { createRequire } from "node:module";
 import { execFileSync } from "../aiuti/processi.mjs";
 import { createHash } from "node:crypto";
@@ -47,7 +47,7 @@ function rpc(uid, fn, a) {
   if (fn === "scheda_leggi") return { ok: true, revisione: rev + 1, progetto: db.riga().title, sezioni: Object.keys(VIVA).map((k) => ({ sezione: k, ...VIVA[k] })) };
   if (fn === "scheda_aggiorna") { const z = VIVA[a.p_sezione]; z.testo = a.p_testo; z.versione++; rev++; const scritto = chiave(VIVA.pasti.testo + " " + VIVA.convocazioni.testo); COND.forEach((c) => { if (c.pasti_segnati) c.pasti_segnati = c.pasti_segnati.filter((s) => s.nome.split(" ").every((w) => scritto.split(" ").includes(w))); }); return { ok: true, revisione: rev + 1, sezioni: [{ sezione: a.p_sezione, versione: z.versione }], versione: z.versione }; }
   chiamate.push({ uid, fn, a }); const io = chi(uid), mio = uid === MARTA.id;
-  if (fn === "cnd_miei") return { ...senzaTitoli(miei(uid)), ...(PASTI_SU ? { pasti: true } : {}) };
+  if (fn === "cnd_miei") return { ...senzaTitoli(miei(uid)), ...(PASTI_SU ? { pasti: true } : {}), ...(PROP_SU ? { proposte: true } : {}) };
   if (fn === "cnd_pasto_tocca") { const c = COND.find((x) => x.id === a.p_invito); if (NO_TOCCO) return { ok: false, errore: NO_TOCCO }; if (!PASTI_SU || !mio || !c) return { ok: false, errore: "non_trovato" }; if (c.parti.includes("pasti") && !c.pasti_solo) return { ok: false, errore: "tutti" };
     if (a.p_vede && !c.parti.includes("pasti")) { c.parti = [...c.parti, "pasti"]; c.pasti_solo = true; c.pasti_segnati = []; }
     const segni = (c.pasti_segnati || []).filter((s) => !a.p_pasti.some((x) => x.nome === s.nome && (x.giorno || null) === (s.giorno || null))); c.pasti_segnati = a.p_vede ? segni.concat(a.p_pasti) : segni; versione++; return { ok: true, segnati: c.pasti_segnati }; }
@@ -57,21 +57,59 @@ function rpc(uid, fn, a) {
   if (fn === "cnd_rubrica_togli") { RUB = RUB.filter((x) => x.id !== a.p_id); return { ok: true }; }
   if (!ACCESO) return { ok: false, errore: "condivisi_spenti" };
   const c = COND.find((x) => x.id === a.p_id);
-  if (fn === "cnd_invita") { if (a.p_email === MARTA.email) return { ok: false, errore: "sei_tu" }; if (a.p_visto !== visto()) return { ok: false, errore: "versione_cambiata" }; const n = invito({ email: a.p_email, parti: a.p_parti, ...("p_solo" in a ? { pasti_solo: a.p_solo, pasti_segnati: [] } : {}) }); COND.push(n); return { ok: true, id: n.id }; }
-  if (fn === "cnd_cambia") { if (a.p_visto !== visto()) return { ok: false, errore: "versione_cambiata" }; c.parti = a.p_parti; if ("p_solo" in a) { c.pasti_solo = a.p_solo; c.pasti_segnati = c.pasti_segnati || []; } versione++; return { ok: true }; }
+  if (fn === "cnd_invita") { if (a.p_email === MARTA.email) return { ok: false, errore: "sei_tu" }; if (a.p_visto !== visto()) return { ok: false, errore: "versione_cambiata" }; const n = invito({ email: a.p_email, livello: a.p_livello, parti: a.p_parti, ...("p_solo" in a ? { pasti_solo: a.p_solo, pasti_segnati: [] } : {}) }); COND.push(n); return { ok: true, id: n.id }; }
+  if (fn === "cnd_cambia") { if (a.p_visto !== null && a.p_visto !== visto()) return { ok: false, errore: "versione_cambiata" }; c.parti = a.p_parti; c.livello = a.p_livello; if (c.livello === "guarda") { c.auto = false; PROP.forEach((p) => { if (p.condiviso === c.id && p.stato === "in_attesa") p.stato = "chiusa"; }); } if ("p_solo" in a) { c.pasti_solo = a.p_solo; c.pasti_segnati = c.pasti_segnati || []; } versione++; return { ok: true }; }
   if (fn === "cnd_togli") { c.stato = "tolto"; return { ok: true, link_attivi: 1, inviti_aperti: 0 }; }
   if (fn === "cnd_rispondi") { if (!c) return { ok: false, errore: "non_trovato" }; if (c.email !== io.email) return { ok: false, errore: "altro_indirizzo" }; c.stato = a.p_si ? "attivo" : "rifiutato"; c.user_id = uid; return { ok: true, progetto: a.p_si ? PID : null }; }
   if (fn === "cnd_esci") { COND.filter((x) => x.user_id === uid && x.stato === "attivo").forEach((x) => { x.stato = "uscito"; }); return { ok: true }; }
   return null;
 }
 let ULTIMA = null;
+/* ── la porta `proposte`, col database finto: PROP_SU = `condivisi_proposte` ── */
+let PROP_SU = false, PROP = [], NO_PORTA = null, nProp = 0; const gesti = [];
+const celle = (nome) => VIVA.convocazioni.testo.split("\n").map((x) => x.split("|").map((y) => y.trim())).find((x) => x[2] === nome);
+const pastoScritto = (nome) => VIVA.pasti.testo.split("\n").find((x) => x.startsWith(nome + ":"));
+function adessoDi(p) { if (p.pasto) { const t = pastoScritto(p.nome); return t ? { nome: p.nome, ora: (/\d\d:\d\d/.exec(t) || [])[0], persone: +(/(\d+) persone/.exec(t) || [])[1] || undefined } : null; } const c = celle(p.nome); return c ? { titolo: p.nome, ora: c[1] } : null; }
+function scriviProposta(nome, voluto) {   // la stessa cena negli orari e in Pasti
+  const c = celle(nome), t = pastoScritto(nome); if (voluto.ora && c) VIVA.convocazioni.testo = VIVA.convocazioni.testo.replace("| " + c[1] + " | " + nome + " |", "| " + voluto.ora + " | " + nome + " |");
+  if (t) VIVA.pasti.testo = VIVA.pasti.testo.replace(t, [["ora", /\d\d:\d\d/, (v) => v], ["persone", /\d+ persone/, (v) => v + " persone"]].reduce((x, [k, re, f]) => voluto[k] ? x.replace(re, f(voluto[k])) : x, t));
+  versione++; rev++;
+}
+function proposte(uid, q) {
+  gesti.push({ uid, ...q }); if (NO_PORTA) return NO_PORTA; if (!PROP_SU) return [403, { error: "spento" }];
+  const c = COND.find((x) => x.stato === "attivo" && x.user_id === uid), ora = new Date().toISOString(), mio = uid === MARTA.id;
+  if (["manda", "mie", "ritira"].includes(q.azione)) {
+    if (!c || c.livello !== "propone") return [403, { error: "solo_lettura" }];
+    if (q.azione === "ritira") { const p = PROP.find((x) => x.id === q.proposta && x.stato === "in_attesa"); if (!p) return [403, { error: "non_trovato" }]; p.stato = "ritirata"; return [200, { ok: true }]; }
+    if (q.azione === "mie") return [200, { ok: true, proposte: PROP.filter((p) => p.condiviso === c.id).map(({ condiviso, chi: _c, riga: _r, pasto: _p, ...p }) => p), righe: filtro({ righe: PID, dati: datiPer(c) }) }];
+    const t = filtro({ manda: q, dati: datiPer(c) }); if (t.errore) return t.errore === "testo" ? [400, { error: "testo_non_ammesso" }] : [t.errore === "richiesta" ? 400 : 422, { error: t.errore }];
+    return [200, { ok: true, voci: t.voci.map((v) => { if (v.esito !== "manda") return v;
+      const p = { id: "44444444-4444-4444-8444-4444444444" + String(10 + nProp++), condiviso: c.id, chi: chi(uid).nome, stato: c.auto ? "entrata" : "in_attesa", nome: v.voce.nome, campi: v.voce.campi, prima: v.voce.prima, voluto: v.voce.voluto, messaggio: t.messaggio || undefined, creata_il: ora, decisa_il: c.auto ? ora : undefined, riga: (v.voce.gesto.pasto ? "p" : "o") + v.voce.nome, pasto: v.voce.gesto.pasto };
+      PROP.unshift(p); if (c.auto) scriviProposta(p.nome, p.voluto); return { esito: c.auto ? "entrata" : "mandata", id: p.id }; }) }];
+  }
+  if (!mio) return [403, { error: "non_trovato" }];
+  const ostacolo = (p) => { const a = adessoDi(p); return !a ? { ostacolo: "riga_sparita" } : a.ora !== p.prima.ora ? { ostacolo: "cambiata", adesso: a } : {}; };
+  if (q.azione === "elenco") return [200, { ok: true, auto: COND.filter((x) => x.auto).map((x) => x.id), proposte: PROP.filter((p) => ["in_attesa", "entrata"].includes(p.stato) && !p.vista).map(({ pasto: _p, ...p }) => p.stato === "entrata" ? { ...p, annullabile: true } : { ...p, ...ostacolo({ ...p, pasto: _p }) }) }];
+  if (q.azione === "interruttore") { COND.find((x) => x.id === q.condiviso).auto = q.acceso; return [200, { ok: true }]; }
+  const p = PROP.find((x) => x.id === q.proposta); if (!p) return [403, { error: "non_trovato" }];
+  if (q.azione === "vista") { p.vista = true; return [200, { ok: true }]; }
+  if (q.azione === "annulla") { scriviProposta(p.nome, { ora: p.prima.ora }); p.stato = "annullata"; return [200, { ok: true }]; }
+  if (p.stato !== "in_attesa") return [409, { error: "gia_decisa" }]; p.decisa_il = ora;
+  if (q.azione === "rifiuta") { p.stato = "rifiutata"; return [200, { ok: true }]; }
+  const o = ostacolo(p); if (o.ostacolo && !(q.confermo && o.adesso && q.confermo.ora === o.adesso.ora)) return [409, { error: o.ostacolo, adesso: o.adesso }];
+  const v = q.azione === "altra_ora" ? { ora: q.ora } : p.voluto; scriviProposta(p.nome, v); if (q.azione === "altra_ora") { p.stato = "altra_ora"; p.altra_ora = q.ora; } else p.stato = "accettata";
+  PROP.forEach((x) => { if (x !== p && x.stato === "in_attesa" && x.riga === p.riga && x.campi.some((k) => p.campi.includes(k))) { x.stato = JSON.stringify(x.voluto) === JSON.stringify(v) ? "accettata" : "rifiutata"; x.decisa_il = ora; } });
+  return [200, { ok: true, esito: "salvato" }];
+}
+const sezioniOra = () => VIVA ? Object.fromEntries(Object.entries(VIVA).map(([k, z]) => [k, z.testo])) : SCHEDA;
+const datiPer = (c) => { const doc = db.riga().data; return { titolo: db.riga().title, documento: doc, eventi: { [doc.active]: { data: "2027-01-16", ora: "21:00", luogo: "Teatro di Montelago" } }, planimetria: null, ancora: doc.active, ancora_gruppo: null, parti: c.parti, livello: c.livello, titolare: { nome: MARTA.nome, email: MARTA.email }, sezioni: sezioniOra() }; };
 function porta(uid, q) {
   letture++; if (STATO_PORTA) return [STATO_PORTA, { error: "x" }];
   if (q.miei) return [200, filtro({ miei: miei(uid) })];
   const c = COND.find((x) => x.stato === "attivo" && x.user_id === uid), parti = q.prova ? (uid === MARTA.id ? q.prova : null) : c && c.parti;
   if (!ACCESO || !parti || q.progetto !== PID) return [404, { error: "non_trovato" }];
   const segno = (versione + 1).toString(16).padStart(64, "0"); if (q.segno === segno) return [200, { segno, uguale: true }];
-  const doc = db.riga().data, dati = { titolo: db.riga().title, documento: doc, eventi: { [doc.active]: { data: "2027-01-16", ora: "21:00", luogo: "Teatro di Montelago" } }, planimetria: null, ancora: doc.active, ancora_gruppo: null, parti, livello: "guarda", titolare: { nome: MARTA.nome, email: MARTA.email }, sezioni: VIVA ? Object.fromEntries(Object.entries(VIVA).map(([k, z]) => [k, z.testo])) : SCHEDA, visto: q.prova ? visto() : undefined, scaletta_note: parti.includes("note") };
+  const doc = db.riga().data, dati = { titolo: db.riga().title, documento: doc, eventi: { [doc.active]: { data: "2027-01-16", ora: "21:00", luogo: "Teatro di Montelago" } }, planimetria: null, ancora: doc.active, ancora_gruppo: null, parti, livello: (!q.prova && c && c.livello) || "guarda", titolare: { nome: MARTA.nome, email: MARTA.email }, sezioni: VIVA ? Object.fromEntries(Object.entries(VIVA).map(([k, z]) => [k, z.testo])) : SCHEDA, visto: q.prova ? visto() : undefined, scaletta_note: parti.includes("note") };
   /* come cnd_dati e cnd_anteprima: la posizione provata, i segni dell'invito; senza invito nessun segno */
   const suo = q.prova ? COND.find((x) => x.id === q.come) : c, solo = typeof q.solo === "boolean" ? q.solo : !!(suo && suo.pasti_solo);
   if (PASTI_SU) dati.pasti_accesi = true;
@@ -91,6 +129,7 @@ async function contesto(utente, telefono) {
   await ctx.route("**/*", async (r) => {
     const u = new URL(r.request().url());
     if (u.pathname.endsWith("/condiviso-leggi")) { if (r.request().method() === "OPTIONS") return r.fulfill({ status: 200, headers: CORS, body: "ok" }); if (STATO_PORTA < 0) return r.abort(); const [st, d] = porta(chi.io.id, JSON.parse(r.request().postData())); return r.fulfill({ status: st, headers: CORS, contentType: "application/json", body: JSON.stringify(d) }); }
+    if (u.pathname.endsWith("/proposte")) { if (r.request().method() === "OPTIONS") return r.fulfill({ status: 200, headers: CORS, body: "ok" }); if (NO_PORTA === 0) { gesti.push(JSON.parse(r.request().postData())); return r.abort(); } const [st, d] = proposte(chi.io.id, JSON.parse(r.request().postData())); return r.fulfill({ status: st, headers: CORS, contentType: "application/json", body: JSON.stringify(d) }); }
     if (u.pathname.endsWith("/condiviso-invita")) { if (r.request().method() === "OPTIONS") return r.fulfill({ status: 200, headers: CORS, body: "ok" }); const q = JSON.parse(r.request().postData()); spedite.push(q); const d = q.basta ? { ok: true } : ESITO.inviata ? { ...ESITO, email: TOMMASO.email } : ESITO; return r.fulfill({ status: 200, headers: CORS, contentType: "application/json", body: JSON.stringify(d) }); }
     if (u.hostname !== "stageplot.it") return r.abort();
     if (u.pathname === "/vendor/supabase.min.js") return r.fulfill({ status: 200, contentType: "text/javascript", body: finto() });
@@ -334,6 +373,83 @@ for (const tel of fai("pasti") ? FORME : []) {
   COND = [persona(TOMMASO, { parti: ["orari", "pasti"], pasti_solo: true, pasti_segnati: [] })]; const ct = await contesto(TOMMASO, tel), t = await pagina(ct, "/app/?condiviso=" + PID); await t.waitForSelector("#cndVista .cnd-tb button"); await t.locator('#cndVista [data-v="pasti"]').click(); await t.waitForSelector("#cndVista .cnd-vuoto");
   prova(D + ": senza pasti suoi la frase è neutra", /Per ora qui non c’è nessun pasto\./.test(await testo(t, "#cndVista")), await testo(t, "#cndVista")); prova(D + ": e la risposta non ne porta traccia", !/cena|pranzo|spuntino|locanda|ponte|19:45|13:00/i.test(JSON.stringify(ULTIMA)), JSON.stringify(ULTIMA)); await foto(t, `34 Chi non è segnato, ${D}`); await ct.close();
 }
+/* ── PROPOSTE (0170): ruoli, chi propone, chi decide ── */
+for (const tel of fai("proposte") ? FORME : []) {
+  const D = "proposte, " + (tel ? "telefono" : "computer"); console.log(D); ACCESO = true; STATO_PORTA = 0; MAIL = false; NO_PORTA = null; PASTI_SU = true; PROP = []; RUB = [{ id: "r1", nome: "Luca", email: LUCA.email, parti: ["palco", "orari"], pasti_solo: false }]; VIVA = scheda(); gesti.length = 0; chiamate.length = 0;
+  const due = ["orari", "pasti", "logistica"], azioni = (x) => gesti.filter((g) => g.azione === x), nienteTagliato = async (p, s, n) => { const l = await largo(p, s); prova(D + ": niente testo tagliato, " + n, !l.length, l.join(" | ")); };
+  const dentro = (p, s, n) => p.evaluate((q) => [...document.querySelectorAll(q + " button, " + q + " input")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > window.innerWidth + 1 || r.left < -1); }).map((e) => e.outerHTML.slice(0, 80)), s).then((x) => prova(D + ": tutto dentro lo schermo, " + n, !x.length, x.join(" | ")));
+
+  /* spento: nessun ruolo, nessuna richiesta, nessun segno */
+  PROP_SU = false; COND = [persona(TOMMASO, { parti: due })]; const c0 = await contesto(MARTA, tel), s0 = await pagina(c0, "/app/"); await apri(s0); await s0.waitForFunction(() => CND.attivo === true); await s0.evaluate(() => cndApri()); await s0.waitForFunction(() => CND.P && CND.P.lista && CND.P.rubrica); await s0.click("#cndPan [data-cnd=apriRiga]"); await s0.waitForTimeout(200);
+  prova(D + ", spento: nel pannello niente ruoli né proposte", !(await s0.locator("[class*=prp-], [data-cnd^=prp]").count()) && /Può guardare\. Non può cambiare niente\./.test(await testo(s0, "#cndPan"))); await c0.close();
+  const ct0 = await contesto(TOMMASO, tel), t0 = await pagina(ct0, "/app/?condiviso=" + PID); await t0.waitForSelector("#cndVista .cnd-r"); await t0.waitForTimeout(300); prova(D + ", spento: chi guarda non ha «Proponi»", !(await t0.locator("[class*=prp-], [data-cnd^=prp]").count())); prova(D + ", spento: nessuna richiesta alla porta", !gesti.length, JSON.stringify(gesti)); await ct0.close();
+
+  /* i ruoli */
+  PROP_SU = true; COND = [persona(TOMMASO, { parti: due }), persona(LUCA, { parti: ["orari"], livello: "propone" })];
+  const cm = await contesto(MARTA, tel), m = await pagina(cm, "/app/"); await apri(m); await m.waitForFunction(() => CND.proposte === true && PRP && PRP.lista); const pannello = async () => { await m.evaluate(() => { cndPanChiudi(); cndApri(); }); await m.waitForFunction(() => CND.P && CND.P.lista && CND.P.rubrica && PRP && PRP.auto); };
+  prova(D + ": senza proposte nessun numero sul pulsante", !(await m.locator(".prp-num").count())); await pannello();
+  prova(D + ": invito nuovo in sola lettura", (await m.getAttribute("#cndPan [data-dove=nuovo][data-cnd=prpRuolo][aria-checked=true]", "data-v")) === "guarda" && /Guarda soltanto\. Non può cambiare niente\./.test(await testo(m, "#cndPan")));
+  prova(D + ": nell'elenco si legge il ruolo", /Collaboratore/.test(await testo(m, `#cndPan [data-id="${COND[1].id}"]`)) && /Sola lettura/.test(await testo(m, `#cndPan [data-id="${COND[0].id}"]`)));
+  await m.click(`#cndPan [data-cnd=apriRiga][data-id="${COND[0].id}"]`); prova(D + ": a chi guarda soltanto niente interruttore", !(await m.locator("#cndPan .prp-auto").count()));
+  await m.click("#cndPan [data-dove=riga][data-v=propone]"); await m.waitForSelector("#cndPan .prp-auto"); const cb = chiamate.filter((x) => x.fn === "cnd_cambia").pop();
+  prova(D + ": il ruolo vale subito, senza anteprima e senza toccare ciò che vede", cb.a.p_livello === "propone" && cb.a.p_visto === null && cb.a.p_parti.join() === due.join() && !(await m.locator("#cndFrame").count()), JSON.stringify(cb));
+  prova(D + ": l'interruttore nasce spento", (await m.getAttribute("#cndPan .prp-auto", "aria-checked")) === "false" && /Spento: le modifiche di Tommaso valgono quando le accetti\./.test(await testo(m, "#cndPan .prp-auto"))); await m.evaluate(() => document.querySelector("#cndPan .cnd-sotto").scrollIntoView({ block: "center" })); await foto(m, `40 Ruoli, ${D}`);
+  await nienteTagliato(m, "#cndPan", "pannello coi ruoli"); await dentro(m, "#cndPan", "pannello coi ruoli");
+
+  /* chi propone */
+  const ct = await contesto(TOMMASO, tel), t = await pagina(ct, "/app/?condiviso=" + PID); await t.waitForSelector("#cndVista [data-cnd=prpModo]"); await foto(t, `41 Chi collabora, ${D}`); prova(D + ": «Esci» resta", (await t.locator("#cndVista [data-cnd=esci]").count()) === 1);
+  const vai = (v) => t.locator(`#cndVista .cnd-tb [data-v="${v}"]`).click(); await vai("logistica"); prova(D + ": in Logistica niente «Proponi»", !(await t.locator("[data-cnd=prpModo]").count())); await vai("orari");
+  await t.click("[data-cnd=prpModo]"); prova(D + ": un «Cambia» per riga, «Manda» spento", (await t.locator("[data-cnd=prpCambia]").count()) === 5 && (await t.isDisabled("[data-cnd=prpManda]")), await testo(t, "#cndVista"));
+  const riga = (n) => t.locator("#cndVista .cnd-r", { hasText: n }); await riga("Soundcheck").locator("[data-cnd=prpCambia]").click(); await riga("Soundcheck").locator("[data-cnd=prpPiu]").click();
+  prova(D + ": +15, l'ora nuova e quella di prima barrata", /15:15\s*15:00/.test(await riga("Soundcheck").locator(".cnd-o").innerText()) && /1 modifica/.test(await testo(t, ".cnd-ft")), await riga("Soundcheck").innerText());
+  await riga("Soundcheck").locator("[data-cnd=prpMeno]").click(); prova(D + ": tornata com'era non conta", /Nessuna modifica/.test(await testo(t, ".cnd-ft")) && (await t.isDisabled("[data-cnd=prpManda]"))); await riga("Soundcheck").locator("input.ora").fill("15:20");
+  await riga("Soundcheck").locator("input.ora").fill("1520"); prova(D + ": «1520» è 15:20", /15:20\s*15:00/.test(await riga("Soundcheck").locator(".cnd-o").innerText())); await riga("Soundcheck").locator("input.ora").fill("27:90"); prova(D + ": un'ora che non c'è non conta", /Nessuna modifica/.test(await testo(t, ".cnd-ft"))); await riga("Soundcheck").locator("input.ora").blur(); prova(D + ": e torna quella di prima", (await riga("Soundcheck").locator("input.ora").inputValue()) === "15:00"); await riga("Soundcheck").locator("input.ora").fill("15.20");
+  await t.fill("#prpMsg", "Alle 15 stiamo ancora puntando le luci."); await nienteTagliato(t, "#cndVista", "si propone"); await dentro(t, "#cndVista", "si propone"); await foto(t, `42 Si propone, ${D}`);
+  /* il giro di aggiornamento non porta via ciò che si scrive */
+  await t.focus("#prpMsg"); await t.evaluate(() => cndVistaLeggi()); await t.waitForFunction(() => !CND.V.inVolo); prova(D + ": l'aggiornamento non toglie il cursore", (await t.evaluate(() => document.activeElement.id)) === "prpMsg");
+  versione++; await t.evaluate(() => cndVistaLeggi()); await t.waitForFunction(() => !CND.V.inVolo); await t.waitForTimeout(500); prova(D + ": nemmeno quando il concerto cambia", (await t.evaluate(() => document.activeElement.id + "|" + document.getElementById("prpMsg").value)) === "prpMsg|Alle 15 stiamo ancora puntando le luci." && /1 modifica/.test(await testo(t, ".cnd-ft")));
+  await vai("pasti"); await riga("Cena").locator("[data-cnd=prpCambia]").click(); await riga("Cena").locator("[data-prp=persone]").fill("12"); await foto(t, `43 Si propone un pasto, ${D}`); await dentro(t, "#cndVista", "si propone un pasto"); await nienteTagliato(t, "#cndVista", "si propone un pasto");
+  prova(D + ": due modifiche, da due schede", /2 modifiche/.test(await testo(t, ".cnd-ft"))); const testiPrima = JSON.stringify(VIVA); await t.click("[data-cnd=prpManda]"); await t.waitForFunction(() => !CND.V.prp.modo && CND.V.prp.mie.length === 2);
+  const inv = azioni("manda").pop(); prova(D + ": partono ora e pasto, con il messaggio e i valori di prima", inv.voci.length === 2 && inv.voci.some((v) => v.gesto === "ora" && v.ora === "15:20" && v.prima.ora === "15:00") && inv.voci.some((v) => v.gesto === "pasto" && v.persone === 12 && !("ora" in v) && !("fornitore" in v)) && /luci/.test(inv.messaggio), JSON.stringify(inv));
+  prova(D + ": proporre non cambia il concerto", JSON.stringify(VIVA) === testiPrima); prova(D + ": nei Pasti si legge in attesa", /Hai proposto 12 persone · in attesa di Marta/.test(await testo(t, "#cndVista")), await testo(t, "#cndVista")); await vai("orari");
+  prova(D + ": negli Orari si legge in attesa", /Hai proposto le 15:20 · in attesa di Marta/.test(await riga("Soundcheck").innerText()) && !/Hai proposto/.test(await riga("Cena").innerText()), await testo(t, "#cndVista")); await foto(t, `44 In attesa, ${D}`);
+  /* il concerto cambia fra «Cambia» e «Manda» */
+  await t.click("[data-cnd=prpModo]"); await riga("Scarico").locator("[data-cnd=prpCambia]").click(); await riga("Scarico").locator("input.ora").fill("10:30"); scriviProposta("Scarico e montaggio", { ora: "12:00" }); await t.click("[data-cnd=prpManda]"); await t.waitForSelector("#cndVista .prp-st.am");
+  prova(D + ": cambiato nel frattempo: si dice e non si manda", /adesso le 12:00/.test(await riga("Scarico").innerText()) && PROP.length === 2, await riga("Scarico").innerText()); await t.waitForFunction(() => !CND.V.inVolo); await t.waitForTimeout(500);
+  await t.click("[data-cnd=prpManda]"); await t.waitForFunction(() => !CND.V.prp.modo && CND.V.prp.mie.length === 3); prova(D + ": rimandata, passa", PROP[0].voluto.ora === "10:30" && PROP[0].prima.ora === "12:00", JSON.stringify(PROP[0]));
+  /* un no del server: la bozza resta */
+  await t.click("[data-cnd=prpModo]"); await riga("Concerto").locator("[data-cnd=prpCambia]").click(); await riga("Concerto").locator("[data-cnd=prpPiu]").click(); NO_PORTA = [400, { error: "testo_non_ammesso" }]; await t.click("[data-cnd=prpManda]"); await t.waitForFunction(() => /simboli/.test(document.querySelector(".cnd-ft").innerText)); NO_PORTA = 0; await t.click("[data-cnd=prpManda]"); await t.waitForFunction(() => !CND.V.prp.busy);
+  prova(D + ": senza rete si dice e la bozza resta", /15:|21:15/.test(await riga("Concerto").innerText()) && /Non riesco a collegarmi/.test(await testo(t, ".cnd-ft")), await testo(t, ".cnd-ft")); NO_PORTA = null; await t.click("[data-cnd=prpAnnulla]"); prova(D + ": «Annulla» torna alla vista di sempre", !(await t.locator("[data-prp], [data-cnd=prpCambia]").count()));
+  /* ritira */
+  await riga("Scarico").locator("[data-cnd=prpRitira]").click(); await t.waitForFunction(() => !/10:30/.test(document.getElementById("cndVista").innerText)); prova(D + ": ritirata", PROP[0].stato === "ritirata");
+
+  /* chi decide */
+  const nuova = (x) => { const p = { id: "55555555-5555-4555-8555-5555555555" + String(10 + nProp++), stato: "in_attesa", creata_il: new Date().toISOString(), campi: Object.keys(x.voluto), ...x, riga: (x.pasto ? "p" : "o") + x.nome }; PROP.unshift(p); return p; };
+  const ieri = new Date(Date.now() - 864e5).toISOString(), gemella = nuova({ condiviso: COND[1].id, chi: LUCA.nome, nome: "Soundcheck", prima: { titolo: "Soundcheck", ora: "15:00" }, voluto: { ora: "15:30" } }); nuova({ condiviso: COND[1].id, chi: LUCA.nome, nome: "Scarico e montaggio", prima: { titolo: "Scarico e montaggio", ora: "11:00" }, voluto: { ora: "10:30" }, creata_il: ieri }); nuova({ condiviso: COND[1].id, chi: LUCA.nome, nome: "Concerto", prima: { titolo: "Concerto", ora: "21:00" }, voluto: { ora: "21:15" } });
+  await m.evaluate(() => { cndPanChiudi(); prpLeggi(); }); await m.waitForSelector(".prp-num", { state: "attached" }); prova(D + ": il numero sul pulsante", (await m.evaluate(() => document.querySelector("#bShareHdr .prp-num").textContent)) === "5" && /5 proposte da decidere/.test(await m.getAttribute("#bShareHdr", "aria-label")));
+  if (tel) { await m.waitForSelector("#prpAvviso"); await foto(m, `45 L'avviso, ${D}`); prova(D + ": dal telefono una riga in basso", /5 proposte da decidere/.test(await testo(m, "#prpAvviso"))); await m.click("#prpAvviso [data-cnd=prpApri]"); } else { await foto(m, `45 Il numero, ${D}`); await m.click("#bShareHdr"); await m.waitForSelector("#cndPan .prp-ing"); await m.click("#cndPan [data-cnd=prpVedi]"); }
+  await m.waitForSelector("#cndPan .prp-p"); await m.waitForFunction(() => CND.P && CND.P.lista); const pagP = () => testo(m, "#cndPan"), blocco = (n, v) => m.locator("#cndPan .prp-p", { hasText: v }); await m.waitForTimeout(300);
+  prova(D + ": raggruppate per riga, con chi e quando", /Soundcheck · 2 proposte/.test(await pagP()) && /Tommaso · oggi \d\d:\d\d/.test(await pagP()) && /Luca · ieri/.test(await pagP()) && /«Alle 15 stiamo ancora puntando le luci\.»/.test(await pagP()), await pagP()); await foto(m, `46 Proposte, ${D}`); await nienteTagliato(m, "#cndPan", "Proposte"); await dentro(m, "#cndPan", "Proposte");
+  prova(D + ": nel frattempo l'hai cambiato: si vede prima del tocco", /Nel frattempo hai messo le 12:00\./.test(await blocco("", "10:30").innerText()) && !(await blocco("", "10:30").locator("[data-cnd=prpAccetta]").count()), await blocco("", "10:30").innerText());
+  prova(D + ": in un colpo solo quelle senza conflitti", /Accetta le 2 senza conflitti/.test(await pagP()), await testo(m, "#cndPan .cnd-ft"));
+  await blocco("", "15:20").locator("[data-cnd=prpAccetta]").click(); await m.waitForFunction(() => PRP && !PRP.busy && PRP.lista.length === 3); prova(D + ": accettata: entra, e l'altra sulla stessa riga si chiude", celle("Soundcheck")[1] === "15:20" && gemella.stato === "rifiutata" && /Fatto\. Soundcheck: le 15:20\./.test(await pagP()), await pagP());
+  await blocco("", "10:30").locator("[data-cnd=prpComunque]").click(); await m.waitForFunction(() => PRP && !PRP.busy && PRP.lista.length === 2); prova(D + ": «Metti comunque» manda ciò che si è visto", azioni("accetta").pop().confermo.ora === "12:00" && celle("Scarico e montaggio")[1] === "10:30", JSON.stringify(azioni("accetta").pop()));
+  await blocco("", "21:15").locator("[data-cnd=prpAltraOra]").click(); await m.fill("#prpAltra", "21:10"); await foto(m, `47 Un'altra ora, ${D}`); await dentro(m, "#cndPan", "un'altra ora"); await m.click("[data-cnd=prpMetti]"); await m.waitForFunction(() => PRP && !PRP.busy && PRP.lista.length === 1); prova(D + ": un'altra ora si scrive davvero", celle("Concerto")[1] === "21:10" && azioni("altra_ora").length === 1);
+  /* la rete cade dopo il tocco: si dice, e si rilegge */
+  NO_PORTA = 0; await blocco("", "12 persone").locator("[data-cnd=prpAccetta]").click(); await m.waitForFunction(() => PRP && !PRP.busy); prova(D + ": esito non noto: lo si dice", /Non sappiamo se è entrata/.test(await pagP()), await pagP()); NO_PORTA = null;
+  await blocco("", "12 persone").locator("[data-cnd=prpRifiuta]").click(); await m.waitForFunction(() => PRP && !PRP.busy && !PRP.lista.length); prova(D + ": rifiutata, il concerto non cambia", /8 persone/.test(VIVA.pasti.testo) && /Nessuna proposta da decidere/.test(await pagP())); prova(D + ": finite, il numero sparisce", !(await m.locator(".prp-num").count()) && (await m.getAttribute("#bShareHdr", "aria-label")) === "Condividi", await m.getAttribute("#bShareHdr", "aria-label"));
+  /* chi ha proposto lo sa */
+  await t.evaluate(() => cndVistaRitorno()); await t.waitForFunction(() => /ha accettato/.test(document.getElementById("cndVista").innerText)); prova(D + ": il collaboratore legge l'esito", /15:20/.test(await riga("Soundcheck").locator(".cnd-o").innerText()) && /Marta ha accettato la tua proposta/.test(await riga("Soundcheck").innerText()), await testo(t, "#cndVista")); await foto(t, `48 Gli esiti, ${D}`); await vai("pasti"); prova(D + ": e il no", /Marta non ha accettato 12 persone/.test(await testo(t, "#cndVista")), await testo(t, "#cndVista"));
+
+  /* «Accetta da sole» */
+  await pannello(); await m.click(`#cndPan [data-cnd=apriRiga][data-id="${COND[0].id}"]`); await m.waitForSelector("#cndPan .prp-auto"); await m.click("#cndPan .prp-auto"); await m.waitForSelector("#cndPan .prp-auto[aria-checked=true]"); prova(D + ": acceso per Tommaso e solo per Tommaso", COND[0].auto === true && !COND[1].auto && /entrano subito/.test(await testo(m, "#cndPan .prp-auto"))); await m.evaluate(() => document.querySelector("#cndPan .cnd-sotto").scrollIntoView({ block: "center" })); await foto(m, `49 Accetta da sole, ${D}`);
+  await vai("orari"); await t.click("[data-cnd=prpModo]"); await riga("Cena").locator("[data-cnd=prpCambia]").click(); await riga("Cena").locator("[data-cnd=prpPiu]").click(); await t.click("[data-cnd=prpManda]"); await t.waitForFunction(() => !CND.V.prp.modo && /20:00/.test(document.getElementById("cndVista").innerText)); await t.waitForFunction(() => /Entrata subito/.test(document.getElementById("cndVista").innerText)); prova(D + ": entra subito, e chi l'ha mandata lo legge", celle("Cena")[1] === "20:00" && /Cena: 20:00/.test(VIVA.pasti.testo));
+  await pannello(); await m.click("#cndPan [data-cnd=prpVedi]"); await m.waitForSelector("#cndPan [data-cnd=prpTorna]"); await foto(m, `50 Entrata da sola, ${D}`); prova(D + ": il proprietario la trova", /Entrata da sola/.test(await pagP()) && /Cena · Tommaso · oggi/.test(await pagP()), await pagP()); await m.click("#cndPan [data-cnd=prpTorna]"); await m.waitForFunction(() => PRP && !PRP.busy && !PRP.lista.length); prova(D + ": annullata, torna com'era", celle("Cena")[1] === "19:45" && /Cena: rimesso com’era prima\./.test(await pagP()), await pagP());
+  /* tornare a sola lettura chiude ciò che aspetta: si chiede prima */
+  COND[0].auto = false; nuova({ condiviso: COND[0].id, chi: TOMMASO.nome, nome: "Concerto", prima: { titolo: "Concerto", ora: "21:10" }, voluto: { ora: "21:20" } }); await pannello(); await m.waitForFunction(() => PRP.lista.length === 1); await m.click(`#cndPan [data-cnd=apriRiga][data-id="${COND[0].id}"]`); await m.click("#cndPan [data-dove=riga][data-v=guarda]"); await m.waitForSelector("#confirmModal:not([hidden])"); prova(D + ": si chiede prima di chiudere le sue proposte", /ancora da decidere si chiudono/.test(await testo(m, "#confirmModal")) && COND[0].livello === "propone"); await m.click("#cfmOk"); await m.waitForFunction(() => PRP && PRP.lista && !PRP.lista.length);
+  await t.evaluate(() => cndVistaRitorno()); await t.waitForFunction(() => !document.querySelector("[data-cnd=prpModo]")); prova(D + ": tolto il ruolo, sparisce «Proponi»", !(await t.locator("[class*=prp-]").count())); await cm.close(); await ct.close();
+}
+PROP_SU = false; PROP = [];
 /* ── IMPRONTA=<file>: a `condivisi_pasti` spento ogni schermata e ogni richiesta, scritte in un file. Si lancia due volte, su questa versione e (APP_ROOT) su quella di prima: i due file devono essere uguali ── */
 if (process.env.IMPRONTA) for (const tel of FORME) {
   const passi = []; PASTI_SU = false; ACCESO = true; STATO_PORTA = 0; MAIL = false; rev = 0; versione = 0; chiamate.length = 0;
