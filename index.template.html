@@ -8360,9 +8360,10 @@ function sweepVenueBlobs(tolti){
     var citata=/"venueKey":"([^"]+)"/.exec(localStorage.getItem(LS_KEY)||""); if(citata) keep.push(citata[1]);
     if(venuePersistedKey) keep.push(venuePersistedKey);
     var sig=venueImageBundleSig(); if(sig) keep.push(venueStorageKey(sig));
-    loadVersions().concat(daParteChiavi().map(daParteTesta)).forEach(function(v){ if(v&&typeof v.venueKey==="string") keep.push(v.venueKey); });
+    loadVersions().forEach(function(v){ if(v&&typeof v.venueKey==="string") keep.push(v.venueKey); });
     var all=[]; for(var i=0;i<localStorage.length;i++) all.push(localStorage.key(i));
     var orfani=orphanVenueKeys(all,keep), n=0;
+    orfani=orfani.filter(function(k){ return !daParteTiene(k); });
     orfani.forEach(function(k){ try{ if(tolti) tolti.push([k,localStorage.getItem(k)]); localStorage.removeItem(k); n++; }catch(_e){} });
     return n;
   }catch(e){ return 0; }
@@ -10790,7 +10791,8 @@ function pulisciDatiAccount(ls, ss, diChi){
       try{ p[0].removeItem(k); tolte.push(k); }catch(e){}
     });
   });
-  if(restano.length){ restano.forEach(daParteCopia); sweepVenueBlobs(); }
+  restano.forEach(daParteCopia);
+  piante.forEach(function(k){ if(k && !daParteTiene(k)) try{ localStorage.removeItem(k); }catch(e){} });
   localStorageIdentity=ls; localExpectedRevision="";   /* il documento non c'è più: «vuoto» è la revisione attesa */
   window.__localStorageUnavailable=false; __localSaveWarned=false;
   return tolte;
@@ -10860,7 +10862,12 @@ function daParteSegna(k,campo){ var g=localStorage.getItem(k), t=daParteTesta(k)
 /* true = la copia c'è, riletta. Se c'era già non si riscrive: la sua testa dice se è stata vista */
 function daParteCopia(v){
   var k=daParteChiave(v), c=daParteLeggi(k);
-  return !!(c && c.data===v.data) || daParteScrivi(k,{visto:daParteOra(v.offerto===true?Date.now():0),avvisato:daParteOra(0),date:v.date||0,venueKey:v.venueKey||null},v);
+  return !!(c && c.data===v.data) || daParteScrivi(k,{visto:daParteOra(v.offerto===true?Date.now():0),avvisato:daParteOra(0),sola:daParteOra(0),date:v.date||0,venueKey:v.venueKey||null},v);
+}
+/* la spazzata delle planimetrie: una citata solo da una copia da parte resta, e la copia se lo segna (`sola`): senza di lei qui non ci sarebbe più */
+function daParteTiene(pianta){
+  var ks=daParteChiavi().filter(function(k){ var t=daParteTesta(k); return !!t && t.venueKey===pianta; });
+  ks.forEach(function(k){ daParteSegna(k,"sola"); }); return ks.length>0;
 }
 function daParteLeggi(k){
   try{ var g=localStorage.getItem(k), v=JSON.parse(g.slice(g.indexOf("\n")+1)), t=daParteTesta(k); v.daParte=k; v.visto=+t.visto||0; return v; }catch(e){ return null; }
@@ -46523,10 +46530,10 @@ var VER_KEY='stageplot_versions';
 function loadVersions(){ try{ return JSON.parse(localStorage.getItem(VER_KEY)||'[]'); }catch(e){ return []; } }
 /* BROWSER PIENO: le copie da parte escono PER PRIME, tutte insieme, e non tornano. Basta una scrittura qualunque che non entra (documento, punto, planimetria,
    prova del margine, sessione): da lì il browser è come se non ci fossero mai state e vale il codice di sempre (faiPosto, saveVersion), che di loro non sa
-   niente. L'aggancio sta sul browser e non nelle funzioni: nessuna scrittura lo può saltare. Con loro escono le planimetrie che citavano solo loro. */
+   niente. L'aggancio sta sul browser e non nelle funzioni: nessuna scrittura lo può saltare. Con loro escono le planimetrie rimaste solo per loro (`sola`). */
 function daParteVia(valore){
   var ks=daParteChiavi(); if(!ks.length) return false;
-  var piante=ks.map(function(k){ var t=daParteTesta(k); return String(t&&t.venueKey||""); });
+  var piante=ks.map(daParteTesta).filter(function(t){ return t && +t.sola>0; }).map(function(t){ return String(t.venueKey); });
   ks.forEach(function(k){ localStorage.removeItem(k); });
   var sig=venueImageBundleSig(), citate=[localStorage.getItem(LS_KEY),localStorage.getItem(VER_KEY),valore,venuePersistedKey,sig&&venueStorageKey(sig)].join(" ");
   piante.forEach(function(k){ if(k.indexOf(LS_KEY_VENUE+".")===0 && citate.indexOf(k)<0) localStorage.removeItem(k); });
