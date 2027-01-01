@@ -529,9 +529,10 @@ function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string): Se
   const segnato = (giorno: string, nome: string, senzaData: boolean) => !doppio(nome, giorno) && (giorno !== "" && chiavi.has(giorno + "|" + nome) || senzaData && chiavi.has("|" + nome));
   const altroChi = (t: string, nome: string) => fuoriNome(t, UN_GRUPPO, nome);
   /* «Ugo: senza glutine», «Rossi: celiaco»: un nome senza ora che non è mai una riga della giornata, e che è di battesimo o sta in «Chi» accanto a un altro impegno, è una persona */
-  const conOra = new Set(inPasti.filter((x) => x.ore.size).map((x) => x.nome)), righe = new Set(piano.map(nomeRiga));
-  const convocati = new Set(piano.filter((r) => { const c = piega(String(r.cosa ?? "")); return ALTRO_IMPEGNO.test(c) || CONVOCA.test(c); }).flatMap((r) => String(r.chi ?? "").split(/[,;/+&]|\se\s/).map(nomePasto)));
-  const persona = (n: string) => !conOra.has(n) && !righe.has(n) && !NOMINA_PASTO.test(n) && (BATTESIMO.has(n.split(" ")[0]) || convocati.has(n));
+  const conOra = new Set(inPasti.filter((x) => x.ore.size).map((x) => x.nome)), impegno = (r: Rec) => { const c = piega(String(r.cosa ?? "")); return ALTRO_IMPEGNO.test(c) || CONVOCA.test(c); };
+  const righe = piano.filter((r) => !impegno(r)).map((r) => ` ${piega(String(r.cosa ?? ""))} `).join("|");
+  const convocati = new Set(piano.filter(impegno).flatMap((r) => String(r.chi ?? "").split(/[,;/+&]|\se\s/).map(nomePasto)));
+  const persona = (n: string) => !conOra.has(n) && !righe.includes(` ${n} `) && !NOMINA_PASTO.test(n) && (BATTESIMO.has(n.split(" ")[0]) || convocati.has(n));
   const nomi = new Set(inPasti.map((x) => x.nome).filter((n) => !nonUnPasto(n) && !persona(n))), insoliti = [...nomi].filter((n) => !NOMINA_PASTO.test(n));
   /* «Cena» all'ora che nei Pasti è di «Cena orchestra», non segnata: è quella */
   const oraDiUnAltro = (nome: string, ora: string) => inPasti.some((x) => x.nome.startsWith(nome + " ") && !segnatiNomi.has(x.nome) && x.ore.has(ora)) && !inPasti.some((x) => x.nome === nome && x.ore.has(ora));
@@ -558,7 +559,7 @@ function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string): Se
     },
     altro: (t, nome) => altroChi(t, nome) || oreIn(t).size > 1 || fuoriNome(t, OCCASIONE, nome) || [...nomi].some((n) => n !== nome && ` ${piega(t)} `.includes(` ${n} `) && !` ${nome} `.includes(` ${n} `)),
     pasto: (x) => { const t = ` ${piega(String(x ?? ""))} `; return [...nomi].some((n) => t.includes(` ${n} `)) && !ALTRO_IMPEGNO.test(t); },
-    ora: (r) => !ALTRO_IMPEGNO.test(piega(String(r.cosa ?? ""))) && inPasti.some((x) => x.nome && x.ore.has(String(r.ora || r.ord || "")) && (x.nome === nomeRiga(r) || x.nome === nomePasto(r.chi))),
+    ora: (r) => !ALTRO_IMPEGNO.test(piega(String(r.cosa ?? ""))) && inPasti.some((x) => x.nome && x.ore.has(String(r.ora || r.ord || "")) && ` ${piega(`${r.cosa ?? ""} ${r.chi ?? ""}`)} `.includes(` ${x.nome} `)),
     nomina: (x) => { const t = ` ${piega(String(x ?? ""))} `; return insoliti.some((n) => t.includes(` ${n} `)); },
   };
 }

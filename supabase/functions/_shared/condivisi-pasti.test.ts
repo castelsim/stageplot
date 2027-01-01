@@ -479,6 +479,11 @@ Deno.test("un pasto dal nome insolito resta un pasto anche accanto a un altro im
     ["Margherita: in Malga", riga("14:10", "Margherita", "", "Malga")],
     ["Staff: 13:00, Malga", riga("13:00", "Pausa", "Staff", "Malga")],
     ["Staff: 13:00, Malga", riga("13:00", "Staff", "", "Malga")],
+    ["Ristoro: in Malga", riga("10:00", "Scarico", "Ristoro", "Retro"), riga("14:00", "Ristoro", "Band", "Malga")],
+    ["Ristoro: in Malga", riga("10:00", "Scarico", "Ristoro", "Retro"), riga("14:00", "Ristoro in Malga", "", "Malga")],
+    ["Margherita: in Malga", riga("14:10", "Margherita", "Band", "Malga")],
+    ["Staff: 13:00, Malga", riga("13:00", "Pausa", "Staff, Solisti", "Malga")],
+    ["Staff: 13:00, Malga", riga("13:00", "Riposo staff", "", "Malga")],
   ]) senza(vede(CENA, { pasti: "Cena: 18:30, Lanterna\n" + pasti, convocazioni: orari(...righe), logistica: pasti.startsWith("Ristoro") ? LOG : "" }), "malga");
   /* ma alla stessa ora il montaggio dello staff è un montaggio */
   assertEquals(cose(vede(CENA, { pasti: "Staff: 13:00, Malga", convocazioni: orari(riga("13:00", "Montaggio", "Staff", "Palco")) })), ["Montaggio"]);
