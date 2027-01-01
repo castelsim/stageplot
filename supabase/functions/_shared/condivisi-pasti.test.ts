@@ -586,6 +586,31 @@ Deno.test("cibo accanto a un impegno, non scritto nei Pasti: resta solo l'ora, q
   senza(r, "cooking", "focaccia", "faro");
 });
 
+Deno.test("un impegno certo alla stessa ora e in un posto dal nome comune resta: si copre solo dov'è; un intervallo no", () => {
+  for (const [pasto, ora, cosa, dove] of [["Pranzo tecnici: 13:00, sala prove", "13:00", "Prove archi", "Sala grande"], ["Aperitivo sponsor: 20:00, bar del teatro", "20:00", "Apertura porte", "Teatro"],
+    ["Pranzo coro: 13:00, nei camerini", "13:00", "Trucco e parrucco", "Camerini"], ["Pranzo: 13:00, Girasole, via Mazzini 4", "13:00", "Scarico", "Via Verdi 2"], ["Pranzo solisti: 13:00, hotel Aurora", "13:00", "Transfer", "Hotel Miramonti"],
+    ["Buffet sponsor: 21:00, foyer del teatro", "21:00", "Concerto", "Teatro"]]) {
+    const o = lista(fuori(pasto, [riga(ora, cosa, "", dove)]).orari).find((x) => x.ora === ora)!;
+    assertEquals([o?.cosa, o?.dove === dove], [cosa, false], pasto);
+  }
+  for (const cosa of ["Intervallo", "Pausa", "Break band"]) assertEquals(lista(fuori("Pranzo: 13:00, nei camerini", [riga("13:00", cosa, "", "Camerini")]).orari).filter((x) => x.ora === "13:00"), [], cosa);
+  senza(fuori("Pranzo: 13:00, mensa Girasole", [riga("13:00", "Ritrovo", "", "Mensa Girasole")]), "girasole", "mensa");
+});
+
+Deno.test("l'ora di un pasto scritta «13-14» o «13,30» vale come un'ora; autisti, facchini e famiglie mangiano per conto loro; le scritte del palco non dicono ora e posto", () => {
+  for (const [pasto, nota] of [["Pranzo: 13-14, Girasole", "stop alle 13"], ["Pranzo ore 13,30: Girasole", "stop alle 13.30"], ["Pranzo: 13,30", "stop alle 13:30"]]) {
+    const r = fuori(pasto, [riga("10:00", "Prove", "", "Palco", nota)]); assertEquals(lista(r.orari).find((x) => x.ora === "10:00")?.cosa, "Prove"); senza(r, "stop alle 13");
+  }
+  assertEquals(lista(fuori("Pranzo: 12-14 persone", [riga("10:00", "Prove", "", "Palco", "stop alle 12")]).orari).find((x) => x.ora === "10:00")?.nota, "stop alle 12", "un numero di persone non è un'ora");
+  for (const chi of ["autisti in hotel", "facchini al bar", "volontari a casa", "le famiglie da Gina"]) senza(vede(CENA, { pasti: "Cena: 19:00, Lanterna, " + chi }), chi);
+  const palco = (label: string) => {
+    const d = dati(CENA, { pasti: "Pranzo: 13:00, Girasole\nCena: 18:30, Lanterna" }), doc = structuredClone(d.documento) as { variants: { state: Rec }[] };
+    for (const v of doc.variants) v.state.zones = [{ label }, { label: "Regia" }];
+    const t = JSON.stringify((rispostaCollaboratore({ ...d, documento: doc }, "s") as Rec).palco); assert(t.includes("Regia")); return t;
+  };
+  assert(!palco("Ore 13 Girasole").includes("Girasole")); assert(!palco("alle 13 tutti qui").includes("alle 13")); assert(palco("DI 13 Girasole").includes("DI 13"), "senza un'ora resta");
+});
+
 Deno.test("prova casuale: nomi insoliti, date in mezzo, colonne in un altro ordine; del pasto non suo non esce niente", () => {
   let seme = 20270101;
   const caso = () => { seme = (seme + 0x6D2B79F5) | 0; let t = Math.imul(seme ^ (seme >>> 15), 1 | seme); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

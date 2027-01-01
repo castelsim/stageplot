@@ -3222,6 +3222,8 @@
   "cnd.pastoTutti1": "{chi} sees all meals.",
   "cnd.pastoTuttiN": "{chi} see all meals.",
   "cnd.pastoDoppio": "Two meals have this name on the same day: guests set to “Where marked” don’t see them. Change one name.",
+  "cnd.pastoGiorno": "The day is written in words, or twice: guests set to “Where marked” don’t see this meal. Write it once, like this: 17/01.",
+  "cnd.pastoSparito": "This meal is gone: reopen the sheet.",
   "cnd.pastoSalvaPrima": "Save the meal first, then choose who sees it.",
   "cnd.pastoTroppi": "Too many meals marked for this person.",
   "cnd.pastoRiscegli": "The meal has a new name: choose again who sees it.",

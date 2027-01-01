@@ -15,30 +15,52 @@ function pastoChiaveRiga(cosa, chi){
   var n=pastoChiave(cosa), c=pastoChiave(chi);
   return c && !/^(tutti|tutte|all|everyone|\d+( (persone|pax|coperti))?)$/.test(c) && !c.split(" ").every(function(w){ return (" "+n+" ").indexOf(" "+w+" ")>=0; }) ? pastoChiave(cosa+" "+chi) : n;
 }
-/* tutti i pasti scritti nella scheda, da Pasti e da Orari: {sez, n, nome, giorno}. Negli Orari è un pasto ciò che comincia con un pasto o si chiama come una voce di Pasti */
-function pastiScritti(sezioni){
+/* il giorno di una riga, «gg/mm»: "" non detto, "?" scritto in un modo che condiviso-leggi non sa a chi dare («domenica», «17 gennaio», due date): là quel pasto resta coperto.
+   Il giorno della settimana del concerto non dice niente di nuovo. Una data dopo «confermato» o dentro un indirizzo non è il giorno del pasto */
+var PASTO_SETTIMANA=["domenica|dom","lunedi|lun","martedi|mar","mercoledi|mer","giovedi|gio","venerdi|ven","sabato|sab"];
+function pastoGiorno(t, iso){
+  t=String(t||"").replace(/\b(chiest|richiest|confermat|prenotat|sentit|aggiornat|chiamat)[oaie]\s+(il\s+)?\d{1,2}\/\d{1,2}(\/\d{2,4})?/gi," ").replace(/\b(via|viale|piazza|piazzale|corso|largo|vicolo)\s+[^,;|\d]{2,40}?,?\s*\d{1,4}\/[a-z1-9](?![a-z\d])/gi," ");
+  var date={}, n=0, re=/(^|\D)(\d{1,2})\/(\d{1,2})(\/\d{2,4})?(?!\d)/g, m, g="";
+  while((m=re.exec(t))){ g=pianoDue(+m[2])+"/"+pianoDue(+m[3]); if(!date[g]){ date[g]=1; n++; } }
+  var resto=pastoPiega(t.replace(/\d{1,2}\/\d{1,2}(\/\d{2,4})?/g," ")), oggi=iso?PASTO_SETTIMANA[new Date(iso+"T00:00:00Z").getUTCDay()]:"";
+  if(oggi) resto=resto.replace(new RegExp("\\b("+oggi+")\\b","g")," ");
+  return n>1 || new RegExp("\\b("+PASTO_SETTIMANA.join("|")+"|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|domani|dopodomani|ieri|(mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow)\\b|\\b\\d{1,2} (gen|feb|apr|mag|giu|lug|ago|ott|nov|dic)\\b").test(resto) ? "?" : g;
+}
+function pastoPiega(t){ return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim(); }
+/* la data del concerto, «aaaa-mm-gg» o "": la stessa che legge condiviso-leggi */
+function pastiData(sezioni, id){
+  var info=(sezioni||[]).filter(function(z){ return z.sezione==="info"; })[0], ev=""; try{ if(window.__cloud.currentId()===id) ev=state.evDate||""; }catch(x){}
+  return pianoData(info?info.testo:"", ev);
+}
+/* tutti i pasti scritti nella scheda, da Pasti e da Orari: {sez, n, nome, giorno}. Negli Orari è un pasto ciò che comincia con un pasto o si chiama come una voce di Pasti.
+   Gemella di `cnd_pasti_scritti` (0169), che fa cadere i segni dei pasti che non ci sono più */
+function pastiScritti(sezioni, iso){
   var m=pianoModello(sezioni, {}), out=[], nomi={}, comincia=new RegExp("^"+PIANO_PASTI.source);
   m.pasti.forEach(function(v){
     var k=pastoChiave(v.etichetta); if(!v.etichetta || PASTI_NON[k]) return;
-    var g=/(\d{1,2})\/(\d{1,2})/.exec(v.etichetta); nomi[k]=1; out.push({sez:"pasti", n:v.n, nome:k, giorno:g?pianoDue(+g[1])+"/"+pianoDue(+g[2]):""});
+    nomi[k]=1; out.push({sez:"pasti", n:v.n, nome:k, giorno:pastoGiorno(v.etichetta+": "+v.testo, iso)});
   });
   m.giornata.forEach(function(r){
     var k=pastoChiaveRiga(r.cosa, r.chi); if(!k || !(comincia.test(pastoChiave(r.cosa)) || nomi[k])) return;
-    out.push({sez:"convocazioni", n:r.n, nome:k, giorno:r.giorno||""});
+    var g=pastoGiorno([r.quando, r.cosa, r.chi, r.dove, r.appunto].concat(r.extra||[]).join(" | "), iso);
+    out.push({sez:"convocazioni", n:r.n, nome:k, giorno:g && r.giorno && g!==r.giorno ? "?" : g||r.giorno||""});
   });
   return out;
 }
-/* il pasto del foglio aperto: i segni da mettere (la riga e la sua gemella, ognuna col suo giorno) e se un altro si chiama uguale. null = questa riga non è un pasto */
-function pastoDelFoglio(sezioni, e){
+/* il pasto del foglio aperto, nel suo giorno: un pasto senza giorno è di quello del concerto. Lo stesso nome in un altro giorno è un altro pasto.
+   `segni` = che cosa si manda toccando un nome: senza giorno finché basta, con la data quando serve a distinguere. `vale(x)` = quel segno accende questo pasto. null = la riga non è un pasto */
+function pastoDelFoglio(sezioni, e, iso){
   if(!e || e.persa) return null;
-  var tutti=pastiScritti(sezioni), mio=tutti.filter(function(p){ return p.sez===e.sez && p.n===e.n; })[0]; if(!mio) return null;
-  var uguali=tutti.filter(function(p){ return p.nome===mio.nome && (p.giorno===mio.giorno || !p.giorno || !mio.giorno); }), visti={}, segni=[];
-  uguali.forEach(function(p){ if(!visti[p.giorno]){ visti[p.giorno]=1; segni.push({nome:p.nome, giorno:p.giorno||null}); } });
-  return {nome:mio.nome, segni:segni.slice(0,4), doppio:uguali.filter(function(p){ return p.sez==="pasti"; }).length>1 || uguali.filter(function(p){ return p.sez!=="pasti"; }).length>1};
+  var casa=iso?iso.slice(8,10)+"/"+iso.slice(5,7):"", vero=function(g){ return g||casa; };
+  var tutti=pastiScritti(sezioni, iso), mio=tutti.filter(function(p){ return p.sez===e.sez && p.n===e.n; })[0]; if(!mio) return null;
+  var omonimi=tutti.filter(function(p){ return p.nome===mio.nome; }), uguali=omonimi.filter(function(p){ return vero(p.giorno)===vero(mio.giorno) || p.giorno==="?"; });
+  var g=vero(mio.giorno), datato=omonimi.some(function(p){ return p.sez==="pasti" && p.giorno && p.giorno===casa; }), segno=g!==casa ? g : datato || omonimi.length>uguali.length ? casa||null : null;
+  return {nome:mio.nome, segni:mio.giorno==="?" ? [] : [{nome:mio.nome, giorno:segno}], incerto:mio.giorno==="?", vale:function(x){ return x.nome===mio.nome && (x.giorno ? x.giorno===g : g===casa && !datato); },
+    doppio:uguali.filter(function(p){ return p.sez==="pasti"; }).length>1 || uguali.filter(function(p){ return p.sez!=="pasti"; }).length>1};
 }
-function pastoSegnato(c, segni){ return segni.length>0 && segni.every(function(s){ return (c.pasti_segnati||[]).some(function(x){ return x.nome===s.nome && (x.giorno||null)===(s.giorno||null); }); }); }
+function pastoSegnato(c, p){ return !p.doppio && (c.pasti_segnati||[]).some(p.vale); }
 function pastoPosizione(c){ return (c.parti||[]).indexOf("pasti")<0 ? "no" : c.pasti_solo ? "solo" : "tutti"; }
-function pastoVede(c, segni){ var p=pastoPosizione(c); return p==="tutti" || p==="solo" && pastoSegnato(c, segni); }
+function pastoVede(c, p){ var q=pastoPosizione(c); return q==="tutti" || q==="solo" && pastoSegnato(c, p); }
 /* il nome da mettere sul bottone: il primo, o per intero se due persone si chiamano uguale */
 function pastoNomi(lista, rubrica){
   var intero=function(c){ var r=(rubrica||[]).filter(function(x){ return x.email===c.email; })[0]; return (r&&r.nome)||c.nome||cndNomeDaEmail(c.email)||c.email; }, corto=function(c){ return cndPrimoNome(intero(c)); };
@@ -55,14 +77,14 @@ function pastoFrase(si, no){
 }
 function pastoChiHtml(s, e, salva){
   var D=PASTI_CHI; if(!pastiChiAttivi() || !D || !s || D.id!==s.id || !D.lista || !D.lista.length) return "";
-  var p=pastoDelFoglio(s.sezioni, e); if(!p) return "";
+  var p=pastoDelFoglio(s.sezioni, e, pastiData(s.sezioni, s.id)); if(!p) return ""; var fermo=p.doppio||p.incerto;
   var nomi=pastoNomi(D.lista, D.rubrica), si=[], no=[], tutti=[], tasti="";
   D.lista.forEach(function(c, i){
     if(pastoPosizione(c)==="tutti"){ tutti.push(nomi[i]); return; }
-    var v=!p.doppio && pastoVede(c, p.segni); (v?si:no).push(nomi[i]);
-    tasti+='<button type="button" data-sc="po-vede" data-v="'+schedaEsc(c.id)+'" aria-pressed="'+v+'"'+(salva||D.busy||p.doppio?" disabled":"")+'>'+schedaEsc(nomi[i])+'</button>';
+    var v=pastoVede(c, p); (v?si:no).push(nomi[i]);
+    tasti+='<button type="button" data-sc="po-vede" data-v="'+schedaEsc(c.id)+'" aria-pressed="'+v+'"'+(salva||D.busy||fermo?" disabled":"")+'>'+schedaEsc(nomi[i])+'</button>';
   });
-  var sotto=p.doppio ? uiT("cnd.pastoDoppio") : tasti ? pastoFrase(si, no) : "", allarme=p.doppio || !si.length;
+  var sotto=p.incerto ? uiT("cnd.pastoGiorno") : p.doppio ? uiT("cnd.pastoDoppio") : tasti ? pastoFrase(si, no) : "", allarme=fermo || !si.length;
   return '<div class="pg-chi" id="pgChi" role="group" aria-label="'+schedaEsc(uiT("cnd.pastoChi"))+'"><span>'+schedaEsc(uiT("cnd.pastoChi"))+'</span>'+(tasti?'<div>'+tasti+'</div>':"")+
     (sotto?'<p class="'+(allarme?"am":"")+'" role="status">'+schedaEsc(sotto)+'</p>':"")+(tutti.length?'<p>'+schedaEsc(tutti.length>1 ? uiT("cnd.pastoTuttiN",{chi:pastoElenco(tutti)}) : uiT("cnd.pastoTutti1",{chi:tutti[0]}))+'</p>':"")+
     (D.msg?'<p class="am" role="alert">'+schedaEsc(D.msg)+'</p>':"")+'</div>';
@@ -76,10 +98,10 @@ function pastoChiAggiorna(){
 }
 /* aprendo un pasto: chi è invitato, adesso. Intanto si vede ciò che si sapeva */
 function pastoChiLeggi(s, e){
-  var C=window.__cloud; if(!pastiChiAttivi() || !s || s.offline || !C || !C.condivisi || !pastoDelFoglio(s.sezioni, e)) return;
-  var D=PASTI_CHI && PASTI_CHI.id===s.id && PASTI_CHI.uid===CND.uid ? PASTI_CHI : (PASTI_CHI={id:s.id, uid:CND.uid, lista:null, rubrica:null, msg:"", busy:null}); D.msg="";
+  var C=window.__cloud; if(!pastiChiAttivi() || !s || s.offline || !C || !C.condivisi || !pastoDelFoglio(s.sezioni, e, pastiData(s.sezioni, s.id))) return;
+  var D=PASTI_CHI && PASTI_CHI.id===s.id && PASTI_CHI.uid===CND.uid ? PASTI_CHI : (PASTI_CHI={id:s.id, uid:CND.uid, lista:null, rubrica:null, msg:"", busy:null, tocchi:0}), tocchi=D.tocchi; D.msg="";
   C.condivisi.rpc("cnd_chi",{p_progetto:s.id},function(d){
-    if(PASTI_CHI!==D || D.busy) return;
+    if(PASTI_CHI!==D || D.busy || D.tocchi!==tocchi) return;   /* chiesta prima di un tocco: direbbe com'era */
     if(d && d.ok===true) D.lista=(d.condivisi||[]).filter(function(c){ return c.stato==="attivo"||c.stato==="invitato"; }).reverse();   /* il primo invitato per primo: i nomi non cambiano posto */
     if(SC===s) pastoChiAggiorna();
   });
@@ -89,12 +111,12 @@ function pastoCampiNome(c){ return [c.cosa, c.etichetta, c.chi, c.giorno].map(fu
 /* il tocco vale subito, non aspetta «Salva»: cambia chi vede, non il testo della scheda */
 function pastoChiTocca(id){
   var s=SC, e=s&&s.ed, D=PASTI_CHI, C=window.__cloud; if(!e || !D || D.busy || s.salvando || D.id!==s.id || !pastiChiAttivi()) return;
-  var c=(D.lista||[]).filter(function(x){ return x.id===id; })[0], p=pastoDelFoglio(s.sezioni, e); if(!c || !p || p.doppio) return;
+  var c=(D.lista||[]).filter(function(x){ return x.id===id; })[0], p=pastoDelFoglio(s.sezioni, e, pastiData(s.sezioni, s.id)); if(!c || !p || p.doppio || p.incerto) return;
   if(pastoCampiNome(e.campi)!==pastoCampiNome(e.campi0)){ D.msg=uiT("cnd.pastoSalvaPrima"); pastoChiAggiorna(); return; }   /* il nome è il segno: prima si salva quello nuovo */
-  var vede=!pastoVede(c, p.segni); D.busy=id; D.msg=""; pastoChiAggiorna();
+  var vede=!pastoVede(c, p); D.busy=id; D.tocchi++; D.msg=""; pastoChiAggiorna();
   C.condivisi.rpc("cnd_pasto_tocca",{p_invito:id, p_pasti:p.segni, p_vede:vede},function(d){
     if(PASTI_CHI!==D) return; D.busy=null;
-    if(d && d.ok===true) pastoScrivi(c, d.segnati||[]); else D.msg=d && d.errore==="troppi" ? uiT("cnd.pastoTroppi") : cndErrore(d&&d.errore);
+    if(d && d.ok===true) pastoScrivi(c, d.segnati||[]); else D.msg=d && d.errore==="troppi" ? uiT("cnd.pastoTroppi") : d && d.errore==="pasto_sparito" ? uiT("cnd.pastoSparito") : cndErrore(d&&d.errore);
     if(SC===s) pastoChiAggiorna();
     if(!d || d.ok!==true) return pastoRileggi(D, s);
   });
@@ -102,25 +124,30 @@ function pastoChiTocca(id){
 function pastoScrivi(c, segnati){ c.pasti_segnati=segnati; c.pasti_solo=true; if(c.parti.indexOf("pasti")<0) c.parti=cndPartiOrdina(c.parti.concat("pasti")); }
 /* dopo un no si riparte da ciò che dice il server: un nome acceso a schermo e spento di là sarebbe peggio */
 function pastoRileggi(D, s){
-  window.__cloud.condivisi.rpc("cnd_chi",{p_progetto:D.id},function(d){
-    if(PASTI_CHI!==D || !d || d.ok!==true) return;
+  var tocchi=D.tocchi; window.__cloud.condivisi.rpc("cnd_chi",{p_progetto:D.id},function(d){
+    if(PASTI_CHI!==D || D.tocchi!==tocchi || !d || d.ok!==true) return;
     D.lista=(d.condivisi||[]).filter(function(c){ return c.stato==="attivo"||c.stato==="invitato"; }).reverse(); if(SC===s) pastoChiAggiorna();
   });
 }
 /* ── un pasto che cambia nome: per il server è un altro pasto, e il segno di prima cade. Chi lo vedeva lo vede ancora ── */
 function pastoPrimaDiSalvare(s, e){
-  var D=PASTI_CHI, p; e.vedevano=null; if(!pastiChiAttivi() || !D || D.id!==s.id || !D.lista || pastoCampiNome(e.campi)===pastoCampiNome(e.campi0) || !(p=pastoDelFoglio(s.sezioni, e)) || p.doppio) return;
-  var ids=D.lista.filter(function(c){ return pastoPosizione(c)==="solo" && pastoSegnato(c, p.segni); }).map(function(c){ return c.id; }); if(ids.length) e.vedevano={nome:p.nome, ids:ids};
+  var D=PASTI_CHI, p; e.vedevano=null; if(!pastiChiAttivi() || !D || D.id!==s.id || !D.lista || pastoCampiNome(e.campi)===pastoCampiNome(e.campi0) || !(p=pastoDelFoglio(s.sezioni, e, pastiData(s.sezioni, s.id))) || p.doppio) return;
+  e.vedevano=p;
 }
 function pastoDopoSalvato(s, e){
-  var v=e && e.vedevano, D=PASTI_CHI; if(!v || !D || D.id!==s.id) return; e.vedevano=null;
-  var nome=e.sez==="pasti" && !e.campi.cosa ? pastoChiave(e.campi.etichetta) : pastoChiaveRiga(e.campi.cosa, e.sez==="pasti" ? "" : e.campi.chi);
-  var uguali=pastiScritti(s.sezioni).filter(function(p){ return p.nome===nome && p.sez===e.sez; }), p=uguali.length===1 ? pastoDelFoglio(s.sezioni, {sez:e.sez, n:uguali[0].n}) : null;
-  if(!nome || nome===v.nome && p) return;
-  if(!p || p.doppio){ schedaAvviso(uiT("cnd.pastoRiscegli")); return; }
-  var male=false, resta=v.ids.length;
-  v.ids.forEach(function(id){ window.__cloud.condivisi.rpc("cnd_pasto_tocca",{p_invito:id, p_pasti:p.segni, p_vede:true},function(d){
-    if(!d || d.ok!==true) male=true; if(--resta===0 && male) schedaAvviso(uiT("cnd.pastoRiscegli"));
+  var v=e && e.vedevano, D=PASTI_CHI; if(!v || !D || D.id!==s.id) return;
+  if(D.busy){ setTimeout(function(){ pastoDopoSalvato(s, e); }, 120); return; }   /* un tocco è ancora in volo: chi lo vedeva si sa solo dopo */
+  e.vedevano=null; var lista=D.lista.filter(function(c){ return pastoPosizione(c)==="solo" && pastoSegnato(c, v); }); if(!lista.length) return;
+  var nome=e.sez==="pasti" && !e.campi.cosa ? pastoChiave(e.campi.etichetta) : pastoChiaveRiga(e.campi.cosa, e.sez==="pasti" ? "" : e.campi.chi), iso=pastiData(s.sezioni, s.id);
+  var uguali=pastiScritti(s.sezioni, iso).filter(function(p){ return p.nome===nome && p.sez===e.sez; }), p=null;
+  /* la riga salvata: la stessa di prima se c'è ancora, se no l'unica con quel nome */
+  if(nome) p=pastoDelFoglio(s.sezioni, {sez:e.sez, n:uguali.length===1 ? uguali[0].n : e.n}, iso);
+  if(!nome) return;
+  if(!p || p.nome!==nome || p.doppio || p.incerto){ schedaAvviso(uiT("cnd.pastoRiscegli")); return; }
+  lista=lista.filter(function(c){ return nome!==v.nome || !pastoSegnato(c, p); });   /* stesso nome, stesso giorno: il segno di prima vale ancora */
+  var male=false, resta=lista.length; D.tocchi++;
+  lista.forEach(function(c){ window.__cloud.condivisi.rpc("cnd_pasto_tocca",{p_invito:c.id, p_pasti:p.segni, p_vede:true},function(d){
+    if(d && d.ok===true) pastoScrivi(c, d.segnati||[]); else male=true; if(--resta===0 && male) schedaAvviso(uiT("cnd.pastoRiscegli"));
   }); });
 }
 
