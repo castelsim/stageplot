@@ -1,5 +1,5 @@
 /* Mutazioni del filtro e della porta della condivisione: ognuna toglie UNA difesa dal codice della funzione e le prove Deno devono diventare ROSSE.
-   Prima, le prove sul codice vero devono essere verdi. Uso: node supabase/tests/condivisi/mutazioni-filtro.mjs [nome | inizio*]   (serve deno; circa un minuto) */
+   Prima, le prove sul codice vero devono essere verdi. Uso: node supabase/tests/condivisi/mutazioni-filtro.mjs [nome | inizio*]   (serve deno). PARTE=k/n ne fa una su n: la CI le divide */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -221,7 +221,7 @@ const prova = (d) => new Promise((ok) => { const c = spawn("deno", ["test", "--n
   let t = ""; c.stdout.on("data", (x) => t += x); c.stderr.on("data", (x) => t += x); c.on("close", (codice) => ok({ codice, t })); });
 const base = await prova(albero("base"));
 if (base.codice) { console.log("base ROSSA: le mutazioni non dicono niente\n" + base.t.slice(-600)); process.exit(1); }
-let viste = 0, tot = 0; const coda = M.filter((m) => !solo || (solo.endsWith("*") ? m[0].startsWith(solo.slice(0, -1)) : m[0] === solo));
+let viste = 0, tot = 0; const [parte, parti] = (process.env.PARTE ?? "0/1").split("/").map(Number), coda = M.filter((m, i) => i % parti === parte).filter((m) => !solo || (solo.endsWith("*") ? m[0].startsWith(solo.slice(0, -1)) : m[0] === solo));
 async function operaio() {
   for (let m; (m = coda.shift());) {
     const [nome, f, a, b] = m, d = albero(nome), p = join(d, "supabase/functions/_shared", f), s = readFileSync(p, "utf8"); tot++;
