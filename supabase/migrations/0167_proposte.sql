@@ -11,7 +11,7 @@
 -- SPEGNERE (niente più proposte; quelle in attesa restano):  update public.mcp_impostazioni set valore = 0 where chiave = 'condivisi_proposte';
 -- Ritorno completo (perde le proposte, non la scheda): togliere la funzione `proposte`, poi (provato in supabase/tests/proposte/banco.sh):
 --   RITORNO: drop trigger if exists prp_condiviso_cambia on public.stageplot_condivisi;
---   RITORNO: drop function public.prp_attivo_per(uuid), public.prp_errore(uuid, uuid), public.prp_condiviso_cambia(), public.prp_chiudi_gemelle(uuid), public.prp_chi_riga(jsonb), public.prp_contesto(uuid, uuid), public.prp_registra(uuid, uuid, uuid, text, jsonb), public.prp_scheda(uuid, uuid), public.prp_applica(uuid, uuid, jsonb, integer, jsonb), public.prp_mie(uuid, uuid), public.prp_ritira(uuid, uuid), public.prp_elenco(uuid), public.prp_prendi(uuid), public.prp_segna(uuid, text, text), public.prp_annulla(uuid), public.prp_interruttore(uuid, boolean);
+--   RITORNO: drop function public.prp_attivo_per(uuid), public.prp_errore(uuid, uuid), public.prp_condiviso_cambia(), public.prp_chiudi_gemelle(uuid), public.prp_chi_riga(jsonb), public.prp_contesto(uuid, uuid), public.prp_registra(uuid, uuid, uuid, text, jsonb), public.prp_scheda(uuid, uuid), public.prp_applica(uuid, uuid, jsonb, integer, jsonb), public.prp_mie(uuid, uuid), public.prp_ritira(uuid, uuid), public.prp_elenco(uuid), public.prp_prendi(uuid), public.prp_segna(uuid, text, text), public.prp_annulla(uuid), public.prp_interruttore(uuid, boolean), public.account_cancella_passo_proposte(uuid, text), public.account_cancella_scarico_proposte(uuid);
 --   RITORNO: drop table public.stageplot_proposte;
 --   RITORNO: alter table public.stageplot_condivisi drop column auto_accetta;
 --   RITORNO: delete from public.mcp_impostazioni where chiave = 'condivisi_proposte';
@@ -366,9 +366,32 @@ begin
   return jsonb_build_object('ok', true, 'acceso', p_acceso);
 end $$;
 
+-- ═══════════════════════════════════════════════ 4 bis. cancellazione dell'account (la 0165 trova queste due dal nome)
+-- ciò che chi se ne va aveva scritto a un proprietario: le richieste mai entrate spariscono; di quelle entrate nel concerto resta la riga, perché il proprietario la deve
+-- ancora poter annullare, senza messaggio (chi le ha mandate lo toglie già l'invito). Una richiesta che il proprietario sta accettando in questo istante la chiude il trigger
+create or replace function public.account_cancella_passo_proposte(p_uid uuid, p_email text)
+returns void language sql volatile security definer set search_path = '' as $$
+  delete from public.stageplot_proposte x using public.stageplot_condivisi c where c.id = x.condiviso_id and c.user_id = p_uid
+     and x.stato not in ('accettata', 'entrata', 'annullata') and (x.presa_il is null or x.presa_il < now() - interval '30 seconds');
+  update public.stageplot_proposte x set messaggio = null from public.stageplot_condivisi c where c.id = x.condiviso_id and c.user_id = p_uid and x.messaggio is not null
+$$;
+-- di ogni proposta ciò che ha scritto la persona; il resto (nome della riga, valore di prima, esito) solo dove e come lo vede ancora oggi, cioè con le regole di `prp_mie`
+create or replace function public.account_cancella_scarico_proposte(p_uid uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  with mie as (
+    select x.* from public.stageplot_proposte x join public.stageplot_condivisi c on c.id = x.condiviso_id where c.user_id = p_uid
+  ), viste as (
+    select e.v, e.v ->> 'id' as id from (select distinct m.project_id from mie m) d
+      cross join lateral jsonb_array_elements(coalesce(public.prp_mie(p_uid, d.project_id) -> 'proposte', '[]'::jsonb)) e(v)
+  )
+  select jsonb_build_object('stageplot_proposte', coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', m.id, 'concerto', m.project_id, 'creata_il', m.creata_il,
+           'campi', to_jsonb(m.campi), 'voluto', m.voluto, 'messaggio', m.messaggio)) || coalesce(v.v, '{}'::jsonb) order by m.creata_il, m.id), '[]'::jsonb))
+    from mie m left join viste v on v.id = m.id::text
+$$;
+
 -- ═══════════════════════════════════════════════ 5. permessi
 do $r$ declare f record; begin
-  for f in select p.oid::regprocedure as firma, p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'prp\_%' loop
+  for f in select p.oid::regprocedure as firma, p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'prp\_%' or p.proname in ('account_cancella_passo_proposte', 'account_cancella_scarico_proposte')) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.firma);
     if f.proname in ('prp_elenco', 'prp_prendi', 'prp_segna', 'prp_annulla', 'prp_interruttore') then execute format('grant execute on function %s to authenticated', f.firma);
     elsif f.proname in ('prp_contesto', 'prp_registra', 'prp_scheda', 'prp_applica', 'prp_mie', 'prp_ritira') then execute format('grant execute on function %s to service_role', f.firma); end if;

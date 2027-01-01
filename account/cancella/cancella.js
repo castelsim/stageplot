@@ -124,7 +124,7 @@
   var LEGGIMI = "I tuoi lavori di stageplot.it\n\n" +
     "progetti/  un file per progetto: si riapre dall'editor di stageplot.it (serve un accesso).\n" +
     "schede/    orari, organico, scaletta, note e logistica di ogni progetto.\n" +
-    "account.json  rubrica, collaboratori salvati, inventario, programmi di sala, spettacoli.\n\n" +
+    "account.json  rubrica, collaboratori salvati, proposte mandate, inventario, programmi di sala, spettacoli.\n\n" +
     "Non ci sono: immagini caricate, locandine, profilo da musicista e curriculum, prenotazioni. Se ti servono, prendili prima.\n" +
     "I PDF si fanno dall'editor: se ti servono, esportali prima di cancellare l'account.\n";
 

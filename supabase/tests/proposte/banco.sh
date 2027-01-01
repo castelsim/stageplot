@@ -37,6 +37,6 @@ P < tests.sql
 [ -n "${SOLO_SQL:-}" ] || deno test --no-lock --allow-read="$(cd ../../.. && pwd)" --allow-run=docker --allow-env=N ${AL_PRIMO_ROSSO:+--fail-fast} prova.ts
 # RITORNO INDIETRO, com'è scritto in testa alla migrazione
 sed -n 's/^--   RITORNO: \(.*;\)$/\1/p' "$G" | P
-echo "do \$t\$ begin assert (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname like 'prp\\_%') = 0, 'ritorno: restano funzioni';
+echo "do \$t\$ begin assert (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^(prp|account_cancella)_') = 0, 'ritorno: restano funzioni';
   assert to_regclass('public.stageplot_proposte') is null, 'ritorno: resta la tabella'; end \$t\$;" | P
 echo "PROPOSTE_SQL_OK"

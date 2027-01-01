@@ -80,3 +80,50 @@ begin
   delete from public.stageplot_projects where id = p;
   perform t.ok(not exists (select 1 from public.stageplot_proposte), 'col progetto cancellato restano proposte');
 end $$;
+
+-- cancellazione dell'account (0165): ciò che ha scritto chi se ne va. Un concerto dove vede ancora, uno da cui è stato tolto, uno di cui non vede più gli orari
+do $$
+declare tit uuid := gen_random_uuid(); col uuid := gen_random_uuid(); altro uuid := gen_random_uuid(); p uuid[] := array[gen_random_uuid(), gen_random_uuid(), gen_random_uuid()]; c uuid[] := '{}'; ca uuid; k uuid; i integer; s text; r jsonb; v jsonb; f text;
+begin
+  update public.mcp_impostazioni set valore = 1 where chiave in ('condivisi', 'condivisi_proposte');
+  insert into auth.users (id, email, email_confirmed_at) values (tit, 'tit3@esempio.test', now()), (col, 'col3@esempio.test', now()), (altro, 'altro3@esempio.test', now());
+  for i in 1..3 loop
+    insert into public.stageplot_projects (id, user_id, title, data) values (p[i], tit, 'Titolo del titolare', '{"items":[]}');
+    insert into public.stageplot_condivisi (project_id, email, user_id, livello, parti, stato) values (p[i], 'col3@esempio.test', col, 'propone', array['orari','pasti'], 'attivo') returning id into k;
+    c := c || k;
+    foreach s in array array['in_attesa', 'accettata', 'rifiutata', 'altra_ora', 'ritirata', 'chiusa', 'entrata', 'annullata'] loop
+      insert into public.stageplot_proposte (invio, project_id, condiviso_id, gesto, campi, parti, nome, prima, voluto, messaggio, riga_titolare, base, stato, altra_ora)
+        values (gen_random_uuid(), p[i], k, '{"g":"segreto"}', array['ora'], array['orari'], 'NOME ' || i, '{"ora":"PRIMA"}', '{"ora":"21:00"}', 'mio ' || s, 'segreto', '{"nome":"segreto"}', s, case when s = 'altra_ora' then '22:00' end);
+    end loop;
+  end loop;
+  insert into public.stageplot_condivisi (project_id, email, user_id, livello, parti, stato) values (p[1], 'altro3@esempio.test', altro, 'propone', array['orari'], 'attivo') returning id into ca;
+  insert into public.stageplot_proposte (invio, project_id, condiviso_id, gesto, campi, parti, prima, voluto, messaggio) values (gen_random_uuid(), p[1], ca, '{}', array['ora'], array['orari'], '{}', '{}', 'di un altro');
+  update public.stageplot_condivisi set stato = 'tolto' where id = c[2];
+  update public.stageplot_condivisi set parti = array['palco'] where id = c[3];
+
+  r := public.account_cancella_scarico_proposte(col) -> 'stageplot_proposte';
+  perform t.ok(jsonb_array_length(r) = 24, 'scarico: tutte le sue, ' || jsonb_array_length(r));
+  perform t.ok(r::text not like '%segreto%' and r::text not like '%di un altro%' and r::text not like '%Titolo%' and r::text not like '%' || tit || '%' and r::text not like '%@%', 'scarico: niente del proprietario né di altri');
+  for v in select z from jsonb_array_elements(r) z loop
+    perform t.ok(v #>> '{voluto,ora}' = '21:00' and v ->> 'messaggio' like 'mio %', 'scarico: ciò che ha scritto c''è sempre');
+    if v ->> 'concerto' = p[1]::text then perform t.ok(v ->> 'nome' = 'NOME 1' and v #>> '{prima,ora}' = 'PRIMA' and v ? 'stato', 'scarico: dove vede ancora, tutto ' || v::text);
+    else perform t.ok(not (v ? 'nome' or v ? 'prima' or v ? 'altra_ora'), 'scarico: dove non vede più, solo ciò che ha scritto ' || v::text); end if;
+    if v ->> 'concerto' = p[2]::text then perform t.ok(not (v ? 'stato' or v ? 'decisa_il'), 'scarico: da dove è stato tolto non sa com''è finita'); end if;
+  end loop;
+  perform t.ok(public.account_cancella_scarico_proposte(tit) = '{"stageplot_proposte":[]}', 'scarico: il proprietario non scarica quelle degli altri');
+  update public.mcp_impostazioni set valore = 0 where chiave = 'condivisi_proposte';
+  perform t.ok(jsonb_array_length(public.account_cancella_scarico_proposte(col) -> 'stageplot_proposte') = 24, 'scarico: anche a interruttore spento');
+
+  update public.stageplot_proposte set presa_il = now() where condiviso_id = c[1] and stato = 'in_attesa';
+  perform public.account_cancella_passo_proposte(col, null);
+  perform t.ok((select string_agg(x.stato, ' ' order by x.stato) from public.stageplot_proposte x where x.condiviso_id = c[1]) = 'accettata annullata entrata in_attesa', 'passo: restano le entrate e quella che si sta accettando');
+  perform t.ok((select string_agg(x.stato, ' ' order by x.stato) from public.stageplot_proposte x where x.condiviso_id = c[2]) = 'accettata annullata entrata', 'passo: anche dove era stato tolto');
+  perform t.ok((select count(*) from public.stageplot_proposte where condiviso_id = any (c) and messaggio is not null) = 0, 'passo: nessun suo messaggio');
+  perform t.ok((select messaggio from public.stageplot_proposte where condiviso_id = ca) = 'di un altro', 'passo: quelle di un altro non si toccano');
+  foreach f in array array['account_cancella_passo_proposte(uuid, text)', 'account_cancella_scarico_proposte(uuid)'] loop
+    perform t.ok(not (has_function_privilege('anon', 'public.' || f, 'execute') or has_function_privilege('authenticated', 'public.' || f, 'execute') or has_function_privilege('service_role', 'public.' || f, 'execute')), 'non la chiama nessuno: ' || f);
+  end loop;
+  delete from public.stageplot_projects where user_id = tit;
+  delete from auth.users where id in (tit, col, altro);
+  update public.mcp_impostazioni set valore = 0 where chiave in ('condivisi', 'condivisi_proposte');
+end $$;

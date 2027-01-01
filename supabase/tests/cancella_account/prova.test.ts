@@ -205,6 +205,13 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     insert into public.stageplot_mail_no (impronta, titolare, perche) values (public.cnd_impronta_mail('${A.email}'), '${B.id}', 'rifiuto'), (repeat('1', 64), '${A.id}', 'rifiuto');
     insert into public.stageplot_mail_inviate (invito, titolare, impronta, esito) values (gen_random_uuid(), '${A.id}', repeat('2', 64), 'inviata');`);
 
+  /* 0167: le proposte. Di A sul concerto di B (una in attesa, una entrata) e di B sul concerto di A */
+  await sql(`
+    insert into public.stageplot_proposte (invio, project_id, condiviso_id, gesto, campi, parti, nome, prima, voluto, messaggio, stato)
+      select gen_random_uuid(), c.project_id, c.id, '{}', '{ora}', '{orari}', 'Prove di ' || x.chi, '{"ora":"17:00"}', jsonb_build_object('ora', x.ora), x.msg, x.stato
+        from (values ('${bP}', 'Bruno', '18:00', 'scrivimi a ${A.email}', 'in_attesa'), ('${bP}', 'Bruno', '19:00', 'grazie, ${A.email}', 'entrata'), ('${aP}', 'Anna', '20:00', 'di Bruno', 'in_attesa')) x(progetto, chi, ora, msg, stato)
+        join public.stageplot_condivisi c on c.project_id = x.progetto::uuid;`);
+
   /* il gancio per le tabelle che verranno: un passo e uno scarico finti, trovati dal nome */
   await sql(`
     create table prova.passi (uid uuid, email text, inviti bigint);
@@ -314,6 +321,8 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     uguale((await rpcA("account_cancella_esporta", { p_id: bP })).errore, "non_trovato", "il progetto di un altro");
     ok(!JSON.stringify(e).includes(B.id), "nell'elenco non ci sono dati di altri");
     uguale((e.stageplot_collaboratori as { nome: string; email: string }[]).map((c) => `${c.nome} ${c.email}`), [`Bruno ${B.email}`], "i suoi collaboratori salvati, non quelli di Bruno");
+    const prp = e.stageplot_proposte as { voluto: { ora: string }; messaggio: string; nome?: string }[];
+    uguale(prp.map((x) => `${x.voluto.ora} ${x.messaggio} ${x.nome ?? "-"}`).sort(), [`18:00 scrivimi a ${A.email} -`, `19:00 grazie, ${A.email} -`], "le sue proposte, non quelle di Bruno");
     uguale(e.zz_prova, A.id, "lo scarico portato da una migrazione dopo");
     uguale(await sql(`select coalesce(string_agg(p.proname || ' ' || ru, ', ' order by 1), '') from pg_proc p, unnest(array['anon', 'authenticated', 'service_role']) ru
       where p.pronamespace = 'public'::regnamespace and p.proname ~ '^account_cancella_(passo|scarico)_' and has_function_privilege(ru, p.oid, 'execute')`), "", "passi e scarichi non li chiama nessuno");
@@ -484,6 +493,7 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     uguale(await sql(`select string_agg(nome, ' ') from public.stageplot_collaboratori`), "Carla", "dalla rubrica di B esce solo A; quella di A non c'è più");
     uguale(await sql(`select count(*) from public.stageplot_mail_no where impronta = public.cnd_impronta_mail('${A.email}') and titolare = '${B.id}'`), "1", "il «No, grazie» di A resta: non si torna a scriverle");
     uguale(await sql(`select (select count(*) from public.stageplot_mail_no)||' '||(select count(*) from public.stageplot_mail_inviate where titolare is null)`), "1 1", "i suoi blocchi vanno via, il registro resta senza di lei");
+    uguale(await sql(`select string_agg(concat_ws(' ', stato, voluto ->> 'ora', coalesce(messaggio, '-')), ', ') from public.stageplot_proposte`), "entrata 19:00 -", "di A resta solo la modifica entrata nel concerto di B, senza messaggio");
     uguale(await sql(`select autore from public.inv_movimenti where inventario_id = '${bInv}'`), "account cancellato", "il movimento resta, senza indirizzo");
     uguale(await sql(`select count(*)||' '||count(changed_by) from public.orc_condition_versions where production_id = '${bProd}' and version = 90`), "1 0", "le condizioni restano, senza autore");
   });
