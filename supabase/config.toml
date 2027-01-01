@@ -79,6 +79,10 @@ verify_jwt = false
 [functions.condiviso-leggi]
 verify_jwt = false
 
+# La mail d'invito e «Non scrivermi più» (lotto 1c, 31/12/2026): il token lo controlla la funzione; la disiscrizione non ne ha. Spenta finché `condivisi_mail` è a 0.
+[functions.condiviso-invita]
+verify_jwt = false
+
 # Le app (30/12/2026): concerti propri e condivisi in una risposta sola, solo lettura. Il token lo controlla la funzione, come sopra.
 [functions.app-leggi]
 verify_jwt = false

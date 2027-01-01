@@ -43,15 +43,18 @@ function orariOpsScelta(e, ora){
 function orariOpsGemello(e, ops){
   var g=e && e.gemello, nuova="", t=function(c, k){ return pianoUnaRiga((c||{})[k]).trim(); };
   if(!g || g.mia!==g.ora || ops.some(function(o){ return o.gemello || o.op!=="cambia"; })) return ops;
-  if(["cosa","chi","giorno"].some(function(k){ return t(e.campi,k)!==t(e.campi0,k); })) return ops;
+  if(["cosa","chi","giorno","etichetta"].some(function(k){ return t(e.campi,k)!==t(e.campi0,k); })) return ops;
   if(ops.some(function(o){ return o.campi && o.campi.giorno; })) return ops;   /* «18/04 20:00» scritto nella casella Ora */
   ops.forEach(function(o){ if(o.campi && /^\d\d:\d\d$/.test(o.campi.ora||"")) nuova=o.campi.ora; });
+  if(e.orario && e.campi.ora!==e.campi0.ora) nuova=oraRigaValore(e.campi.ora);   /* riga a parole: si scrive il testo, l'ora nuova è nel foglio */
   return nuova && nuova!==g.ora ? ops.concat({op:"cambia", id:g.voce.id, campi:{ora:nuova}, gemello:"segue"}) : ops;
 }
+/* l'ora appena scritta: di un pasto a parole la propria operazione porta il testo, l'ora sta nella gemella */
+function orariOraScritta(e, ops){ var x=ops.filter(function(q){ return q.campi && q.campi.ora; })[0]; return x ? x.campi.ora : oraRigaValore(e.campi.ora); }
 /* «Annulla»: le righe scritte tornano com'erano SCRITTE, in una scrittura sola. v = la propria voce, g = il gemello, letti prima di scrivere.
    null se è cambiato anche altro dall'ora. */
 function orariRitorno(v, g, ops){
-  if(ops.some(function(o){ return o.op!=="cambia" || Object.keys(o.campi||{}).join()!=="ora"; })) return null;
+  if(ops.some(function(o){ var k=Object.keys(o.campi||{}).join(); return o.op!=="cambia" || (k!=="ora" && (k!=="testo" || o.gemello)); })) return null;   /* «testo» = un pasto a parole: torna la sua riga */
   return ops.map(function(o){
     var x=o.gemello ? g.voce : v, c={};
     if(x.quale) c.ora=x.ora;   /* a campi: con «testo» il server li butterebbe; la riga la ricompone lui */
@@ -409,7 +412,7 @@ function orariManda(e, ops, poi, avvisa){
     if(testo===null){
       /* scritte insieme le due righe di un pasto: «Annulla» le rimette tutte e due, in una scrittura sola */
       var x=d.doppio, ritorno=x && x.ritorno;
-      s.cambio=ritorno ? {doppio:{versione:d.versione, ops:ritorno}, sez:e.sez, n:e.n, frase:uiT("scheda.pasto.allineati",{ora:ops[0].campi.ora}), msg:""} : null;
+      s.cambio=ritorno ? {doppio:{versione:d.versione, ops:ritorno}, sez:e.sez, n:e.n, frase:uiT("scheda.pasto.allineati",{ora:orariOraScritta(e, ops)}), msg:""} : null;
       if(ritorno) schedaDisegna(); else schedaAvviso(x ? uiT("scheda.pasto.anche",{dove:schedaDoveNome(x.altra)}) : uiT("scheda.salvata"));
       return;
     }   /* con altre modifiche in mezzo «Annulla» toglierebbe anche quelle */
