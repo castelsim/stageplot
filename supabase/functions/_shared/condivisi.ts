@@ -455,8 +455,8 @@ function oreIn(testo: string): Set<string> {
 }
 /** «Pranzo: 13-14», «Pranzo: 13,30», «13h30», «13 e 30», «Pranzo: 13, mensa», «Pranzo 2: 13» (ma non i minuti di «12:15»): nei Pasti un numero così è un'ora, altrove può essere altro. */
 const oreNude = (t: string) => [...t.matchAll(/(?<![\d./:,-])([01]?\d|2[0-3])(?:(?:,|\s*h\s*|\s+e\s+)([0-5]\d)|\s*[-–—]\s*(?:[01]?\d|2[0-3])|\s*h)(?:\s*h)?(?![\da-z]|[:./]\d|\s*(?:persone|pax|coperti|posti|anni)\b)/gi), ...t.matchAll(/(?:(?<!\d):\s*|:\s+)([01]?\d|2[0-3])()(?=\s*(?:circa\b|$|[;|(]|[-–—]\s|\.\s|,(?![0-5]\d)))/g)].map((m) => m[1].padStart(2, "0") + ":" + (m[2] || "00"));
-/** «Pranzo:13:00», «Pranzo 2:13:00»: l'ora attaccata ai due punti del nome. «Pranzo 12:15» resta com'è: si tengono le due letture. */
-const staccata = (t: string) => t.replace(/(?<!\d):(?=\d)|:(?=\d{1,2}(?:[:.,]\d\d(?!\d)|\s*h|\s*[-–—]\s*\d|\s+e\s+\d\d|\s+circa))/g, ": ");
+/** «Pranzo:13:00», «Pranzo 2:13:00»: l'ora attaccata ai due punti del nome. Solo i primi due punti e dopo una cifra sola: i minuti di «19:20 circa» non sono un'ora. Si tengono le due letture. */
+const staccata = (t: string) => t.replace(/(?<!\d):(?=\d)/g, ": ").replace(/^([^:]*(?<!\d)\d):(?=\d{1,2}(?:[:.,]\d\d(?!\d)|\s*h|\s*[-–—]\s*\d|\s+e\s+\d\d|\s+circa))/, "$1: ").replace(/^([^:]*\d\d):(?=\d{1,2}[:.]\d\d(?!\d))/, "$1: ");
 /** Chi mangia: un gruppo che il nome del pasto segnato non dice è il pasto di qualcun altro. */
 const UN_GRUPPO = /\b(orchestra|coro|band|tecnici|musicisti|artisti|staff|crew|service|cantanti|solisti|vocalist|archi|fiati|ospiti|ballerini|maestranze|fonici|comparse|altri|altre|others|il resto|orchestrali|coristi|corist[ao]|cori|banda|trio|quartetto|quintetto|sestetto|direttore|solist[ae]|cantante|tecnico|musicist[ae]|artista|attori|danzatori|ragazz[ie]|musicians?|choir|technicians?|singers?|soloists?|actors|dancers|conductor)\b/g;
 /** Gente che intorno a un concerto mangia per conto suo. A parte: «Famiglia» può essere anche il nome di una trattoria, e là deve continuare a distinguerla. */
@@ -464,7 +464,7 @@ const ALTRA_GENTE = /\b(autist[ai]|facchin[oi]|volontar[io]|famigli[ae]|parenti|
 /** Le occasioni: «catering», «buffet», «panini» dicono come si mangia, queste quando. */
 const OCCASIONE = /\b(colazion[ei]|pranz(o|i|are|ano|iamo|etto)|cen(a|e|are|ano|iamo|one)|merend[ae]|spuntin[oi]|rinfresc\w+|brunch|aperitiv[oi]|apericen[ae]|brindisi|coffee break|lunch|dinner|supper|breakfast)\b/g;
 /** … e là dove quelle parole non dicono chi mangia: «Trattoria La Famiglia» (ma «pizzeria ai volontari» sì), «servono i volontari» (ma «servito ai volontari» sì), «passare dalla sicurezza», «chiedere agli autisti la strada». */
-const NON_MANGIANO = new RegExp("\\b(?:(?:trattoria|osteria|ristorante|pizzeria|locanda|bar|hotel|albergo|agriturismo|casa|via|piazza) (?:(?:la|il|lo|le|del|della|dei|degli|delle) )+|(?:trattoria|osteria|ristorante|pizzeria|locanda|bar|hotel|albergo) (?=famiglia [a-z])|servit[oaie] (?:da|dal|dalla|dai|dagli|dalle) |serv(?:e|ono) (?:(?:la|il|lo|i|gli|le) )*|(?:passa(?:re|te|no)|chied(?:ere|ete|i)|avvisa(?:re|te)|sentire|entra(?:re|te)|ingresso|controllo) (?:(?:da|dal|dalla|dai|dagli|a|al|alla|ai|agli|i|gli|la|il|lo|le|della|dei|di|del) )*)(?=" + ALTRA_GENTE.source.slice(2) + ")[a-z]+", "g");
+const NON_MANGIANO = new RegExp("\\b(?:(?:trattoria|osteria|ristorante|pizzeria|locanda|bar|hotel|albergo|agriturismo|casa|via|piazza) (?:(?:la|il|lo|le|del|della|dei|degli|delle) )+|(?:trattoria|osteria|ristorante|pizzeria|locanda) (?=famiglia (?!(?:di|del|della|dello|dei|e|con|a|al|alla|in|da|dal|ore|alle)\\b)[a-z])|servit[oaie] (?:da|dal|dalla|dai|dagli|dalle) |serv(?:e|ono) (?:(?:la|il|lo|i|gli|le) )*|(?:passa(?:re|te|no)|chied(?:ere|ete|i)|avvisa(?:re|te)|sentire|entra(?:re|te)|ingresso|controllo) (?:(?:da|dal|dalla|dai|dagli|a|al|alla|ai|agli|i|gli|la|il|lo|le|della|dei|di|del) )*)(?=" + ALTRA_GENTE.source.slice(2) + ")[a-z]+", "g");
 const fuoriNome = (testo: string, re: RegExp, nome: string) => (piega(testo).match(re) ?? []).some((w) => !` ${nome} `.includes(` ${w} `));
 /** Dentro il pasto segnato, un altro giro: «secondo turno al Faro», «la mattina brioche». */
 const ALTRO_TURNO = /\b(secondo turno|altro turno|mattina|mattino|pomeriggio|ottoni|legni|percussioni|fonico|direttrice|prima panini|poi panini)\b/;
@@ -553,7 +553,8 @@ function segnati(d: DatiGrezzi, data: unknown, orari: string, pasti: string, luo
   /* due pasti con lo stesso nome nello stesso giorno, di qua o di là: non si sa quale sia segnato */
   const doppio = (nome: string, giorno: string) => [inPasti, inOrari].some((l) => l.filter((x) => x.nome === nome && (x.giorno === (giorno === casa ? "" : giorno) || x.giorno === "?")).length > 1);
   /* un giorno scritto in una riga a sé (un'intestazione) vale per non si sa quali righe */
-  const intesta = (riga: string) => !oreIn(riga).size && giornoDi(giorni(riga)) !== "";
+  const intesta = (riga: string) => (!oreIn(riga).size || /[\d:.)h][\s|]*$/.test(riga)) && giornoDi(giorni(riga)) !== "";
+  /* … anche se finisce con un'ora («Cene di domenica 18/01, dalle 13:») */
   /* e così una riga che comincia con un altro giorno, anche se continua («Domenica 17/01, concerto ore 21:00») */
   const conGiorno = (riga: unknown) => cominciaColGiorno(inCifre(String(riga ?? "")).trim()) && giornoDi(giorni(String(riga))) !== "";
   const giorniPasti = righePasti.some((r) => conGiorno(r) || !voceDi(r)?.[2] && intesta(r));

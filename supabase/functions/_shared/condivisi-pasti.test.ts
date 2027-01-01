@@ -645,10 +645,24 @@ Deno.test("quarta rilettura: «confermato il 2027-01-12» non è il giorno: con 
 });
 
 Deno.test("quarta rilettura: «Pranzo:13:00», «13 circa», «13 (camerini)» sono un'ora", () => {
-  for (const p of ["Pranzo:13:00, camerini", "Pranzo 2:13:00, camerini", "Pranzo:13, camerini", "Pranzo:13.00, camerini", "Pranzo: 13 circa, camerini", "Pranzo: 13 (camerini)", "Pranzo: 13 - camerini", "Pranzo: 13. Camerini", "Pranzo: 13,00. Camerini", "Pranzo: alle 13. Camerini", "Pranzo 2:13h, camerini", "Pranzo 2:13-14, camerini"]) {
+  for (const p of ["Pranzo:13:00, camerini", "Pranzo 2:13:00, camerini", "Pranzo del 16:13:00, camerini", "Pranzo:13, camerini", "Pranzo:13.00, camerini", "Pranzo: 13 circa, camerini", "Pranzo: 13 (camerini)", "Pranzo: 13 - camerini", "Pranzo: 13. Camerini", "Pranzo: 13,00. Camerini", "Pranzo: alle 13. Camerini", "Pranzo 2:13h, camerini", "Pranzo 2:13-14, camerini"]) {
     const r = vede(CENA, { pasti: p + "\nCena: 18:30, Lanterna", convocazioni: orari(riga("13:00", "Intervallo", "Band", "Camerini"), riga("21:00", "Concerto")), logistica: "Navetta: alle 13:00" });
     assertEquals(cose(r), ["Concerto"], p); senza(r, "13:00");
   }
+});
+
+Deno.test("quinta rilettura: i minuti di «19:20 circa» e «12:15-13» non sono un'ora", () => {
+  const r = vede(CENA, { pasti: "Cena: 19:20 circa, Lanterna\nCena orchestra: 20:00", convocazioni: orari(riga("20:00", "Cena", "", "Faro"), riga("21:00", "Concerto")) }); senza(r, "faro"); assertEquals(cose(r), ["Concerto"]);
+  for (const p of ["12:15 circa, camerini", "12:15-13, camerini", "12:15 - 13:00, camerini"]) assertEquals(cose(vede(CENA, { pasti: `Pranzo: ${p}\nCena: 18:30, Lanterna`, convocazioni: orari(riga("15:00", "Prove", "Orchestra", "Camerini"), riga("21:00", "Concerto")) })), ["Prove", "Concerto"], p);
+});
+
+Deno.test("quinta rilettura: un'intestazione di un altro giorno copre le righe sotto anche se finisce con un'ora", () => {
+  for (const t of ["Pasti per il 18/01, dalle 13:", "Cene di domenica 18/01, dalle 13:", "Cena del 18/01 dalle 20:", "Cene di domenica 18/01, dalle 13"]) senza(vede(CENA, { pasti: t + "\nCena: 20:00, Faro" }), "faro", "20:00");
+  senza(vede(CENA, { pasti: "Cena: 20:00", convocazioni: "Cena di domenica 18/01, dalle 20.\n" + orari(riga("20:00", "Cena", "", "Faro")) }), "faro");
+});
+
+Deno.test("quinta rilettura: «in hotel famiglia di Tullio» è dove mangia altra gente", () => {
+  for (const t of ["in hotel famiglia di Tullio", "in hotel famiglia e amici", "al ristorante famiglia con bambini", "al bar famiglia Conti"]) senza(vede(CENA, { pasti: "Cena: 20:00, Lanterna; " + t }), t);
 });
 
 Deno.test("quarta rilettura: «Ristorante Famiglia Rossi» e «serviti dai volontari» restano la cena segnata", () => {
