@@ -601,6 +601,16 @@ Deno.test({ name: "«Metti un'altra ora»: chi ritira mentre si scrive non cance
   const [m] = await mie(); assertEquals([m.stato, m.altra_ora], ["altra_ora", "18:00"]);
 } });
 
+Deno.test({ name: "una proposta su una riga che non c'è più dice in quale scheda sta", ignore: !CON_0170, fn: async () => {
+  await prepara(); await una(await voceOra("Scarico", "15:30")); await una(await vocePasto("Pranzo", { persone: 20 })); await scrivi("convocazioni", CONV.replace("Scarico", "Carico"));
+  assertEquals((await mie()).map((x) => [x.nome, x.sez, (x.prima as Rec).titolo]).sort(), [["Pranzo", "pasti", undefined], ["Scarico", "orari", undefined]]);
+} });
+
+Deno.test("«era già così» vale per la riga che aveva davanti, non per un'omonima messa sopra con proprio quell'ora", async () => {
+  await prepara(); const v = await voceOra("Prova", "16:00"); await scrivi("convocazioni", CONV.replace("| 17:00 | Prova", "| 16:00 | Prova | | Retro | |\n| 17:00 | Prova"));
+  const r = await manda([v]); assertEquals(esiti(r), ["cambiato"], JSON.stringify(r.corpo));
+});
+
 Deno.test({ name: "il ruolo che legge chi è invitato vale solo se le proposte sono accese per il proprietario", ignore: !CON_0170, fn: async () => {
   await prepara(); const inv = await invita(D, "propone", ["orari"], P, "invitato"); await sql(`update auth.users set email_confirmed_at = now() where id = '${D}'`);
   const ruoli = async () => { const di = async (u: string, k: string) => (((await chiama("authenticated", u)("cnd_miei", {})).data as Rec)[k] as Rec[]).filter((x) => k === "inviti" || x.id === P).map((x) => x.livello).join();

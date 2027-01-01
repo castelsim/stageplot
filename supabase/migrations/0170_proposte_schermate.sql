@@ -6,6 +6,7 @@
 --   3. `cnd_miei` dice `proposte: true` solo a interruttore acceso per chi chiede: il sito disegna ruoli e proposte solo allora. Da spento la risposta è quella di prima;
 --   4. chi è invitato legge il ruolo che vale adesso: «propone» solo se le proposte sono accese PER IL PROPRIETARIO del concerto, altrimenti «guarda». Così da spento il sito non chiede
 --      niente di nuovo, e con l'interruttore a 2 l'invitato di un account di prova vede il suo ruolo anche se lui fra gli account di prova non c'è. Il proprietario legge sempre quello vero (`cnd_chi`);
+--   6. le sue proposte dicono in quale scheda stanno (`sez`), per quelle la cui riga non c'è più;
 --   5. «Metti un'altra ora»: la porta segna l'esito senza lasciare prima la presa, così chi ritira in quell'istante non cancella ciò che è già scritto.
 --
 -- ORDINE DI PUBBLICAZIONE: db push, poi la funzione `proposte`, poi il sito, e SOLO DOPO l'interruttore.
@@ -100,6 +101,21 @@ begin
   update public.stageplot_proposte x set stato = p_stato, motivo = null, presa_il = null, altra_ora = case when p_stato = 'altra_ora' then p_altra_ora end, decisa_il = now() where x.id = p_id;
   if p_stato = 'accettata' then perform public.prp_chiudi_gemelle(p_id); end if;
   return jsonb_build_object('ok', true);
+end $$;
+
+-- come nella 0168, più `sez`: se la riga non c'è più la pagina deve sapere in quale scheda dirlo
+create or replace function public.prp_mie(p_uid uuid, p_progetto uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_err text := public.prp_errore(p_uid, p_progetto); v_out jsonb;
+begin
+  if v_err is not null then return jsonb_build_object('ok', false, 'errore', v_err); end if;
+  select coalesce(jsonb_agg(case when m.parti <@ m.ora_vede and (not m.solo or m.ristretti is null or m.creata_il > m.ristretti)
+             then jsonb_strip_nulls(jsonb_build_object('id', m.id, 'stato', m.stato, 'creata_il', m.creata_il, 'decisa_il', m.decisa_il, 'nome', m.nome, 'sez', case when m.gesto ->> 'pasto' = 'true' then 'pasti' else 'orari' end, 'campi', to_jsonb(m.campi), 'voluto', m.voluto,
+               'prima', (select coalesce(jsonb_object_agg(k.k, m.prima -> k.k), '{}'::jsonb) from unnest(m.campi) k(k) where m.prima ? k.k), 'messaggio', m.messaggio, 'altra_ora', m.altra_ora))
+             else jsonb_strip_nulls(jsonb_build_object('id', m.id, 'stato', m.stato, 'creata_il', m.creata_il, 'decisa_il', m.decisa_il)) end order by m.creata_il desc), '[]'::jsonb) into v_out
+    from (select x.*, c.parti as ora_vede, c.pasti_ristretti_il as ristretti, c.pasti_solo as solo from public.stageplot_proposte x join public.stageplot_condivisi c on c.id = x.condiviso_id
+           where c.id = public.cnd_riga(p_uid, p_progetto, null) order by x.creata_il desc limit 100) m;
+  return jsonb_build_object('ok', true, 'proposte', v_out);
 end $$;
 
 -- le funzioni ridefinite tengono i loro permessi

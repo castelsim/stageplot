@@ -65429,8 +65429,8 @@ t("PROPOSTE · in un colpo solo mai due proposte sulla stessa riga né una riga 
     eq(A.prpOstacolo({ ostacolo: "cambiata", prima: { ora: "11:00" }, adesso: { ora: "12:00" } }), "Nel frattempo hai messo le 12:00."); eq(A.prpOstacolo({}), "");
     A.PRP.auto = []; A.CND.proposte = false; eq(A.prpRuoloHtml("guarda", "nuovo", []), ""); eq(A.prpAutoHtml({ livello: "propone", id: "x" }, "Anna"), ""); A.CND.V = { dati: { livello: "guarda" }, prp: { si: true } }; eq([A.prpSua(), A.prpDi("orari", 0, { cosa: "x" }), A.prpPuo("orari"), A.prpFondo("orari")], [null, null, false, ""]);
     /* in attesa su una riga che non c'è più: si vede in fondo alla sua scheda e si ritira */
-    const att = (id, nome, prima) => ({ id, stato: "in_attesa", nome, campi: ["ora"], prima, voluto: { ora: "17:15" }, creata_il: new Date().toISOString() });
-    A.CND.V = { dati: { livello: "propone", titolare: { nome: "Marta" } }, prp: { si: true, righe: [{ sez: "orari", i: 0, riga: "a", prima: { titolo: "Prova", ora: "15:00" } }], boz: {}, mie: [att("p1", "Prova", { titolo: "Prova", ora: "15:00" }), att("p2", "Scarico", { titolo: "Scarico", ora: "11:00" }), att("p3", "Cena", { nome: "Cena", ora: "19:00" }), { id: "p4", stato: "in_attesa" }] } };
+    const att = (id, nome, sez, ora) => ({ id, stato: "in_attesa", nome, sez, prima: { ora }, campi: ["ora"], voluto: { ora: "17:15" }, creata_il: new Date().toISOString() });
+    A.CND.V = { dati: { livello: "propone", titolare: { nome: "Marta" } }, prp: { si: true, righe: [{ sez: "orari", i: 0, riga: "a", prima: { titolo: "Prova", ora: "15:00" } }], boz: {}, mie: [att("p1", "Prova", "orari", "15:00"), att("p2", "Scarico", "orari", "11:00"), att("p3", "Cena", "pasti", "19:00"), { id: "p4", stato: "in_attesa" }] } };
     const orf = A.prpOrfane("orari"); ok(/data-id="p2"/.test(orf) && /Scarico/.test(orf) && !/p1|p3|p4/.test(orf), orf); ok(/p3/.test(A.prpOrfane("pasti"))); eq(A.prpOrfane("logistica"), "");
   } finally { [A.PRP, A.CND.proposte, A.CND.V] = era; }
 });

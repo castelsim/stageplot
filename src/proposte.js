@@ -26,7 +26,7 @@ function prpMie(V){
   var S=V.prp||(V.prp={si:false, no:false, righe:[], mie:[], modo:false, boz:{}, messaggio:"", busy:false, msg:"", n:0, giri:0}); if(S.no) return;
   var n=++S.n; S.giri=0;
   prpPorta({azione:"mie", concerto:V.p, righe:true}, function(st, d){
-    if(CND.V!==V || V.prp!==S || S.n!==n || !V.dati) return;
+    if(CND.V!==V || V.prp!==S || S.n!==n || !V.dati || S.busy) return;   /* mentre si manda le bozze non cambiano riga: dopo si rilegge comunque */
     if(st===403){ S.no=true; S.si=S.modo=false; cndVistaDisegna(); return; }
     if(st!==200 || !d || d.ok!==true) return;
     var firma=JSON.stringify([d.righe,d.proposte]); S.si=true; if(firma===S.firma) return;
@@ -99,11 +99,11 @@ function prpFondo(p){
   var S=prpSua(); if(!S || !S.modo || p!=="orari" && p!=="pasti") return ""; var chi=cndChiNome(CND.V.dati);
   return '<div class="prp-m"><label for="prpMsg">'+esc(uiT("prp.messaggioPer",{chi:chi}))+'</label><input class="cnd-f" type="text" id="prpMsg"'+(S.busy?" disabled":"")+' maxlength="300" autocomplete="off" value="'+esc(S.messaggio)+'"></div><p class="cnd-no">'+esc(uiT("prp.nienteCambia",{chi:chi}))+'</p>';
 }
-/* in attesa su una riga che non c'è più (o ha cambiato nome): non sparisce, si dice e si può ritirare */
+/* in attesa su una riga che non c'è più, o non è più quella: `sez` lo dice il server. Non sparisce, si dice e si può ritirare */
 function prpOrfane(p){
   var S=prpSua(); if(!S || S.modo || p!=="orari" && p!=="pasti") return ""; var chi=cndChiNome(CND.V.dati), viste={};
   S.righe.forEach(function(x){ prpStati(S, x).forEach(function(z){ viste[z.id]=1; }); });
-  return S.mie.filter(function(z){ return z.stato==="in_attesa" && z.nome && z.voluto && !viste[z.id] && ((z.prima||{}).titolo!==undefined)===(p==="orari"); }).map(function(z){
+  return S.mie.filter(function(z){ return z.stato==="in_attesa" && z.nome && z.voluto && !viste[z.id] && z.sez===p; }).map(function(z){
     return '<div class="cnd-r prp-orf"><div><b>'+esc(z.nome)+'</b><span class="prp-st">'+esc(uiT("prp.nonCePiu"))+'</span><span class="prp-st b">'+esc(prpStatoFrase(z, chi))+'</span></div><span class="prp-l"><button type="button" class="cnd-lnk" data-cnd="prpRitira" data-id="'+esc(z.id)+'"'+(S.busy?" disabled":"")+'>'+esc(uiT("prp.ritira"))+'</button></span></div>'; }).join("");
 }
 function prpPuo(p){ var S=prpSua(); return !!(S && (p==="orari"||p==="pasti") && S.righe.some(function(x){ return x.sez===p; })); }
