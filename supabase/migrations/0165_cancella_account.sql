@@ -211,7 +211,7 @@ end $$;
 -- Niente dati di chi ha prenotato o di altri: solo ciò che la persona ha scritto
 create or replace function public.account_cancella_esporta(p_id uuid default null)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
-declare v_uid uuid := public.mcp_uid_app(); v jsonb; r jsonb; t text;
+declare v_uid uuid := public.mcp_uid_app(); v jsonb; r jsonb; t text; v_mancano text[] := '{}';
 begin
   if v_uid is null then return jsonb_build_object('ok', false, 'errore', 'non_autenticato'); end if;
   if p_id is not null then
@@ -234,12 +234,21 @@ begin
     execute format('select coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from public.%I x where x.inventario_id in (select i.id from public.inv_inventari i where i.user_id = $1)', t) into r using v_uid;
     v := v || jsonb_build_object(t, r);
   end loop;
-  -- le tabelle nate dopo portano il loro pezzo; non possono cambiare ciò che c'è già
+  -- chi ha mosso gli articoli di un inventario condiviso resta fuori, se non è la persona stessa
+  v := jsonb_set(v, '{inv_movimenti}', (select coalesce(jsonb_agg(case when lower(m ->> 'autore') = (select lower(u.email) from auth.users u where u.id = v_uid) then m else m - 'autore' end), '[]'::jsonb)
+                                          from jsonb_array_elements(v -> 'inv_movimenti') m));
+  -- le tabelle nate dopo portano il loro pezzo; non possono cambiare ciò che c'è già. Un pezzo che si rompe non toglie il resto: si dice che manca
   for t in select p.proname from pg_catalog.pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'account\_cancella\_scarico\_%'
               and p.proargtypes = '2950'::pg_catalog.oidvector order by p.proname loop
-    execute format('select public.%I($1)', t) into r using v_uid;
-    v := coalesce(r, '{}'::jsonb) || v;
+    begin
+      execute format('select public.%I($1)', t) into r using v_uid;
+      v := coalesce(r, '{}'::jsonb) || v;
+    exception when others then
+      raise warning 'scarico dei lavori, %: %', t, sqlerrm;
+      v_mancano := v_mancano || replace(t, 'account_cancella_scarico_', '');
+    end;
   end loop;
+  if v_mancano <> '{}' then v := v || jsonb_build_object('mancano', to_jsonb(v_mancano)); end if;
   return v;
 end $$;
 
@@ -437,7 +446,7 @@ do $r$ declare f record; begin
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.firma);
     if f.proname in ('account_cancella_stato', 'account_cancella_chiedi', 'account_cancella_annulla', 'account_cancella_esporta') then
       execute format('grant execute on function %s to authenticated', f.firma);
-    elsif f.proname not in ('account_cancella_attiva_per', 'account_cancella_blocchi') then
+    elsif f.proname not in ('account_cancella_attiva_per', 'account_cancella_blocchi') and f.proname !~ '^account_cancella_(passo|scarico)_' then   -- i pezzi delle migrazioni dopo non li chiama nessuno, nemmeno se questa si rilancia
       execute format('grant execute on function %s to service_role', f.firma);
     end if;
   end loop;
