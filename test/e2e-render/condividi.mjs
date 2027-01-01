@@ -1,22 +1,23 @@
 /* CONDIVISIONE CON LE PERSONE, a schermo (lotto 1b, 29/12/2026), FUORI dalla CI come gli altri e2e-*. Nessuna rete e nessun dato vero: cloud finto (e2e-salvataggio/cloud-finto.mjs),
    le RPC cnd_* finte qui sotto, e la risposta di condiviso-leggi fatta dal filtro VERO (condividi-risposta.ts, serve deno).
-   Uso: zsh ~/COWORK/AGENTE/strumenti/a_turno.sh browser node test/e2e-render/condividi.mjs     SCHERMATE=<cartella> salva le schermate */
+   Uso: zsh ~/COWORK/AGENTE/strumenti/a_turno.sh browser node test/e2e-render/condividi.mjs     SOLO=base|inviti|pasti una parte sola, TEL=0|1 solo computer o solo telefono, PICCOLO=1 telefono 360×640     SCHERMATE=<cartella> salva le schermate */
 import { createRequire } from "node:module";
 import { execFileSync } from "../aiuti/processi.mjs";
 import { createHash } from "node:crypto";
-import { readFileSync, existsSync, statSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, statSync, mkdirSync } from "node:fs";
 import { join, extname, dirname } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { Db, FINTO_JS, PID } from "../e2e-salvataggio/cloud-finto.mjs";
 const pw = createRequire((process.env.REVIEW_DIR || homedir() + "/COWORK/STAGEPLOT/review") + "/package.json")("playwright");
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../.."), FOTO = process.env.SCHERMATE || "";
+const ROOT = process.env.APP_ROOT || join(dirname(fileURLToPath(import.meta.url)), "../.."), FOTO = process.env.SCHERMATE || "";
 const T = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 if (FOTO) mkdirSync(FOTO, { recursive: true });
-let bene = 0; const male = [];
+let bene = 0; const male = [], fai = (n) => !process.env.SOLO || process.env.SOLO === n, FORME = process.env.TEL ? [process.env.TEL === "1"] : [false, true];
 const prova = (n, c, extra) => { if (c) bene++; else { male.push(n + (extra === undefined ? "" : " · " + String(extra).slice(0, 300))); console.log("  ✗ " + n + (extra === undefined ? "" : " · " + String(extra).slice(0, 300))); } };
 
 const MARTA = { id: "11111111-1111-4111-8111-111111111111", email: "marta.conti@example.com", nome: "Marta Conti" }, TOMMASO = { id: "22222222-2222-4222-8222-222222222222", email: "tommaso.riva@example.com", nome: "Tommaso Riva" };
+const LUCA = { id: "44444444-4444-4444-8444-444444444444", email: "luca.neri@example.com", nome: "Luca Neri" }, ANNA = { id: "55555555-5555-4555-8555-555555555555", email: "anna.fini@example.com", nome: "Anna Fini" };
 const SEGRETI = ["347 111 2233", "3471112233", "AB123CD", "trecento euro", "nota privatissima"];
 const SCHEDA = {
   convocazioni: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 11:00 | Scarico e montaggio | Service | Ingresso sul retro | furgone AB123CD |\n| 14:30 | Band a leggio | Ugo Prova | Palco | nota privatissima |\n| 17:15 | Prova generale | | Palco | |\n| 20:15 | Apertura porte | | | |\n| 21:00 | Concerto | | | |\n| | Smontaggio | | | |",
@@ -28,7 +29,7 @@ const db = new Db();
 /* collaboratori salvati e mail d’invito (lotto 1c): RUB null = database senza la 0166 (o spento), come nelle prove qui sotto */
 let RUB = null, MAIL = false, ESITO = { ok: true, inviata: true }; const spedite = [];
 const invito = (extra) => ({ id: "33333333-3333-4333-8333-33333333333" + COND.length, email: TOMMASO.email, livello: "guarda", parti: ["palco", "orari", "scaletta"], stato: "invitato", user_id: null, ...extra });
-function chi(uid) { return uid === MARTA.id ? MARTA : TOMMASO; }
+function chi(uid) { return [MARTA, LUCA, ANNA].find((x) => x.id === uid) || TOMMASO; }
 const testa = () => ({ titolo: db.riga().title, data: "2027-01-16", ora: "21:00", luogo: "Teatro di Montelago", titolare: { nome: MARTA.nome, email: MARTA.email } });
 const visto = () => createHash("sha256").update(JSON.stringify(db.riga().data) + rev).digest("hex");   // come cnd_visto: ultimo salvataggio e scheda
 const filtro = (x) => JSON.parse(execFileSync("deno", ["run", "--no-check", "--allow-read=" + join(ROOT, "supabase"), join(ROOT, "test/e2e-render/condividi-risposta.ts")], { cwd: ROOT, input: JSON.stringify(x) }).toString());
@@ -38,40 +39,54 @@ function miei(uid) {
   return { ok: true, attivo: ACCESO, inviti: ACCESO ? COND.filter((c) => c.stato === "invitato" && c.email === io.email).map((c) => ({ id: c.id, livello: c.livello, parti: c.parti, ...testa() })) : [],
     concerti: ACCESO ? COND.filter((c) => c.stato === "attivo" && c.user_id === uid).map((c) => ({ id: PID, invito: c.id, livello: c.livello, parti: c.parti, ...testa() })) : [] };
 }
+/* PASTI (0169): PASTI_SU = `condivisi_pasti`. Le stesse regole della migrazione, provate sul database vero in supabase/tests/schermate */
+let PASTI_SU = false, VIVA = null, NO_TOCCO = null;   // VIVA = la scheda che si può scrivere {sezione:{testo,versione}}
+const chiave = (t) => String(t).toLowerCase().replace(/[^a-zà-ÿ0-9]+/g, " ").trim();
 function rpc(uid, fn, a) {
+  if (/^scheda_/.test(fn) && !VIVA) return null;
+  if (fn === "scheda_leggi") return { ok: true, revisione: rev + 1, progetto: db.riga().title, sezioni: Object.keys(VIVA).map((k) => ({ sezione: k, ...VIVA[k] })) };
+  if (fn === "scheda_aggiorna") { const z = VIVA[a.p_sezione]; z.testo = a.p_testo; z.versione++; rev++; const scritto = chiave(VIVA.pasti.testo + " " + VIVA.convocazioni.testo); COND.forEach((c) => { if (c.pasti_segnati) c.pasti_segnati = c.pasti_segnati.filter((s) => s.nome.split(" ").every((w) => scritto.split(" ").includes(w))); }); return { ok: true, revisione: rev + 1, sezioni: [{ sezione: a.p_sezione, versione: z.versione }], versione: z.versione }; }
   chiamate.push({ uid, fn, a }); const io = chi(uid), mio = uid === MARTA.id;
-  if (fn === "cnd_miei") return senzaTitoli(miei(uid));
+  if (fn === "cnd_miei") return { ...senzaTitoli(miei(uid)), ...(PASTI_SU ? { pasti: true } : {}) };
+  if (fn === "cnd_pasto_tocca") { const c = COND.find((x) => x.id === a.p_invito); if (NO_TOCCO) return { ok: false, errore: NO_TOCCO }; if (!PASTI_SU || !mio || !c) return { ok: false, errore: "non_trovato" }; if (c.parti.includes("pasti") && !c.pasti_solo) return { ok: false, errore: "tutti" };
+    if (a.p_vede && !c.parti.includes("pasti")) { c.parti = [...c.parti, "pasti"]; c.pasti_solo = true; c.pasti_segnati = []; }
+    const segni = (c.pasti_segnati || []).filter((s) => !a.p_pasti.some((x) => x.nome === s.nome && (x.giorno || null) === (s.giorno || null))); c.pasti_segnati = a.p_vede ? segni.concat(a.p_pasti) : segni; versione++; return { ok: true, segnati: c.pasti_segnati }; }
   if (fn === "cnd_chi") return mio ? { ok: true, attivo: ACCESO, condivisi: COND.slice().reverse().map((c) => ({ ...c, user_id: undefined, nome: c.stato === "attivo" ? chi(c.user_id).nome : null, vede: { id: "V1", numero: 1, nome: "Versione 1" } })) } : { ok: false, errore: "non_trovato" };
   if (fn === "cnd_rubrica") return RUB && mio ? { ok: true, attivo: ACCESO, mail: MAIL, collaboratori: RUB.map((x) => ({ ...x })) } : null;
-  if (fn === "cnd_rubrica_salva") { const x = RUB.find((y) => (a.p_id ? y.id === a.p_id : y.email === a.p_email)); if (x) Object.assign(x, { nome: a.p_nome, email: a.p_email, parti: a.p_parti || x.parti }); else RUB.unshift({ id: "r" + (RUB.length + 1), nome: a.p_nome, email: a.p_email, parti: a.p_parti }); return { ok: true, id: x ? x.id : RUB[0].id }; }
+  if (fn === "cnd_rubrica_salva") { const x = RUB.find((y) => (a.p_id ? y.id === a.p_id : y.email === a.p_email)); if (x) Object.assign(x, { nome: a.p_nome, email: a.p_email, parti: a.p_parti || x.parti }); else RUB.unshift({ id: "r" + (RUB.length + 1), nome: a.p_nome, email: a.p_email, parti: a.p_parti, pasti_solo: a.p_solo === true }); return { ok: true, id: x ? x.id : RUB[0].id }; }
   if (fn === "cnd_rubrica_togli") { RUB = RUB.filter((x) => x.id !== a.p_id); return { ok: true }; }
   if (!ACCESO) return { ok: false, errore: "condivisi_spenti" };
   const c = COND.find((x) => x.id === a.p_id);
-  if (fn === "cnd_invita") { if (a.p_email === MARTA.email) return { ok: false, errore: "sei_tu" }; if (a.p_visto !== visto()) return { ok: false, errore: "versione_cambiata" }; const n = invito({ email: a.p_email, parti: a.p_parti }); COND.push(n); return { ok: true, id: n.id }; }
-  if (fn === "cnd_cambia") { if (a.p_visto !== visto()) return { ok: false, errore: "versione_cambiata" }; c.parti = a.p_parti; versione++; return { ok: true }; }
+  if (fn === "cnd_invita") { if (a.p_email === MARTA.email) return { ok: false, errore: "sei_tu" }; if (a.p_visto !== visto()) return { ok: false, errore: "versione_cambiata" }; const n = invito({ email: a.p_email, parti: a.p_parti, ...("p_solo" in a ? { pasti_solo: a.p_solo, pasti_segnati: [] } : {}) }); COND.push(n); return { ok: true, id: n.id }; }
+  if (fn === "cnd_cambia") { if (a.p_visto !== visto()) return { ok: false, errore: "versione_cambiata" }; c.parti = a.p_parti; if ("p_solo" in a) { c.pasti_solo = a.p_solo; c.pasti_segnati = c.pasti_segnati || []; } versione++; return { ok: true }; }
   if (fn === "cnd_togli") { c.stato = "tolto"; return { ok: true, link_attivi: 1, inviti_aperti: 0 }; }
   if (fn === "cnd_rispondi") { if (!c) return { ok: false, errore: "non_trovato" }; if (c.email !== io.email) return { ok: false, errore: "altro_indirizzo" }; c.stato = a.p_si ? "attivo" : "rifiutato"; c.user_id = uid; return { ok: true, progetto: a.p_si ? PID : null }; }
   if (fn === "cnd_esci") { COND.filter((x) => x.user_id === uid && x.stato === "attivo").forEach((x) => { x.stato = "uscito"; }); return { ok: true }; }
   return null;
 }
+let ULTIMA = null;
 function porta(uid, q) {
   letture++; if (STATO_PORTA) return [STATO_PORTA, { error: "x" }];
   if (q.miei) return [200, filtro({ miei: miei(uid) })];
   const c = COND.find((x) => x.stato === "attivo" && x.user_id === uid), parti = q.prova ? (uid === MARTA.id ? q.prova : null) : c && c.parti;
   if (!ACCESO || !parti || q.progetto !== PID) return [404, { error: "non_trovato" }];
   const segno = (versione + 1).toString(16).padStart(64, "0"); if (q.segno === segno) return [200, { segno, uguale: true }];
-  const doc = db.riga().data, dati = { titolo: db.riga().title, documento: doc, eventi: { [doc.active]: { data: "2027-01-16", ora: "21:00", luogo: "Teatro di Montelago" } }, planimetria: null, ancora: doc.active, ancora_gruppo: null, parti, livello: "guarda", titolare: { nome: MARTA.nome, email: MARTA.email }, sezioni: SCHEDA, visto: q.prova ? visto() : undefined, scaletta_note: parti.includes("note") };
-  return [200, filtro({ dati, segno, nascoste: !!q.prova })];
+  const doc = db.riga().data, dati = { titolo: db.riga().title, documento: doc, eventi: { [doc.active]: { data: "2027-01-16", ora: "21:00", luogo: "Teatro di Montelago" } }, planimetria: null, ancora: doc.active, ancora_gruppo: null, parti, livello: "guarda", titolare: { nome: MARTA.nome, email: MARTA.email }, sezioni: VIVA ? Object.fromEntries(Object.entries(VIVA).map(([k, z]) => [k, z.testo])) : SCHEDA, visto: q.prova ? visto() : undefined, scaletta_note: parti.includes("note") };
+  /* come cnd_dati e cnd_anteprima: la posizione provata, i segni dell'invito; senza invito nessun segno */
+  const suo = q.prova ? COND.find((x) => x.id === q.come) : c, solo = typeof q.solo === "boolean" ? q.solo : !!(suo && suo.pasti_solo);
+  if (PASTI_SU) dati.pasti_accesi = true;
+  if (solo) Object.assign(dati, { pasti_solo: true, pasti_segnati: (suo && suo.pasti_segnati) || [] });
+  ULTIMA = filtro({ dati, segno, nascoste: !!q.prova }); return [200, ULTIMA];
 }
 const CORS = { "access-control-allow-origin": "https://stageplot.it", "access-control-allow-headers": "authorization,apikey,content-type,x-client-info" };
 const browser = await pw[process.env.PW_BROWSER || "chromium"].launch(), errori = [];
 async function contesto(utente, telefono) {
-  const ctx = await browser.newContext({ viewport: telefono ? { width: 390, height: 844 } : { width: 1440, height: 900 }, deviceScaleFactor: FOTO ? 2 : 1, isMobile: !!telefono, hasTouch: !!telefono, serviceWorkers: "block", locale: "it-IT", timezoneId: "Europe/Rome" });
+  const ctx = await browser.newContext({ viewport: telefono ? (process.env.PICCOLO ? { width: 360, height: 640 } : { width: 390, height: 844 }) : { width: 1440, height: 900 }, deviceScaleFactor: FOTO ? 2 : 1, isMobile: !!telefono, hasTouch: !!telefono, serviceWorkers: "block", locale: "it-IT", timezoneId: "Europe/Rome" });
   await ctx.exposeFunction("__dbRun", (st, sc) => { const s = JSON.parse(st); return db.run(s, sc); });
   await ctx.exposeFunction("__cndRpc", (uid, fn, a) => rpc(uid, fn, JSON.parse(a)));
   const chi = { io: utente || TOMMASO }; ctx.entra = (u) => { chi.io = u; };   // lo stesso browser, un altro account
   const finto = () => { const io = chi.io; return FINTO_JS.replace(/var USER=\{.*?\};/, "var USER=" + JSON.stringify({ id: io.id, email: io.email }) + ";").replace(/rpc:function\(fn, args\)\{.*?error:null\}\); \}/,
-    "rpc:function(fn,a){ if(/^cnd_/.test(fn)) return window.__cndRpc(USER.id,fn,JSON.stringify(a||{})).then(function(d){ return {data:d,error:null}; }); return Promise.resolve({data:null,error:null}); }"); };
+    "rpc:function(fn,a){ if(/^(cnd|scheda)_/.test(fn)) return window.__cndRpc(USER.id,fn,JSON.stringify(a||{})).then(function(d){ return {data:d,error:null}; }); return Promise.resolve({data:null,error:null}); }"); };
   if (!finto().includes("__cndRpc")) throw new Error("la rete finta non si aggancia: è cambiato FINTO_JS");
   await ctx.route("**/*", async (r) => {
     const u = new URL(r.request().url());
@@ -98,7 +113,7 @@ const largo = (p, s) => p.evaluate((q) => { const r = document.querySelector(q);
 { const c = await contesto(null), p = await pagina(c, "/app/?demo=1"); const doc = await p.evaluate(() => { state.titolo = "Note d’inverno"; state.evDate = "2027-01-16"; state.luogo = "Teatro di Montelago"; return JSON.parse(docToJSON()); }); db.seed("Note d’inverno"); db.riga().user_id = MARTA.id; db.riga().data = doc; await c.close(); }
 const apri = async (p) => { await p.evaluate((id) => new Promise((ok) => window.__cloud.open(id, ok, true)), PID); await p.waitForFunction((id) => window.__cloud.currentId() === id, PID); };
 
-for (const tel of [false, true]) {
+for (const tel of fai("base") ? FORME : []) {
   const D = tel ? "telefono" : "computer"; console.log(D); COND = []; ACCESO = true; STATO_PORTA = 0; versione = 0; chiamate.length = 0;
   /* ── il titolare ── */
   const cm = await contesto(MARTA, tel), m = await pagina(cm, "/app/"); await apri(m); await m.waitForFunction(() => CND.attivo === true);
@@ -200,7 +215,7 @@ for (const tel of [false, true]) {
 }
 
 /* ── collaboratori salvati e mail d’invito ── */
-for (const tel of [false, true]) {
+for (const tel of fai("inviti") ? FORME : []) {
   const D = tel ? "telefono" : "computer"; console.log("inviti, " + D); COND = []; ACCESO = true; RUB = []; MAIL = true; ESITO = { ok: true, inviata: true }; chiamate.length = 0; spedite.length = 0;
   const c = await contesto(MARTA, tel), m = await pagina(c, "/app/"); await apri(m); await m.waitForFunction(() => CND.attivo === true);
   await m.evaluate(() => document.getElementById("bShare").click()); await m.waitForFunction(() => CND.P && CND.P.rubrica && CND.P.lista);
@@ -233,7 +248,7 @@ for (const tel of [false, true]) {
 }
 RUB = null; MAIL = false;
 /* DUE ACCOUNT NELLO STESSO BROWSER: esce il titolare, entra il collaboratore, poi torna il titolare */
-{ ACCESO = true; STATO_PORTA = 0; COND = [invito({ stato: "attivo", user_id: TOMMASO.id })]; const c = await contesto(MARTA), tutto = (p) => p.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.body.innerText, state])), dopo = (x) => SEGRETI.concat("Ugo Prova").filter((q) => x.includes(q)).join(", ");
+if (fai("base")) { ACCESO = true; STATO_PORTA = 0; COND = [invito({ stato: "attivo", user_id: TOMMASO.id })]; const c = await contesto(MARTA), tutto = (p) => p.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.body.innerText, state])), dopo = (x) => SEGRETI.concat("Ugo Prova").filter((q) => x.includes(q)).join(", ");
   const m = await pagina(c, "/app/"); await apri(m); await m.evaluate(() => new Promise((ok) => window.__cloud.condivisi.esciPoi(ok))); const uscito = await tutto(m); prova("stesso browser: uscito il titolare, non resta il suo concerto", !/inverno|Montelago/.test(uscito) && !dopo(uscito), dopo(uscito)); await m.close();
   c.entra(TOMMASO); const t = await c.newPage(); await t.goto("https://stageplot.it/app/privacy/", { waitUntil: "load" }).catch(() => {}); await t.evaluate(() => localStorage.setItem("sb-vsodplqkuvnsdiikvmjb-auth-token", "x")); await t.close();
   const v = await pagina(c, "/app/?condiviso=" + PID); await v.waitForSelector("#cndVista [data-v=orari]"); await v.click("#cndVista [data-v=orari]"); const visto1 = await tutto(v); prova("stesso browser: il collaboratore vede il concerto senza le parti spente", /Scarico e montaggio/.test(visto1) && !dopo(visto1) && !/trattoria in piazza/.test(visto1), dopo(visto1));
@@ -242,13 +257,101 @@ RUB = null; MAIL = false;
   const r = await pagina(c, "/app/"); await apri(r); prova("stesso browser: il titolare ritrova il suo progetto intero, non la vista del collaboratore", await r.evaluate(() => !document.getElementById("cndVista") && !document.body.classList.contains("cnd-su") && /inverno/.test(state.titolo))); await c.close();
 }
 /* ── interruttore a 0: l'app è quella di oggi ── */
-{
+if (fai("base")) {
   ACCESO = false; COND = [invito({ stato: "attivo", user_id: MARTA.id })]; const c = await contesto(MARTA), p = await pagina(c, "/app/"); await apri(p); await p.waitForFunction(() => !!CND.miei);
   prova("a 0: nessun elemento della condivisione in pagina", (await p.evaluate(() => document.querySelectorAll('.cnd,[id^="cnd"]').length)) === 0);
   await p.evaluate(() => document.getElementById("bCloud").click()); await p.waitForTimeout(300); prova("a 0: elenco dei progetti senza schede", await p.evaluate(() => !document.getElementById("cndTab") && !document.getElementById("cloudBody").classList.contains("cnd-con"))); await p.evaluate(() => { document.getElementById("cloudModal").style.display = "none"; });
   await p.evaluate(() => document.getElementById("bShare").click()); prova("a 0: Condividi apre subito la finestra di oggi", await p.evaluate(() => !document.getElementById("shareModal").hidden && !document.getElementById("cndPan")));
   const v = await pagina(c, "/app/?condiviso=" + PID); await v.waitForFunction(() => CND.V.stato === "via"); prova("a 0: un indirizzo condiviso non mostra niente", !/inverno/.test(await v.evaluate(() => document.body.innerText))); await c.close();
 }
+/* ── PASTI: un pasto per alcune persone ── */
+const scheda = () => ({
+  convocazioni: { versione: 1, testo: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 11:00 | Scarico e montaggio | Service | | |\n| 13:00 | Pranzo | | | |\n| 15:00 | Soundcheck | Band | Palco | |\n| 19:45 | Cena | | | |\n| 21:00 | Concerto | | | |" },
+  pasti: { versione: 1, testo: "Pranzo: 13:00, Trattoria del Ponte\nCena: 19:45, Locanda del Lago, 8 persone\nMerenda: 16:30, bar del teatro" }, logistica: { versione: 1, testo: "Scarico: dal retro" }, scaletta: { versione: 1, testo: "" }, info: { versione: 1, testo: "" }, organico: { versione: 1, testo: "" }, note: { versione: 1, testo: "" },
+});
+const persona = (x, extra) => invito({ id: x.id.replace(/^./, "9"), email: x.email, user_id: x.id, stato: "attivo", parti: ["palco", "orari", "scaletta"], pasti_solo: false, pasti_segnati: [], ...extra });
+/* la stessa riga sta nella Giornata e, ripiegata, in «Pasti»: sez = da quale delle due aprirla (la Giornata tiene insieme le gemelle) */
+const apriPasto = async (p, nome, sez) => { const clic = () => p.evaluate(([n, s]) => { const b = [...document.querySelectorAll("#schedaOv [data-sc=pp]")].find((x) => x.textContent.includes(n) && (!s || x.dataset.s === s)); if (b) b.click(); return !!b; }, [nome, sez || ""]);
+  if (!(await clic())) { await p.evaluate(() => { const b = [...document.querySelectorAll("#schedaOv button[aria-expanded=false]")].find((x) => /^\W*Pasti/.test(x.textContent)); if (b) b.click(); }); await p.waitForTimeout(150); if (!(await clic())) throw new Error("riga non trovata: " + nome); } await p.waitForSelector("#schedaOv .pg-foglio"); };
+const nomi = (p) => p.evaluate(() => [...document.querySelectorAll("#pgChi button")].map((b) => b.textContent + (b.getAttribute("aria-pressed") === "true" ? "+" : "-")).join(" "));
+const produzione = async (p) => { await p.evaluate(() => { schedaApri(); }); await p.waitForFunction(() => SC && SC.letta); await p.waitForSelector("#schedaOv [data-sc=pp]"); };
+for (const tel of fai("pasti") ? FORME : []) {
+  const D = "pasti, " + (tel ? "telefono" : "computer"); console.log(D); ACCESO = true; STATO_PORTA = 0; MAIL = false; NO_TOCCO = null; RUB = [{ id: "r1", nome: "Luca", email: LUCA.email, parti: ["palco", "orari"], pasti_solo: false }]; VIVA = scheda();
+  /* interruttore spento: né il pannello né il foglio cambiano, e non parte nessuna richiesta in più */
+  PASTI_SU = false; COND = [persona(TOMMASO), persona(ANNA, { parti: ["orari", "pasti"] })]; chiamate.length = 0;
+  const c0 = await contesto(MARTA, tel), s0 = await pagina(c0, "/app/"); await apri(s0); await s0.waitForFunction(() => CND.attivo === true); await produzione(s0); const prima = chiamate.length; await apriPasto(s0, "Cena"); await s0.waitForTimeout(400);
+  prova(D + ", spento: nel foglio niente nomi e niente richieste", !(await s0.locator("#pgChi, .pg-chi").count()) && !chiamate.slice(prima).some((x) => /^cnd_/.test(x.fn)), JSON.stringify(chiamate.slice(prima).map((x) => x.fn)));
+  await s0.evaluate(() => { schedaVoceChiudi(); schedaChiudi(true); cndApri(); }); await s0.waitForFunction(() => CND.P && CND.P.lista && CND.P.rubrica);
+  prova(D + ", spento: la casella «Pasti» è quella di prima, nessun selettore", (await s0.locator("#cndPan input[value=pasti]").count()) === 1 && !(await s0.locator(".cnd-tre, [data-cnd=pasti], [data-cnd=comeVede]").count())); await c0.close();
+
+  /* acceso: i nomi sul pasto */
+  PASTI_SU = true; COND = [persona(TOMMASO), persona(LUCA, { stato: "invitato", user_id: null, parti: ["orari", "pasti"], pasti_solo: true }), persona(ANNA, { parti: ["orari", "pasti"] })]; chiamate.length = 0;
+  const cm = await contesto(MARTA, tel), m = await pagina(cm, "/app/"); await apri(m); await m.waitForFunction(() => CND.pasti === true); await produzione(m); await apriPasto(m, "Cena"); await m.waitForFunction(() => document.querySelectorAll("#pgChi button").length === 2);
+  prova(D + ": nessuno lo vede finché non si tocca un nome", (await nomi(m)) === "Tommaso- Luca-" && /Nessun invitato lo vede\. Tocca un nome\./.test(await testo(m, "#pgChi")), await testo(m, "#pgChi"));
+  prova(D + ": chi li vede tutti non è da toccare", /Anna vede tutti i pasti\./.test(await testo(m, "#pgChi"))); await m.evaluate(() => document.getElementById("pgChi").scrollIntoView({ block: "center" })); await foto(m, `30 Pasto, nessuno, ${D}`);
+  await m.click("#pgChi button:has-text('Luca')"); await m.waitForFunction(() => document.querySelector("#pgChi [aria-pressed=true]"));
+  prova(D + ": toccato Luca lo vede Luca", (await nomi(m)) === "Tommaso- Luca+" && /Lo vede Luca\. Tommaso no\./.test(await testo(m, "#pgChi")), await testo(m, "#pgChi"));
+  await m.click("#pgChi button:has-text('Tommaso')"); await m.waitForFunction(() => document.querySelectorAll("#pgChi [aria-pressed=true]").length === 2); prova(D + ": aveva Pasti spento, ora vede solo questo", COND[0].pasti_solo === true && COND[0].parti.includes("pasti") && COND[0].pasti_segnati.every((s) => s.nome === "cena"), JSON.stringify(COND[0]));
+  prova(D + ": si toccano i nomi senza salvare il foglio", !chiamate.some((x) => x.fn === "scheda_aggiorna") && !(await m.evaluate(() => schedaVoceSporca()))); await foto(m, `31 Pasto, lo vedono due, ${D}`);
+  prova(D + ": niente testo tagliato nel foglio", !(await largo(m, "#pgChi")).length, (await largo(m, "#pgChi")).join(" | "));
+  /* un no del server: il nome non resta acceso */
+  NO_TOCCO = "non_trovato"; await m.click("#pgChi button:has-text('Luca')"); await m.waitForSelector("#pgChi [role=alert]"); prova(D + ": un no del server si dice e non cambia niente", (await nomi(m)) === "Tommaso+ Luca+", await nomi(m)); NO_TOCCO = null;
+  /* la riga negli orari è lo stesso pasto */
+  await m.evaluate(() => schedaVoceChiudi()); await apriPasto(m, "Cena", "pasti"); await m.waitForSelector("#pgChi"); prova(D + ": la stessa cena in Pasti ha gli stessi nomi", (await nomi(m)) === "Tommaso+ Luca+", await nomi(m));
+  await m.evaluate(() => schedaVoceChiudi()); await apriPasto(m, "Soundcheck", "convocazioni"); await m.waitForTimeout(200); prova(D + ": su una riga che non è un pasto niente nomi", !(await m.locator("#pgChi").count()));
+  await m.evaluate(() => schedaVoceChiudi()); await apriPasto(m, "Merenda"); await m.waitForSelector("#pgChi"); prova(D + ": un altro pasto non lo vede nessuno", (await nomi(m)) === "Tommaso- Luca-", await nomi(m));
+  await m.click("#pgChi button:has-text('Luca')"); await m.waitForSelector("#pgChi [aria-pressed=true]");
+  /* cambia nome: chi lo vedeva lo vede ancora; con il nome non salvato si chiede di salvare */
+  await m.evaluate(() => { const i = document.querySelector("#schedaOv .pg-foglio .pg-tit"); i.value = "Spuntino"; i.dispatchEvent(new Event("input", { bubbles: true })); }); await m.click("#pgChi button:has-text('Tommaso')"); prova(D + ": nome scritto e non salvato: prima si salva", /Salva prima il pasto/.test(await testo(m, "#pgChi")));
+  await m.click("#schedaOv .pg-foglio [data-sc=pp-salva]"); await m.waitForFunction(() => SC && !SC.ed && !SC.salvando); await m.waitForTimeout(300); prova(D + ": rinominato, chi lo vedeva lo vede ancora", /Spuntino: /.test(VIVA.pasti.testo) && COND[1].pasti_segnati.some((s) => s.nome === "spuntino") && !COND[1].pasti_segnati.some((s) => s.nome === "merenda"), JSON.stringify([VIVA.pasti.testo, COND[1].pasti_segnati]));
+  /* due pasti con lo stesso nome */
+  VIVA.pasti.testo += "\nSpuntino: 23:00, in camerino"; await m.evaluate(() => new Promise((ok) => schedaLeggi(ok))); await apriPasto(m, "Spuntino"); await m.waitForSelector("#pgChi p.am"); prova(D + ": due pasti con lo stesso nome: si dice e non si tocca", /Due pasti hanno questo nome/.test(await testo(m, "#pgChi")) && (await m.locator("#pgChi button:not([disabled])").count()) === 0); VIVA.pasti.testo = VIVA.pasti.testo.replace(/\nSpuntino: 23:00.*$/, "");
+  await m.evaluate(() => { schedaVoceChiudi(); schedaChiudi(true); });
+
+  /* il pannello: tre posizioni */
+  await m.evaluate(() => cndApri()); await m.waitForFunction(() => CND.P && CND.P.lista && CND.P.rubrica); prova(D + ": l'invito nuovo nasce con Pasti spento", (await m.evaluate(() => document.querySelector('#cndPan [data-cnd=pasti][data-dove=nuovo][aria-checked=true]').getAttribute("data-v"))) === "no");
+  prova(D + ": chi vede alcuni pasti si legge dall'elenco", /i pasti segnati/.test(await testo(m, "#cndPan")));
+  await m.click(`#cndPan [data-cnd=apriRiga][data-id="${COND[0].id}"]`); await m.waitForSelector("#cndPan [data-dove=riga][data-cnd=pasti]"); const riga = await testo(m, "#cndPan .cnd-sotto");
+  prova(D + ": dove è segnato, e quali adesso", /Vede solo i pasti in cui c’è il suo nome\. Adesso: cena\./.test(riga) && /Un pasto nuovo non lo vede finché non lo segni\./.test(riga), riga); await m.evaluate(() => document.querySelector("#cndPan .cnd-sotto").scrollIntoView({ block: "center" })); await foto(m, `32 Condividi, dove è segnato, ${D}`);
+  prova(D + ": il selettore sta su una riga e niente è tagliato", !(await largo(m, "#cndPan")).length && (await m.evaluate(() => [...document.querySelectorAll("#cndPan .cnd-sotto .cnd-tre button")].every((b) => b.offsetTop === b.parentNode.firstChild.offsetTop && b.scrollWidth <= b.clientWidth))), (await largo(m, "#cndPan")).join(" | "));
+  /* «Come lo vede Tommaso» */
+  await m.click("#cndPan [data-cnd=comeVede]"); const f = m.frameLocator("#cndFrame"); await f.locator(".cnd-tb button").first().waitFor({ timeout: 60000 }); prova(D + ": «Come lo vede Tommaso»", /Come lo vede Tommaso/.test(await testo(m, "#cndProva")));
+  await f.locator('.cnd-tb [data-v="pasti"]').click(); await f.locator(".cnd-r").first().waitFor(); const visto1 = await f.locator("#cndVista").innerText(); prova(D + ": vede la cena e basta", /Cena/.test(visto1) && !/Pranzo|Ponte|Spuntino|Merenda/.test(visto1), visto1); await foto(m, `33 Come lo vede, ${D}`);
+  prova(D + ": nella risposta non c'è traccia degli altri pasti", !/pranzo|ponte|spuntino|merenda|13:00|16:30|pasti_solo|segnat/i.test(JSON.stringify(ULTIMA)), JSON.stringify(ULTIMA).slice(0, 300)); await m.click("#cndProva [data-cnd=chiudiProva]"); prova(D + ": guardare non cambia niente", !chiamate.some((x) => x.fn === "cnd_cambia"));
+  /* a «Tutti»: si guarda, poi si salva in un colpo solo */
+  await m.click("#cndPan [data-dove=riga][data-v=tutti]"); await m.click("#cndPan [data-cnd=salvaRiga]"); await m.waitForSelector("#cndFrame"); prova(D + ": l'anteprima prova la posizione scelta", /&solo=0$/.test(await m.getAttribute("#cndFrame", "src")), await m.getAttribute("#cndFrame", "src"));
+  for (let i = 0; i < 9 && !(await m.locator("#cndProvaPie [data-cnd=finito]").count()); i++) { await m.waitForSelector("#cndProvaPie [data-cnd=avanti], #cndProvaPie [data-cnd=finito]", { timeout: 60000 }); if (await m.locator("#cndProvaPie [data-cnd=avanti]").count()) await m.click("#cndProvaPie [data-cnd=avanti]"); await m.waitForTimeout(150); }
+  await m.click("#cndProvaPie [data-cnd=finito]"); await m.waitForFunction(() => CND.P && !CND.P.aperta && !CND.P.busy); const cam = chiamate.filter((x) => x.fn === "cnd_cambia").pop(); prova(D + ": parti e posizione partono insieme", cam && cam.a.p_solo === false && cam.a.p_parti.includes("pasti") && COND[0].pasti_solo === false, JSON.stringify(cam));
+  /* la rubrica ricorda la posizione; «Rifai l'invito» anche */
+  RUB[0].parti = ["orari", "pasti"]; RUB[0].pasti_solo = true; COND[1].stato = "tolto"; await m.evaluate(() => { cndPanChiudi(); cndApri(); }); await m.waitForFunction(() => CND.P && CND.P.lista && CND.P.rubrica); const posiz = () => m.evaluate(() => document.querySelector("#cndPan [data-cnd=pasti][data-dove=nuovo][aria-checked=true]").getAttribute("data-v"));
+  await m.fill("#cndMail", "Luc"); await m.click("#cndSugg [data-cnd=scegli]"); prova(D + ": scelto dalla rubrica, «dove è segnato» torna", (await posiz()) === "solo"); await m.evaluate(() => { cndPanChiudi(); cndApri(); }); await m.waitForFunction(() => CND.P && CND.P.lista && CND.P.rubrica);
+  await m.click("#cndPan [data-cnd=rifai]"); prova(D + ": «Rifai l'invito» ricorda la posizione", (await posiz()) === "solo");
+  await m.click("#cndInvitaB"); await m.waitForSelector("#cndFrame"); for (let i = 0; i < 9 && !(await m.locator("#cndProvaPie [data-cnd=finito]").count()); i++) { await m.waitForSelector("#cndProvaPie [data-cnd=avanti], #cndProvaPie [data-cnd=finito]", { timeout: 60000 }); if (await m.locator("#cndProvaPie [data-cnd=avanti]").count()) await m.click("#cndProvaPie [data-cnd=avanti]"); await m.waitForTimeout(150); }
+  prova(D + ": l'anteprima di un invito nuovo non mostra pasti", !/Cena|Pranzo/.test(JSON.stringify(ULTIMA)), JSON.stringify(ULTIMA).slice(0, 200)); await m.click("#cndProvaPie [data-cnd=finito]"); await m.waitForSelector("#cndTesto"); const inv = chiamate.filter((x) => x.fn === "cnd_invita").pop();
+  prova(D + ": l'invito nasce su «dove è segnato» e si dice che cosa fare", inv.a.p_solo === true && /tocca il suo nome/.test(await testo(m, ".cnd-pronto")), JSON.stringify(inv.a)); await cm.close();
+
+  /* chi collabora: non segnato, non lo sa nemmeno */
+  COND = [persona(TOMMASO, { parti: ["orari", "pasti"], pasti_solo: true, pasti_segnati: [] })]; const ct = await contesto(TOMMASO, tel), t = await pagina(ct, "/app/?condiviso=" + PID); await t.waitForSelector("#cndVista .cnd-tb button"); await t.locator('#cndVista [data-v="pasti"]').click(); await t.waitForSelector("#cndVista .cnd-vuoto");
+  prova(D + ": senza pasti suoi la frase è neutra", /Per ora qui non c’è nessun pasto\./.test(await testo(t, "#cndVista")), await testo(t, "#cndVista")); prova(D + ": e la risposta non ne porta traccia", !/cena|pranzo|spuntino|locanda|ponte|19:45|13:00/i.test(JSON.stringify(ULTIMA)), JSON.stringify(ULTIMA)); await foto(t, `34 Chi non è segnato, ${D}`); await ct.close();
+}
+/* ── IMPRONTA=<file>: a `condivisi_pasti` spento ogni schermata e ogni richiesta, scritte in un file. Si lancia due volte, su questa versione e (APP_ROOT) su quella di prima: i due file devono essere uguali ── */
+if (process.env.IMPRONTA) for (const tel of FORME) {
+  const passi = []; PASTI_SU = false; ACCESO = true; STATO_PORTA = 0; MAIL = false; rev = 0; versione = 0; chiamate.length = 0;
+  VIVA = scheda(); RUB = [{ id: "r1", nome: "Luca", email: LUCA.email, parti: ["palco", "orari", "pasti"] }]; COND = [persona(TOMMASO), persona(ANNA, { parti: ["orari", "pasti"] }), persona(LUCA, { stato: "invitato", user_id: null })]; COND.forEach((c) => { delete c.pasti_solo; delete c.pasti_segnati; });
+  const segna = async (p, n) => { await p.waitForTimeout(250); passi.push([n, await p.evaluate(() => ["#cndPan", "#cndProva", "#cndVista", "#cndInvito", "#schedaOv"].map((q) => { const e = document.querySelector(q); return e ? q + e.outerHTML : ""; }).join("\n")), JSON.stringify(chiamate).replace(/[0-9a-f]{64}/g, "<visto>")]); };   /* <visto>: impronta di un documento di prova che nasce nuovo a ogni giro */
+  const c = await contesto(MARTA, tel), m = await pagina(c, "/app/"); await apri(m); await m.waitForFunction(() => CND.attivo === true); await produzione(m); await segna(m, "produzione");
+  for (const [n, sez] of [["Cena"], ["Merenda"], ["Soundcheck"], ["Pranzo", "pasti"]]) { await apriPasto(m, n, sez); await segna(m, "foglio " + n); await m.evaluate(() => schedaVoceChiudi()); }
+  await apriPasto(m, "Merenda"); await m.evaluate(() => { const i = document.querySelector("#schedaOv .pg-foglio .pg-tit"); i.value = "Spuntino"; i.dispatchEvent(new Event("input", { bubbles: true })); }); await m.click("#schedaOv .pg-foglio [data-sc=pp-salva]"); await m.waitForFunction(() => SC && !SC.ed && !SC.salvando); await segna(m, "rinominato");
+  await m.evaluate(() => { schedaChiudi(true); cndApri(); }); await m.waitForFunction(() => CND.P && CND.P.lista && CND.P.rubrica); await segna(m, "pannello");
+  await m.check("#cndPan input[data-dove=nuovo][value=pasti]"); await segna(m, "pasti accesi"); await m.uncheck("#cndPan input[data-dove=nuovo][value=pasti]"); await segna(m, "pasti spenti");
+  await m.click(`#cndPan [data-cnd=apriRiga][data-id="${COND[0].id}"]`); await segna(m, "riga"); await m.check("#cndPan input[data-dove=riga][value=pasti]"); await segna(m, "riga cambiata"); await m.click("#cndPan [data-cnd=salvaRiga]"); await m.waitForSelector("#cndFrame");
+  const finoInFondo = async () => { for (let i = 0; i < 9 && !(await m.locator("#cndProvaPie [data-cnd=finito]").count()); i++) { await m.waitForSelector("#cndProvaPie [data-cnd=avanti], #cndProvaPie [data-cnd=finito]", { timeout: 60000 }); await segna(m, "prova " + i); if (await m.locator("#cndProvaPie [data-cnd=avanti]").count()) await m.click("#cndProvaPie [data-cnd=avanti]"); await m.waitForTimeout(150); } await m.click("#cndProvaPie [data-cnd=finito]"); };
+  await finoInFondo(); await m.waitForFunction(() => CND.P && !CND.P.aperta && !CND.P.busy); await segna(m, "salvata");
+  await m.fill("#cndMail", "nuova.prova@example.com"); await m.click("#cndInvitaB"); await m.waitForSelector("#cndFrame"); await finoInFondo(); await m.waitForSelector("#cndTesto"); await segna(m, "invitata"); await c.close();
+  for (const [u, pasti] of [[ANNA, VIVA.pasti.testo], [ANNA, ""], [TOMMASO, VIVA.pasti.testo]]) { VIVA.pasti.testo = pasti; const ct = await contesto(u, tel), t = await pagina(ct, "/app/?condiviso=" + PID); await t.waitForSelector("#cndVista .cnd-tb button"); for (const v of await t.evaluate(() => [...document.querySelectorAll("#cndVista .cnd-tb [data-v]")].map((b) => b.dataset.v))) { await t.locator(`#cndVista .cnd-tb [data-v="${v}"]`).click(); await segna(t, u.nome + " " + v); } passi.push(["risposta " + u.nome, JSON.stringify(ULTIMA), ""]); await ct.close(); }
+  writeFileSync(process.env.IMPRONTA, JSON.stringify(passi, null, 1)); console.log("impronta: " + passi.length + " passi, " + passi.reduce((n, x) => n + x[1].length, 0) + " caratteri");
+}
+VIVA = null; PASTI_SU = false;
 await browser.close();
 prova("nessun errore in pagina", !errori.length, errori.join(" | "));
 console.log(`condivisione a schermo: ${bene} prove, ${male.length} fallite`); process.exit(male.length ? 1 : 0);

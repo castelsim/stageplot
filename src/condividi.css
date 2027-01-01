@@ -153,3 +153,22 @@ body.dark .cnd-ck input:checked{--ck:url("data:image/svg+xml,%3Csvg xmlns='http:
 body.cnd-su #cloudToast{z-index:299;bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
 /* chi arriva per la prima volta: benvenuto e misure del palco aspettano che l'invito sia chiuso */
 body.cnd-invito .modal:not(#confirmModal){display:none!important}
+/* «Pasti»: Spento · Dove è segnato · Tutti */
+.cnd-tre{padding-top:10px}
+.cnd-tre>b{display:block;font-size:15px;line-height:20px;font-weight:600;padding-bottom:5px}
+.cnd-tre>div{display:flex;border:1px solid var(--c4);border-radius:3px;overflow:hidden}
+.cnd-tre>div>button{flex:1 1 auto;min-width:0;height:34px;padding:0 6px;border:0;border-left:1px solid var(--c4);border-radius:0;background:var(--cs);color:var(--c1);font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
+.cnd-tre>div>button:first-child{border-left:0}
+.cnd-tre>div>button[aria-checked=true]{background:var(--cp);color:var(--cpt);font-weight:600}
+.cnd-tre>div>button:focus-visible{outline-offset:-3px}
+.cnd-no.am{color:var(--ca)}
+/* i nomi sul foglio del pasto, in Produzione: pieno = lo vede */
+.pg-chi{font-size:13px;line-height:18px;color:var(--text-2)}
+.pg-chi>div{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 2px}
+.pg-chi button{height:34px;max-width:100%;padding:0 12px;border:1px solid var(--border-strong);border-radius:3px;background:none;color:var(--text);font:500 14px/1 Barlow,var(--font-ui);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pg-chi button[aria-pressed=true]{background:#17233d;border-color:#17233d;color:#fff;font-weight:600}
+body.dark .pg-chi button[aria-pressed=true]{background:#e8edf5;border-color:#e8edf5;color:#111a2b}
+.pg-chi button:disabled{opacity:.5;cursor:default}
+.pg-chi p{margin:4px 0 0}
+.pg-chi p.am{color:#9a4a10}
+body.dark .pg-chi p.am{color:#f0b27a}

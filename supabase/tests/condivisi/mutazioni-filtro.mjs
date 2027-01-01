@@ -1,5 +1,5 @@
 /* Mutazioni del filtro e della porta della condivisione: ognuna toglie UNA difesa dal codice della funzione e le prove Deno devono diventare ROSSE.
-   Prima, le prove sul codice vero devono essere verdi. Uso: node supabase/tests/condivisi/mutazioni-filtro.mjs [nome]   (serve deno; circa un minuto) */
+   Prima, le prove sul codice vero devono essere verdi. Uso: node supabase/tests/condivisi/mutazioni-filtro.mjs [nome | inizio*]   (serve deno). PARTE=k/n ne fa una su n: la CI le divide */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -91,10 +91,10 @@ const M = [
   ["prova_come_a_tutti", P, "come, come !== null);", "come, true);"], ["messaggio_nel_registro", P, "e instanceof Error ? e.name :", "e instanceof Error ? e.message :"], ["si_conserva", P, "private, no-store, max-age=0", "public, max-age=60"], ["404_diverso", P, "|| (come !== null && !UUID.test(come))) return nonTrovato();", '|| (come !== null && !UUID.test(come))) return json({ error: "dati_non_validi" }, 404);'],
   /* 30/12: una parte spenta non esce nemmeno dalle altre */
   ["pasto_negli_orari", F, "piano.filter((r) => { if (!spenta(r)) return true;", "piano.filter((r) => { if (r) return true;"], ["pasto_tolto_non_contato", F, "if (!spenta(r)) return true; conto.n++; return false;", "if (!spenta(r)) return true; return false;"],
-  ["pasto_solo_se_tabella_nota", F, ": [r.cosa, r.chi, r.dove, r.appunto]).some(unPasto));", ": [r.cosa]).some(unPasto));"], ["pasto_toglie_le_prove", F, "E_PASTO.test(t) && !ALTRO_IMPEGNO.test(t)", "E_PASTO.test(t)"],
-  ["pasto_nella_cosa", F, "!vietaCosa(r.cosa) ? pulito", "true ? pulito"], ["prove_prima_di_cena", F, '.replace(RISPETTO_AL_PASTO, " ")', ""], ["pasto_nelle_celle", F, "const vieta = (x: unknown) => vietaNome(x) || !conPasti && (mia ? segni!.altro(String(x ?? \"\"), nomeRiga(r)) : nominaPasto(x) ||", "const vieta = (x: unknown) => vietaNome(x) || !conPasti && (mia ? segni!.altro(String(x ?? \"\"), nomeRiga(r)) : false ||"],
+  ["pasto_solo_se_tabella_nota", F, ": [r.cosa, r.chi, r.dove, r.appunto]).some(eUnPasto));", ": [r.cosa]).some(eUnPasto));"], ["pasto_toglie_le_prove", F, "E_PASTO.test(t) && !ALTRO_IMPEGNO.test(t)", "E_PASTO.test(t)"],
+  ["pasto_nella_cosa", F, "!vietaCosa(r.cosa) ? pulito", "true ? pulito"], ["prove_prima_di_cena", F, '(pastoConOra(x) || NOMINA_PASTO.test(piega(String(x ?? "")).replace(RISPETTO_AL_PASTO, " ")))', '(pastoConOra(x) || nominaPasto(x))'], ["pasto_nelle_celle", F, "const vieta = (x: unknown) => vietaNome(x) || !conPasti && (mia ? segni!.altro(String(x ?? \"\"), nomeRiga(r)) : nominaPasto(x) ||", "const vieta = (x: unknown) => vietaNome(x) || !conPasti && (mia ? segni!.altro(String(x ?? \"\"), nomeRiga(r)) : false ||"],
   ["pasto_in_scaletta", F, "if (!conPasti && !pieno(v.n) && SOLO_PASTO", "if (false && SOLO_PASTO"], ["brano_che_si_chiama_cena", F, "!conPasti && !pieno(v.n) && SOLO_PASTO", "!conPasti && SOLO_PASTO"], ["titolo_con_l_ora_del_pasto", F, "(pastoConOra(v.titolo) || suoConOra", "(suoConOra"],
-  ["nota_con_l_ora_del_pasto", F, "!conPasti && (pastoConOra(x) || suoConOra(segni, x)) ||", "!conPasti && suoConOra(segni, x) ||"], ["pasto_in_logistica", F, "const cibo = !conPasti && eUnPasto(et || t)", "const cibo = false"], ["pasto_dentro_una_voce", F, "vieta = !conPasti && pastoConOra(t) || ", "vieta = "],
+  ["nota_con_l_ora_del_pasto", F, "!conPasti && (pastoConOra(x) || !!segni &&", "!conPasti && (!!segni &&"], ["pasto_in_logistica", F, "const cibo = !conPasti && eUnPasto(et || t)", "const cibo = false"], ["pasto_dentro_una_voce", F, "vieta = !conPasti && pastoConOra(t) || ", "vieta = "],
   ["righe_sotto_i_pasti", F, "(argomento || cibo) && RIMANDO", "argomento && RIMANDO"], ["pasto_sul_palco", F, "palcoPerCollaboratore(aperti ? scelta.stato : statoSenzaPasti(scelta.stato, segni), nomi)", "palcoPerCollaboratore(scelta.stato, nomi)"], ["pasto_nelle_zone", F, 'via(z, ["label"])', "z"],
   ["pasto_nei_disegni", F, 'via(f, ["s"])', "f"], ["parole_dell_app", F, "PIANO_PASTI.source.replace(/^\\\\b\\(|\\)\\\\b$/g, \"\")", '"xyz"'], ["chi_se_ne_occupa", F, 'INCARICO.test(String(x ?? "")) || nomeNelTesto(x)', "nomeNelTesto(x)"], ["nome_nella_frase", F, 'INCARICO.test(String(x ?? "")) || nomeNelTesto(x)', 'INCARICO.test(String(x ?? ""))'],
   ["voci_di_servizio", F, "montacarichi,bagno,bagni,pioggia,autostrada,riscaldamento,facchini,transenne,navetta,", ""], ["accordatura_senza_fine", F, "44\\d(?=\\s*(?:hz)?\\s*(?:[.,;]|$))", "44\\d"], ["mic_senza_seguito", F, "\\d{1,2}(?= (?:in mano|su asta)\\b)", "\\d{1,3}"],
@@ -108,7 +108,7 @@ const M = [
   ["segnati_giorno_del_concerto_nell_ora", F, '(oggi ? quando.replace(oggi, " ") : quando).trim()', "quando.trim()"],
   ["segnati_intestazione_orari", F, "if (giorniOrari || quando &&", "if (quando &&"], ["segnati_riga_con_data_altrove", F, 'if (!g || g.size > 1) return "?";', 'if (!g) return "?";'],
   ["segnati_riga_con_giorno_nelle_celle", F, 'const g = giorni(righeOrari[r.n as number] ?? ""), sopra', 'const g = giorni(String(r.cosa)), sopra'],
-  ["segnati_gruppo_nelle_celle", F, "if (altroChi(dentro, nome) || ", "if ("], ["segnati_seconda_ora_nelle_celle", F, "[...oreIn(dentro)].some((o) => o !== ora && o !== r.fine) || ", ""],
+  ["segnati_gruppo_nelle_celle", F, "if (altroChi(dentro, nome) || ", "if ("], ["segnati_seconda_ora_nelle_celle", F, "[...oreIn(mezze(dentro))].some((o) => o !== ora && o !== r.fine) || ", ""],
   ["segnati_ora_di_un_altro", F, " || oraDiUnAltro(nome, ora)) return false;", ") return false;"],
   ["segnati_intestazione_di_giorno", F, "return !giorniPasti && !(daPasti", "return !(daPasti"], ["segnati_data_nella_voce", F, 'if (!g || g.size > 1) return false;\n      const giorno = [...g][0] ?? "";\n      if (giorno) return', 'if (!g) return false;\n      const giorno = [...g][0] ?? "";\n      if (giorno) return'],
   ["segnati_giorno_a_parole", F, "return GIORNO_A_PAROLE.test(parole) || GIORNO_PUNTATO.test(resto) ? null : date;", "return GIORNO_PUNTATO.test(resto) ? null : date;"],
@@ -119,10 +119,10 @@ const M = [
   ["segnati_nota_di_conferma", F, "|chiamat[oaie]|entro)\\s+(il\\s+)?", "|chiamat[oaie]|entro)\\s+(mai\\s+)"], ["segnati_ora_col_punto", F, '"$1$2:$3");', '"$1$2.$3");'],
   ["segnati_voce_datata_senza_data", F, "if (giorno) return segnato(giorno, nome, false);", "if (giorno) return segnato(giorno, nome, giorno === casa);"],
   ["segnati_orari_datati_senza_data", F, " && !datate.has(casa + \"|\" + nome)) ||", ") ||"],
-  ["segnati_nomi_dei_pasti", F, "eUnPasto(x) || !!segni && segni.pasto(x)", "eUnPasto(x)"], ["segnati_nomi_in_logistica", F, "|| !!fuori && fuori.pasto(riga);", ";"],
+  ["segnati_nomi_in_logistica", F, "|| !!fuori && fuori.pasto(riga);", ";"],
   ["segnati_altro_nella_riga", F, '(mia ? segni!.altro(String(x ?? ""), nomeRiga(r)) : nominaPasto(x) ||', "(mia ? false : nominaPasto(x) ||"], ["segnati_altro_nella_voce", F, " || !!segni && segni.altro(corpo, nomePasto(et)) ||", " ||"],
-  ["segnati_altro_gruppo_nel_testo", F, "altro: (t, nome) => altroChi(t, nome) || ", "altro: (t, nome) => "], ["segnati_seconda_ora_nel_testo", F, "oreIn(t).size > 1 || ", ""],
-  ["segnati_altra_occasione", F, "fuoriNome(t, OCCASIONE, nome) || [...nomi]", "[...nomi]"], ["segnati_dalle_alle", F, '"ore $1").replace', '"ore $1 alle 23:59").replace'],
+  ["segnati_altro_gruppo_nel_testo", F, "altro: (t, nome) => altroChi(t, nome) || ", "altro: (t, nome) => "], ["segnati_seconda_ora_nel_testo", F, "oreIn(mezze(t)).size > 1 || ", ""],
+  ["segnati_altra_occasione", F, "fuoriNome(t, OCCASIONE, nome) || nelPosto(t)", "nelPosto(t)"], ["segnati_dalle_alle", F, '"ore $1").replace', '"ore $1 alle 23:59").replace'],
   ["segnati_cosa_coperta", F, "!conPasti && !mia && (pastoConOra(x)", "!conPasti && (pastoConOra(x)"], ["segnati_voci_altrui", F, "if (cibo || altrui) { conto.n++; continue; }", "if (cibo) { conto.n++; continue; }"],
   ["segnati_righe_con_barra", F, "if (segni) continue; righe?.push(n)", "righe?.push(n)"], ["segnati_coperte", F, "!!segni && sicura && !coperte.has(r) &&", "!!segni &&"],
   ["segnati_giorno_ereditato", F, 'return suo && sopra && suo !== sopra ? "?" : suo || sopra;', "return suo;"], ["segnati_giorno_discorde", F, 'return suo && sopra && suo !== sopra ? "?" : suo || sopra;', "return suo || sopra;"],
@@ -148,41 +148,64 @@ const M = [
   ["segnati_giorno_nei_pasti_anche_sopra", F, "daPasti >= 0 && n > daPasti", "daPasti >= 0"],
   ["segnati_pasto_non_e_intestazione", F, "return !NON_PASTI.has(nome) && !eUnPasto(nome) && !segnatiNomi", "return !NON_PASTI.has(nome) && !segnatiNomi"],
   ["segnati_nota_non_e_intestazione", F, "return !NON_PASTI.has(nome) && !eUnPasto(nome)", "return !eUnPasto(nome)"],
-  ["segnati_insolito_nelle_celle", F, "nominaPasto(x) || !!segni && segni.nomina(x));", "nominaPasto(x));"],
-  ["segnati_insolito_in_cosa", F, "(pastoConOra(x) || !!segni && segni.nomina(x) || NOMINA", "(pastoConOra(x) || NOMINA"],
-  ["segnati_insolito_in_chi", F, ": [r.chi]), `", ": []), `"],
-  ["segnati_gruppi_non_sono_pasti", F, "!nonUnPasto(n) && !persona(n)", "!persona(n)"],
-  ["segnati_gruppo_non_e_pasto", F, "nome.replace(UN_GRUPPO, \" \")", "nome"],
+  ["segnati_insolito_nelle_celle", F, "(segni.nomina(x) || segni.racconta(x)));", "segni.racconta(x));"],
+  
   ["segnati_impegno_non_e_pasto", F, ".replace(new RegExp(ALTRO_IMPEGNO, \"g\"), \" \")", ""],
   ["segnati_gruppo_con_un_pasto", F, ".every((w) => ACCANTO.has(w))", ".some((w) => ACCANTO.has(w))"],
-  ["segnati_persona_non_e_pasto", F, "!nonUnPasto(n) && !persona(n)", "!nonUnPasto(n)"],
-  ["segnati_persona_con_ora", F, "!conOra.has(n) && ", ""],
-  ["segnati_persona_e_riga", F, "!righe.includes(` ${n} `) && ", ""],
-  ["segnati_persona_in_un_impegno", F, "piano.filter((r) => !impegno(r)).map", "piano.map"],
-  ["segnati_ora_del_gruppo_in_mezzo", F, ".includes(` ${x.nome} `)),", " === ` ${x.nome} `),"],
-  ["segnati_persona_battesimo", F, "(BATTESIMO.has(n.split(\" \")[0]) || convocati.has(n))", "convocati.has(n)"],
-  ["segnati_persona_convocata", F, "(BATTESIMO.has(n.split(\" \")[0]) || convocati.has(n))", "BATTESIMO.has(n.split(\" \")[0])"],
-  ["segnati_convocati_arrivo", F, "ALTRO_IMPEGNO.test(c) || CONVOCA.test(c)", "ALTRO_IMPEGNO.test(c)"],
-  ["segnati_convocati_in_due", F, ".split(/[,;/+&]|\\se\\s/).map(nomePasto)", ".split(\"§\").map(nomePasto)"],
-  ["segnati_ora_del_gruppo", F, "!!segni && segni.ora(r) || ", ""],
-  ["segnati_ora_del_gruppo_e_impegno", F, "ora: (r) => !ALTRO_IMPEGNO.test(piega(String(r.cosa ?? \"\"))) && ", "ora: (r) => "],
+  
+  
+  
+  
+  
+  ["segnati_rovescia_tutto", F, 'return "si";\n      /* «Partenza', 'return "si"; if (sicura && !eUnPasto(r.cosa)) return "si";\n      /* «Partenza'],
+  ["segnati_rovescia_sconosciuta_legge", F, '" "))) ? "via" : "copri";', '" "))) ? "via" : "si";'],
+  ["segnati_rovescia_copri_legge_la_cosa", F, '!coperte.has(r) && giudizio.get(r) !== "copri" && !vietaCosa', "!coperte.has(r) && !vietaCosa"],
+  ["segnati_rovescia_copri_legge_il_posto", F, '|| coperte.has(r) || giudizio.get(r) === "copri") {', "|| coperte.has(r)) {"],
+  ["segnati_rovescia_ora_sua", F, "return oraSua || suoPosto ||", "return suoPosto ||"],
+  ["segnati_rovescia_posto", F, "return oraSua || suoPosto ||", "return oraSua ||"],
+  ["segnati_rovescia_nome_in_cosa", F, "const certo = sicura && !ha(r.cosa, daNome) && certa", "const certo = sicura && certa"],
+  ["segnati_rovescia_partenza_sparisce", F, "if (sicura && !oraSua && IMPEGNO_CERTO", "if (false && IMPEGNO_CERTO"],
+  ["segnati_rovescia_parole_del_nome", F, ".filter((w) => !paroleNomi.has(w)).join", ".join"],
+  ["segnati_rovescia_cibo", F, "return !CIBO_INSOLITO.test(t);", "return true;"],
+  ["segnati_rovescia_gruppo_all_ora", F, "ws.length > 0 && !oraSua &&", "ws.length > 0 &&"],
+  ["segnati_rovescia_persona_in_chi", F, "nominaChi: (x) => ha(x, daNome, BATTESIMO)", "nominaChi: (x) => ha(x, daNome)"],
+  ["segnati_rovescia_pasto_in_chi", F, "nominaPasto(r.chi) || segni.nominaChi(r.chi) ||", "segni.nominaChi(r.chi) ||"],
+  ["segnati_rovescia_dieta", F, "!nonUnPasto(x.nome) && !(x.dieta && !x.ore.size)", "!nonUnPasto(x.nome)"],
+  ["segnati_rovescia_impegni_nuovi", F, "(arriv[oi]|accordatura|allestimento|", "("],
+  /* ora e posto dei pasti non segnati, ovunque siano scritti */
+  ["racconta_via", F, "if (oraSua && suoPosto || doveUguale(r) &&", "if (doveUguale(r) &&"], ["racconta_posto_generico", F, "oraSua && suoPosto || doveUguale(r) && !(certo", "oraSua && suoPosto || false && !(certo"],
+  ["racconta_cibo_certo", F, " && !parlaDiCibo(r.cosa))", ")"], ["segnati_gente_nel_posto", F, 'piega(t).replace(NON_MANGIANO, " ")', "piega(t)"], ["segnati_ora_dopo_due_punti", F, ", ...t.matchAll(/(?:(?<!\\d):\\s*|:\\s+)(", ", ...t.matchAll(/(?:::\\s*)("], ["segnati_ora_dopo_un_nome_col_numero", F, "(?:(?<!\\d):\\s*|:\\s+)", "(?<!\\d):\\s*"], ["segnati_minuti_come_ore", F, "/(?:(?<!\\d):\\s*|:\\s+)([01]", "/:\\s*([01]"], ["segnati_ora_attaccata", F, "[r, staccata(r)]", "[r]"], ["segnati_minuti_di_circa", F, "/^([^:]*(?<!\\d)\\d):(?=", "/^(.*\\d):(?="], ["segnati_intestazione_con_ora", F, "(!oreIn(riga).size || /[\\d:.)h][\\s|]*$/.test(riga))", "!oreIn(riga).size"], ["segnati_famiglia_di", F, "(?!(?:di|del|della|dello|dei|e|con|a|al|alla|in|da|dal|ore|alle)\\\\b)", ""], ["segnati_ora_circa", F, "(?:circa\\b|$|", "(?:$|"], ["segnati_h_in_fondo", F, "|\\s*h)(?:\\s*h)?(?!", "|\\s*h)(?!"], ["segnati_acqua", F, '.replace(/\\b(?:acqua|bevand[ae])\\b/gi, " "))', ")"], ["segnati_ora_h30", F, "(?:(?:,|\\s*h\\s*|\\s+e\\s+)([0-5]\\d)", "(?:,([0-5]\\d)"],
+  ["racconta_pasto_in_chi", F, '|| (nominaPasto(r.chi) || ha(r.chi, daNome, oraSua || suoPosto ? undefined : BATTESIMO)) && (oraSua || suoPosto)) return "via";', ') return "via";'],
+  ["racconta_cosa", F, 'if (sicura && racconta(r.cosa)) return "copri";', ""], ["racconta_nota", F, "(segni.nomina(x) || segni.racconta(x)));", "segni.nomina(x));"], ["racconta_chi", F, "segni.nominaChi(r.chi) || segni.racconta(r.chi))", "segni.nominaChi(r.chi))"],
+  ["racconta_dove_persona", F, "(segni.racconta(r.dove, true) || segni.doveUguale(r))", "segni.doveUguale(r)"],
+  ["racconta_note_scaletta", F, "(nominaPasto(x) || segni.nomina(x) || segni.racconta(x))) ||", "(nominaPasto(x) || segni.nomina(x))) ||"], ["racconta_titolo_scaletta", F, "&& (nominaPasto(v.titolo) || segni.nomina(v.titolo) || segni.racconta(v.titolo)))", "&& false)"],
+  ["racconta_brano_col_numero", F, "!!segni && !pieno(v.n) && !/^\\s*\\d/.test(v.titolo) && (", "!!segni && ("],
+  ["racconta_logistica", F, "|| fuori.racconta(riga, true) ||", "||"], ["racconta_logistica_persona", F, "fuori.racconta(riga, true)", "fuori.racconta(riga)"], ["racconta_logistica_pasto", F, "fuori.racconta(riga, true) || nominaPasto(t));", "fuori.racconta(riga, true));"],
+  ["racconta_solo_orari", F, "...piano.filter((r, k) => (eUnPasto(r.cosa)", "...piano.filter((r, k) => false && (eUnPasto(r.cosa)"], ["racconta_riga_che_si_nasconde_da_sola", F, '&& !IMPEGNO_CERTO.test(piega(String(r.cosa ?? ""))) || nomi.has', "|| nomi.has"],
+  ["racconta_ore", F, "|| [...oreIn(mezze(String(x)))].some((o) => oreAltrui.has(o)))", ")"], ["racconta_mezzogiorno", F, '.replace(/\\bmezzogiorno\\b/gi, "ore 12:00")', ""], ["racconta_posto_intero", F, " || interi.some((p) => t.includes(` ${p} `))", ""],
+  ["racconta_nome_intero", F, "nomiAltrui.some((n) => t.includes(` ${n} `)) || ", ""], ["racconta_dentro_il_mio", F, "|| nelPosto(t) || ALTRO_TURNO", "|| ALTRO_TURNO"], ["racconta_altro_turno", F, " || ALTRO_TURNO.test(piega(t))", ""],
+  ["rilettura_impegno_sparisce", F, 'doveUguale(r) && !(certo && !PAUSA.test(piega(String(r.cosa ?? ""))) && !parlaDiCibo(r.cosa))', "doveUguale(r)"], ["rilettura_intervallo_resta", F, ' && !PAUSA.test(piega(String(r.cosa ?? "")))', ""],
+  ["rilettura_dove_uguale_esce", F, "(segni.racconta(r.dove, true) || segni.doveUguale(r))", "segni.racconta(r.dove, true)"], ["rilettura_ore_nude", F, ".concat([t, staccata(t)].flatMap((x) => oreNude(x.slice(testa.length))))", ""],
+  ["rilettura_ora_con_la_virgola", F, '.replace(/\\b(ore|alle|dalle|h)\\s+([01]?\\d|2[0-3]),([0-5]\\d)(?!\\d)/gi, "$1 $2:$3")', ""], ["rilettura_altra_gente", F, ' || fuoriNome(piega(t).replace(NON_MANGIANO, " "), ALTRA_GENTE, nome)', ""],
+  ["rilettura_palco_racconta", F, ' || !!segni && oreIn(mezze(String(r[k] ?? ""))).size > 0 && segni.racconta(r[k])', ""],
+  ["racconta_di_chi_e_il_posto", F, "t, k) => k === 0 || postiAltrui.has(t))", "t, k) => true)"], ["racconta_stessa_via", F, "k === 0 || postiAltrui.has(t)", "k === 0"], ["racconta_segno_col_giorno", F, 'giorno !== "?" && segnato(giorno || casa, nome, giorno === "") && !doppio(nome, giorno)', "segnatiNomi.has(nome)"],
+  ["racconta_parole_vaghe", F, "&& !VAGHE.has(w) &&", "&&"], ["racconta_cena_dopo_concerto", F, "insolite.length || NOMINA_PASTO.test(x.nome) ?", "insolite.length ?"], ["racconta_lista_vuota", F, "d.pasti_accesi === true && !(r.pasti", "!(r.pasti"],
   ["segnati_settimana_e_numero", F, "if (casa && [...resto.matchAll(GIORNO_E_NUMERO)]", "if (false && [...resto.matchAll(GIORNO_E_NUMERO)]"],
-  ["segnati_chi_accanto_a_un_impegno", F, "(ALTRO_IMPEGNO.test(piega(String(r.cosa ?? \"\"))) ? [] : [r.chi])", "[r.chi]"],
   ["segnati_martedi_non_e_marzo", F, "MESI_EN.replace(\"|mar|\", \"|\")", "MESI_EN"],
   ["segnati_ora_e_martedi", F, "(?!\\\\.?\\\\s*\\\\d{1,2}/)", ""],
   ["segnati_pasto_che_comincia_col_giorno", F, " && !conGiorno(r.cosa) ? \"\" :", " ? \"\" :"],
   ["segnati_luogo_accanto", F, "if (segni && !mia && cosa === null &&", "if (false && cosa === null &&"],
-  ["segnati_insolito_in_logistica", F, " || !!fuori && fuori.nomina(riga);", ";"],
-  ["segnati_insolito_nella_scaletta", F, "(pastoConOra(x) || suoConOra(segni, x)) ||", "pastoConOra(x) ||"],
-  ["segnati_insolito_nel_titolo_del_brano", F, "(pastoConOra(v.titolo) || suoConOra(segni, v.titolo))", "pastoConOra(v.titolo)"],
+  ["segnati_insolito_in_logistica", F, "(fuori.nomina(riga) || fuori", "(fuori"],
+  ["segnati_insolito_nella_scaletta", F, "(nominaPasto(x) || segni.nomina(x) || segni.racconta(x))) ||", "(nominaPasto(x) || segni.racconta(x))) ||"],
+  ["segnati_insolito_nel_titolo_del_brano", F, "pastoConOra(v.titolo) || suoConOra(segni, v.titolo) ||", "pastoConOra(v.titolo) ||"],
   ["segnati_insolito_nel_titolo", F, "(pastoConOrario(x) || suoConOrario(segni, x));", "pastoConOrario(x);"],
   ["segnati_insolito_nella_versione", F, "(pastoConOrario(scelta.nome) || suoConOrario(segni, scelta.nome))", "pastoConOrario(scelta.nome)"],
-  ["segnati_insolito_sul_palco", F, "if (pastoConOra(r[k]) || suoConOra(segni, r[k]))", "if (pastoConOra(r[k]))"],
+  ["segnati_insolito_sul_palco", F, "if (pastoConOra(r[k]) || suoConOra(segni, r[k]) ||", "if (pastoConOra(r[k]) ||"],
   ["segnati_insolito_nel_titolo_del_palco", F, "if (pastoConOrario(testa[k]) || suoConOrario(segni, testa[k]))", "if (pastoConOrario(testa[k]))"],
   ["segnati_altri_gruppi", F, "|orchestrali|coristi|", "|"],
   ["segnati_ora_pm", F, "([ap])\\.?m\\b\\.?/gi", "([ap])\\.?mai\\b\\.?/gi"],
   ["segnati_dalle_senza_fine", F, "(?:alle|ore|dalle|delle|", "(?:alle|ore|"],
-  ["segnati_per_le_otto_persone", F, "(?![\\d:./]|\\s*(?:persone|pax|coperti|posti)\\b)", "(?![\\d:./])"],
+  ["segnati_per_le_otto_persone", F, "(?!\\d|[:./]\\d|\\s*(?:persone|pax|coperti|posti)\\b)", "(?!\\d|[:./]\\d)"],
   ["segnati_spazi_lenti", F, '.replace(/\\s+/g, " ")   // prima di tutto', "// prima di tutto"],
   ["segnati_titolo_in_elenco", F, " && v.pasti_solo !== true), o: Rec", "), o: Rec"],
 ];
@@ -198,7 +221,7 @@ const prova = (d) => new Promise((ok) => { const c = spawn("deno", ["test", "--n
   let t = ""; c.stdout.on("data", (x) => t += x); c.stderr.on("data", (x) => t += x); c.on("close", (codice) => ok({ codice, t })); });
 const base = await prova(albero("base"));
 if (base.codice) { console.log("base ROSSA: le mutazioni non dicono niente\n" + base.t.slice(-600)); process.exit(1); }
-let viste = 0, tot = 0; const coda = M.filter((m) => !solo || m[0] === solo);
+let viste = 0, tot = 0; const [parte, parti] = (process.env.PARTE ?? "0/1").split("/").map(Number), coda = M.filter((m, i) => i % parti === parte).filter((m) => !solo || (solo.endsWith("*") ? m[0].startsWith(solo.slice(0, -1)) : m[0] === solo));
 async function operaio() {
   for (let m; (m = coda.shift());) {
     const [nome, f, a, b] = m, d = albero(nome), p = join(d, "supabase/functions/_shared", f), s = readFileSync(p, "utf8"); tot++;

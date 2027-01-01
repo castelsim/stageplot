@@ -33,5 +33,19 @@ jobs:
           for k in 0 1 2 3; do PARTE=$k/4 sh supabase/tests/condivisi/mutazioni.sh > parte.$k 2>&1 & pid="$pid $!"; done
           esito=0; for p in $pid; do wait $p || esito=1; done
           cat parte.0 parte.1 parte.2 parte.3; exit $esito
+
+  # a parte e divise: sono più di 400, insieme alle altre non stanno nel tempo
+  condivisi-filtro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2
+        with:
+          deno-version: v2.7.5
       - name: Mutazioni del filtro e della porta (ognuna deve diventare rossa)
-        run: node supabase/tests/condivisi/mutazioni-filtro.mjs
+        run: PARTE=${{ matrix.parte }}/3 node supabase/tests/condivisi/mutazioni-filtro.mjs

@@ -409,6 +409,7 @@ function orariManda(e, ops, poi, avvisa){
     if(no){ if(s.ed===e) e.msg=e.persa?schedaNo("sparita"):no; return; }
     s.ed=null; s.elim=null; if(avvisa) avvisa();
     if(d.nessun_cambiamento) return;
+    pastoDopoSalvato(s, e);
     if(testo===null){
       /* scritte insieme le due righe di un pasto: «Annulla» le rimette tutte e due, in una scrittura sola */
       var x=d.doppio, ritorno=x && x.ritorno;
