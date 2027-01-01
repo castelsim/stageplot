@@ -65407,8 +65407,15 @@ t("PROPOSTE · parte solo ciò che è cambiato, e mai sulla riga sbagliata", () 
   const S = { righe: [{ sez: "orari", i: 2, riga: "r2", prima: { titolo: "Soundcheck", ora: "15:00" } }], mie: [] };
   eq(A.prpRiga(S, "orari", 2, { ora: "15:00", cosa: "Soundcheck" }).riga, "r2"); for (const r of [{ ora: "15:00", cosa: "Concerto" }, { ora: "16:00", cosa: "Soundcheck" }, { ora: "15:00", cosa: "Soundcheck", nascosta: true }]) eq(A.prpRiga(S, "orari", 2, r), null, JSON.stringify(r)); eq(A.prpRiga(S, "orari", 1, { ora: "15:00", cosa: "Soundcheck" }), null);
   /* la bozza segue la riga quando il concerto cambia; se la riga non c'è più si toglie e si dice */
-  const Z = { msg: "", righe: [{ riga: "r2", prima: { titolo: "Soundcheck", ora: "16:00" } }], boz: { r2: { prima: { titolo: "Soundcheck", ora: "15:00" }, v: { ora: "15:20" } }, r9: { prima: { titolo: "Prove", ora: "10:00" }, v: {} } } }; A.prpRiallinea(Z);
+  const Z = { msg: "", righe: [{ sez: "orari", riga: "r2", prima: { titolo: "Soundcheck", ora: "16:00" } }], boz: { r2: { sez: "orari", omonime: 1, prima: { titolo: "Soundcheck", ora: "15:00" }, v: { ora: "15:20" } }, r9: { sez: "orari", omonime: 1, prima: { titolo: "Prove", ora: "10:00" }, v: {} } } }; A.prpRiallinea(Z);
   eq([Object.keys(Z.boz), Z.boz.r2.prima.ora, Z.boz.r2.v.ora, !!Z.boz.r2.nota, !!Z.msg], [["r2"], "16:00", "15:20", true, true]);
+  /* un'omonima messa sopra prende il codice della riga: la bozza segue la riga, non il codice; se non si sa quale sia si toglie */
+  const sc = (riga, ora, dettaglio) => ({ sez: "orari", riga, prima: { titolo: "Soundcheck", ora, dettaglio } }), boz = (x, n) => ({ [x.riga]: { sez: "orari", omonime: n, prima: x.prima, v: { ora: "17:15" } } }), dopo = (righe, b) => { const T = { msg: "", righe, boz: b }; A.prpRiallinea(T); return [Object.keys(T.boz), Object.values(T.boz).map((b) => b.prima.ora), Object.values(T.boz).map((b) => !!b.nota), !!T.msg]; };
+  eq(dopo([sc("a", "10:00", "Bar"), sc("b", "17:00", "Palco")], boz(sc("a", "17:00", "Palco"), 1)), [["b"], ["17:00"], [false], false], "segue la sua riga");
+  eq(dopo([sc("a", "10:00", "Bar"), sc("b", "17:30", "Palco")], boz(sc("a", "17:00", "Palco"), 1)), [[], [], [], true], "ritoccata e con un'omonima: non si indovina");
+  eq(dopo([sc("a", "10:00", "Bar")], boz(sc("a", "17:00", "Palco"), 2)), [[], [], [], true], "delle due ne resta una: può essere l'altra");
+  eq(dopo([sc("a", "17:00"), sc("b", "17:00")], boz(sc("b", "17:00"), 2)), [["b"], ["17:00"], [false], false]); eq(dopo([sc("a", "17:00"), sc("b", "17:00")], boz(sc("a", "17:00"), 1))[3], true, "gemelle nate dopo");
+  eq(A.prpRiga({ righe: [{ sez: "orari", i: 0, riga: "q", prima: { titolo: "Репетиция", ora: "15:00" } }] }, "orari", 0, { ora: "15:00", cosa: "Репетиция" }).riga, "q", "un titolo in un altro alfabeto");
 });
 t("PROPOSTE · gli esiti sotto la riga giusta: in attesa tutte, decise l'ultima e per sette giorni, due righe uguali distinte dall'ora", () => {
   const g = (n) => new Date(Date.now() - n * 864e5).toISOString(), p = (stato, x = {}) => ({ id: stato, stato, nome: "Prove", campi: ["ora"], prima: { ora: "15:00" }, voluto: { ora: "15:20" }, creata_il: g(1), decisa_il: g(0), ...x }), x = { sez: "orari", riga: "a", prima: { titolo: "Prove", ora: "15:00" } }, S = (mie, righe) => ({ righe: righe || [x], mie }), nomi = (s, y) => A.prpStati(s, y || x).map((z) => z.stato);
@@ -65421,6 +65428,10 @@ t("PROPOSTE · in un colpo solo mai due proposte sulla stessa riga né una riga 
     A.PRP = { lista: [p("1", "a"), p("2", "b"), p("3", "b"), p("4", "c", { ostacolo: "cambiata" }), p("5", "d", { stato: "entrata" })] }; eq(A.prpLisce().map((z) => z.id), ["1"]); eq([A.prpDaDecidere().length, A.prpEntrate().length], [4, 1]);
     eq(A.prpOstacolo({ ostacolo: "cambiata", prima: { ora: "11:00" }, adesso: { ora: "12:00" } }), "Nel frattempo hai messo le 12:00."); eq(A.prpOstacolo({}), "");
     A.PRP.auto = []; A.CND.proposte = false; eq(A.prpRuoloHtml("guarda", "nuovo", []), ""); eq(A.prpAutoHtml({ livello: "propone", id: "x" }, "Anna"), ""); A.CND.V = { dati: { livello: "guarda" }, prp: { si: true } }; eq([A.prpSua(), A.prpDi("orari", 0, { cosa: "x" }), A.prpPuo("orari"), A.prpFondo("orari")], [null, null, false, ""]);
+    /* in attesa su una riga che non c'è più: si vede in fondo alla sua scheda e si ritira */
+    const att = (id, nome, prima) => ({ id, stato: "in_attesa", nome, campi: ["ora"], prima, voluto: { ora: "17:15" }, creata_il: new Date().toISOString() });
+    A.CND.V = { dati: { livello: "propone", titolare: { nome: "Marta" } }, prp: { si: true, righe: [{ sez: "orari", i: 0, riga: "a", prima: { titolo: "Prova", ora: "15:00" } }], boz: {}, mie: [att("p1", "Prova", { titolo: "Prova", ora: "15:00" }), att("p2", "Scarico", { titolo: "Scarico", ora: "11:00" }), att("p3", "Cena", { nome: "Cena", ora: "19:00" }), { id: "p4", stato: "in_attesa" }] } };
+    const orf = A.prpOrfane("orari"); ok(/data-id="p2"/.test(orf) && /Scarico/.test(orf) && !/p1|p3|p4/.test(orf), orf); ok(/p3/.test(A.prpOrfane("pasti"))); eq(A.prpOrfane("logistica"), "");
   } finally { [A.PRP, A.CND.proposte, A.CND.V] = era; }
 });
 t("INVITI · dopo l'invito le parti scelte restano", () => {

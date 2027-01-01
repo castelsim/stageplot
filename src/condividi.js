@@ -98,7 +98,7 @@ function cndCorpoHtml(d, p){
   /* il filtro toglie pranzi e cene dagli orari quando i pasti non sono condivisi: lo si dice, senza dire quali né a che ora */
   var pasti=p==="orari" && (d.parti||[]).indexOf("pasti")<0 ? '<p class="cnd-no">'+esc(uiT("cnd.pastiNonCondivisi"))+'</p>' : "";
   var r=d[p]||[]; if(!r.length) return (p==="pasti" ? cndPastiVuoto(d, chi) : cndVuoto(p,chi))+pasti;
-  return (p==="orari"?cndOrariHtml(r):p==="scaletta"?cndScalettaHtml(r):cndVociHtml(r,p))+pasti+(prpFondo(p)||'<p class="cnd-no">'+esc(uiT("cnd.vediQuello",{chi:chi}))+'</p>');
+  return (p==="orari"?cndOrariHtml(r):p==="scaletta"?cndScalettaHtml(r):cndVociHtml(r,p))+prpOrfane(p)+pasti+(prpFondo(p)||'<p class="cnd-no">'+esc(uiT("cnd.vediQuello",{chi:chi}))+'</p>');
 }
 function cndTabHtml(voci, su){ return '<div class="cnd-tb" role="tablist">'+voci.map(function(v){ return '<button type="button" role="tab" data-cnd="scheda" data-v="'+esc(v[0])+'" aria-selected="'+(v[0]===su)+'">'+esc(v[1])+'</button>'; }).join("")+'</div>'; }
 var CND_INDIETRO='<svg width="11" height="19" viewBox="0 0 11 19" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M9.5 1.5l-8 8 8 8"/></svg>',
@@ -216,7 +216,7 @@ function cndVistaDisegna(){
   e.innerHTML='<div class="cnd-hd">'+(V.prova?"":'<button type="button" class="cnd-bk" data-cnd="'+(modo?"prpAnnulla":"elenco")+'" aria-label="'+esc(uiT("cnd.indietro"))+'">'+CND_INDIETRO+'</button>')+'<div class="cnd-ht"><h1>'+esc(ev.titolo||"")+'</h1><p>'+esc(sotto)+'</p></div></div>'+
     cndTabHtml(cndSchedeDi(d).map(function(p){ return [p, cndSchedaTitolo(p)]; }), V.scheda)+
     (palcoSu?'<p class="cnd-zoom">'+esc(uiT("cnd.ingrandisci"))+'</p>':'<div class="cnd-c media" role="tabpanel">'+(V.scheda?cndCorpoHtml(d,V.scheda):"")+'</div>')+
-    (V.prova?"":'<div class="cnd-ft'+(!modo && prpPuo(V.scheda)?" prp-due":"")+'">'+(modo?prpPieHtml():'<small id="cndFresco">'+esc(cndFresco(V.ricevuti,Date.now(),V.fallita))+'</small><button type="button" class="cnd-lnk" data-cnd="esci">'+esc(uiT("cnd.esci"))+'</button>'+(prpPuo(V.scheda)?'<button type="button" class="cnd-bt" data-cnd="prpModo">'+esc(uiT("prp.proponi"))+'</button>':""))+'</div>');
+    (V.prova?"":'<div class="cnd-ft'+(modo?" prp-f":prpPuo(V.scheda)?" prp-f prp-due":"")+'">'+(modo?prpPieHtml():'<small id="cndFresco">'+esc(cndFresco(V.ricevuti,Date.now(),V.fallita))+'</small><button type="button" class="cnd-lnk" data-cnd="esci">'+esc(uiT("cnd.esci"))+'</button>'+(prpPuo(V.scheda)?'<button type="button" class="cnd-bt" data-cnd="prpModo">'+esc(uiT("prp.proponi"))+'</button>':""))+'</div>');
   c=e.querySelector(".cnd-c"); if(c && su) c.scrollTop=su; V.ultima=V.scheda; fuoco();
   cndMisura();
 }
@@ -264,7 +264,7 @@ function cndInvitoLeggi(){
     if(CND.I!==I) return;
     if(err || !d || d.ok!==true){ I.stato="rete"; cndInvitoDisegna(); return; }
     var gia=(d.concerti||[]).filter(function(x){ return x.invito===I.id; })[0]; if(gia){ cndVai("/app/?condiviso="+gia.id); return; }   /* il link dell'invito resta buono per tornare al concerto */
-    I.voce=(d.inviti||[]).filter(function(x){ return x.id===I.id; })[0]||null; I.concerti=(d.concerti||[]).length; I.proposte=d.proposte===true; I.stato=I.voce?"ok":"altro"; cndInvitoDisegna();
+    I.voce=(d.inviti||[]).filter(function(x){ return x.id===I.id; })[0]||null; I.concerti=(d.concerti||[]).length; I.stato=I.voce?"ok":"altro"; cndInvitoDisegna();
   });
 }
 function cndInvitoCorpo(I, utente){
@@ -276,7 +276,7 @@ function cndInvitoCorpo(I, utente){
   if(I.stato==="altro") return '<h1>'+esc(uiT("cnd.nonQui"))+'</h1><p class="cnd-lead">'+esc(uiT("cnd.eAltro"))+'</p><p class="cnd-no">'+esc(uiT("cnd.oScaduto"))+'</p><p class="cnd-no come">'+esc(uiT("cnd.seiEntrato"))+' '+em+'</p><div class="cnd-due">'+cambia+(I.concerti?'<button type="button" class="cnd-bt n" data-cnd="elenco">'+esc(uiT("cnd.conMe"))+'</button>':'<a class="cnd-bt n" href="/app/">'+esc(uiT("cnd.vaiEditor"))+'</a>')+'</div>';
   var v=I.voce, t=v.titolare||{}, chi=cndPrimoNome(t.nome||t.email);
   return '<p class="cnd-lead">'+esc(uiT("cnd.tiHaInvitato",{chi:t.nome||t.email||""}))+'</p><h1>'+esc(v.titolo||"")+'</h1><p class="cnd-lead g">'+esc([cndMaiusc(cndQuando(v)),v.luogo||""].filter(Boolean).join(" · "))+'</p><p class="cnd-no">'+esc(uiT("cnd.mandatoDa",{email:t.email||""}))+'</p>'+
-    '<h2 class="cnd-h">'+esc(uiT("cnd.cosaPuoi"))+'</h2>'+cndRiga(null, esc(uiT("cnd.guardare")), esc(uiT("cnd.sempreAggiornati",{cosa:cndMaiusc(cndPartiFrase(v.parti))})))+(I.proposte && v.livello==="propone"?cndRiga(null, esc(uiT("prp.proporre")), esc(uiT("prp.proporreSotto",{chi:chi}))):"")+
+    '<h2 class="cnd-h">'+esc(uiT("cnd.cosaPuoi"))+'</h2>'+cndRiga(null, esc(uiT("cnd.guardare")), esc(uiT("cnd.sempreAggiornati",{cosa:cndMaiusc(cndPartiFrase(v.parti))})))+(v.livello==="propone"?cndRiga(null, esc(uiT("prp.proporre")), esc(uiT("prp.proporreSotto",{chi:chi}))):"")+
     '<h2 class="cnd-h">'+esc(uiT("cnd.cosaVedeDiTe",{chi:chi}))+'</h2>'+cndRiga(null, esc(uiT("cnd.nomeEmail")), esc(uiT("cnd.puoiUscire")))+
     '<p class="cnd-no come">'+esc(uiT("cnd.seiEntrato"))+' '+em+'</p>'+(I.errore?'<p class="cnd-err" role="alert">'+esc(I.errore)+'</p>':"")+
     '<button type="button" class="cnd-bt p" data-cnd="accetta"'+(I.busy?" disabled":"")+'>'+esc(uiT("cnd.accetta"))+'</button><div class="cnd-due"><button type="button" class="cnd-bt n" data-cnd="rifiuta"'+(I.busy?" disabled":"")+'>'+esc(uiT("cnd.noGrazie"))+'</button>'+cambia+'</div>'+
@@ -329,7 +329,7 @@ function cndElencoHtml(m){
     var data=v.data ? '<span class="cloudData"><b>'+esc(cndData(v.data,"g"))+'</b><small>'+esc(cndData(v.data,"m"))+'</small></span>' : '<span class="cloudData vuota"><small>'+esc(uiT("cnd.dataManca"))+'</small></span>';
     return '<a class="cloudRiga cnd-a" href="'+url+'" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--border)">'+data+
       '<div class="cloudTesto" style="flex:1;min-width:0"><div class="cloudTitolo"><span class="ct-t">'+esc(v.titolo||"")+'</span></div>'+
-      '<div style="font-size:12px;color:var(--text-3)">'+esc([v.luogo||"",uiT("cnd.diChiMin",{chi:t.nome||t.email||""}),inv?uiT("cnd.daAccettare"):CND.proposte && v.livello==="propone"?uiT("prp.collaboratore"):uiT("cnd.solaLettura")].filter(Boolean).join(" · "))+'</div></div>'+
+      '<div style="font-size:12px;color:var(--text-3)">'+esc([v.luogo||"",uiT("cnd.diChiMin",{chi:t.nome||t.email||""}),inv?uiT("cnd.daAccettare"):v.livello==="propone"?uiT("prp.collaboratore"):uiT("cnd.solaLettura")].filter(Boolean).join(" · "))+'</div></div>'+
       '<div class="cloudAzioni" style="display:flex;align-items:center;gap:2px;margin-left:auto"><span class="cloudApri">'+esc(uiT("cnd.apri"))+'</span></div></a>';
   };
   return (m.inviti||[]).map(function(v){ return riga(v,true); }).join("")+(m.concerti||[]).map(function(v){ return riga(v,false); }).join("");

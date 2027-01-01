@@ -3239,6 +3239,7 @@
   "prp.rigaSparita": "A row you were changing is gone.",
   "prp.adesso": "It changed in the meantime: now {cosa}.",
   "prp.riguarda": "Something changed in the meantime: check and send again.",
+  "prp.nonCePiu": "This line is gone, or it was renamed.",
   "prp.ritira": "Withdraw",
   "prp.cambia": "Change",
   "prp.cambiaCosa": "Change {cosa}",

@@ -110,6 +110,9 @@ const ROTTURE_PROPOSTE_SCHERMATE = [
   ["il posto dei pasti è sbagliato di uno", PURE, "pasto ? piene[p.n] : p.n - 2", "pasto ? piene[p.n] : p.n - 1"],
   ["«Un'altra ora» segna senza scrivere quella", PORTA, 'campi: ["ora"], voluto: { ora: altraOra }', "campi: p.campi, voluto: p.voluto"],
   ["«Un'altra ora» risulta accettata", PORTA, 'altraOra !== null ? { p_id: id, p_stato: "altra_ora", p_altra_ora: altraOra } : {', "{"],
+  ["a interruttore spento il ruolo è quello scritto", M10, "x.livello = 'propone' and not public.prp_attivo_per(p.user_id)", "false"],
+  ["il ruolo guarda l'invitato e non il proprietario", M10, "not public.prp_attivo_per(p.user_id) then 'guarda'", "not public.prp_attivo_per(x.user_id) then 'guarda'"],
+  ["«Un'altra ora» ritirata mentre si scrive", M10, "if p_stato in ('accettata', 'altra_ora') then\n    if not", "if p_stato = 'accettata' then\n    if not"],
   ["senza le intestazioni del sito", PORTA, "headers: { ...CORS_CONDIVISO, ", "headers: { "],
 ];
 const LOTTO = process.env.LOTTO ?? "proposte", PASTI = LOTTO === "pasti", TUTTE = PASTI ? ROTTURE_PASTI : LOTTO === "schermate" ? ROTTURE_SCHERMATE : LOTTO === "proposte_schermate" ? ROTTURE_PROPOSTE_SCHERMATE : ROTTURE;

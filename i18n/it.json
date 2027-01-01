@@ -3239,6 +3239,7 @@
   "prp.rigaSparita": "Una riga che stavi cambiando non c’è più.",
   "prp.adesso": "Nel frattempo è cambiato: adesso {cosa}.",
   "prp.riguarda": "Nel frattempo è cambiato qualcosa: riguarda e rimanda.",
+  "prp.nonCePiu": "Questa riga non c’è più, o ha cambiato nome.",
   "prp.ritira": "Ritira",
   "prp.cambia": "Cambia",
   "prp.cambiaCosa": "Cambia {cosa}",

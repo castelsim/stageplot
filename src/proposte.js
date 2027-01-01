@@ -4,7 +4,7 @@
    CND.V.prp = chi collabora; PRP = il proprietario, per il progetto aperto. Tutto in memoria. */
 var PRP=null, PRP_GIORNI=7;
 function prpPorta(corpo, cb){ var C=window.__cloud; if(!C || !C.condivisi || !C.condivisi.proposte){ cb(0,null); return; } C.condivisi.proposte(corpo, cb); }
-function prpChiave(t){ return String(t||"").toLowerCase().replace(/[^a-z0-9à-ÿ]+/g," ").trim(); }
+function prpChiave(t){ return String(t||"").toLowerCase().replace(/[\s!-\/:-@\[-`{-~«»“”‘’…–—·•]+/g," ").trim(); }
 function prpOraPiu(ora, min){ var a=/^(\d\d):(\d\d)$/.exec(String(ora||"")); if(!a) return ""; var t=((+a[1]*60+ +a[2]+min)%1440+1440)%1440; return ("0"+Math.floor(t/60)).slice(-2)+":"+("0"+t%60).slice(-2); }
 /* l'ora scritta a mano: «17:15», «17.15», «1715», «9:15»; «17» vale 17:00 solo quando si è finito di scrivere. Un campo di testo e non `type=time`, che in un browser inglese mostra «05:15 PM» */
 function prpOraDa(t, finita){ var a=/^\s*(\d{1,2})(?:\s*[:.,]?\s*(\d\d))?\s*$/.exec(String(t||"")); return !a || a[2]===undefined && !finita || +a[1]>23 || +(a[2]||0)>59 ? "" : ("0"+a[1]).slice(-2)+":"+(a[2]||"00"); }
@@ -34,7 +34,8 @@ function prpMie(V){
   });
 }
 /* dopo «niente di nuovo»: gli esiti non cambiano il segno del concerto, quindi ogni tanto si chiedono */
-function prpGiro(V){ var S=V.prp; if(!S || !S.si || S.busy) return; if(++S.giri>=4 && S.mie.some(function(p){ return p.stato==="in_attesa"; })) prpMie(V); }
+function prpGiro(V){ var S=V.prp; if(!S || S.no || S.busy) return; if(!S.si){ prpMie(V); return; }   /* la prima lettura non era riuscita: si riprova */
+  if(++S.giri>=4 && S.mie.some(function(p){ return p.stato==="in_attesa"; })) prpMie(V); }
 function prpNomeRiga(x){ return String((x.prima&&(x.prima.titolo||x.prima.nome))||""); }
 /* la riga del server che corrisponde a quella a schermo. Se le due letture non sono della stessa versione i posti non tornano: niente «Cambia», mai sulla riga sbagliata */
 function prpRiga(S, sez, i, r){
@@ -45,7 +46,7 @@ function prpRiga(S, sez, i, r){
 }
 /* le sue proposte su quella riga: tutte quelle in attesa, o l'ultima decisa negli ultimi giorni. Due righe con lo stesso nome si distinguono dall'ora */
 function prpStati(S, x){
-  var nome=prpNomeRiga(x), ora=(x.prima&&x.prima.ora)||"", sole=S.righe.filter(function(z){ return z.sez===x.sez && prpNomeRiga(z)===nome; }).length<2, da=Date.now()-PRP_GIORNI*864e5;
+  var nome=prpNomeRiga(x), ora=(x.prima&&x.prima.ora)||"", sole=prpOmonime(S, x).length<2, da=Date.now()-PRP_GIORNI*864e5;
   var sue=S.mie.filter(function(p){
     if(p.nome!==nome || !p.voluto || p.stato==="ritirata" || x.sez==="orari" && !(p.campi||[]).every(function(c){ return c==="ora"; })) return false;
     if(p.stato!=="in_attesa" && !(new Date(p.decisa_il||p.creata_il).getTime()>da)) return false;
@@ -61,26 +62,34 @@ function prpStatoFrase(p, chi){
 /* le bozze: per ogni riga aperta i valori di partenza e quelli nuovi. Conta solo ciò che è diverso */
 function prpCambi(b){ var v={}; ["ora","persone","fornitore"].forEach(function(k){ if(b.v[k]!==undefined && b.v[k]!=="" && String(b.v[k])!==String(b.prima[k]===undefined?"":b.prima[k])) v[k]=b.v[k]; }); return v; }
 function prpPronte(S){ return Object.keys(S.boz).filter(function(k){ return Object.keys(prpCambi(S.boz[k])).length; }); }
-/* il concerto è cambiato mentre si scriveva: la bozza resta sulla sua riga, coi valori di adesso; se la riga non c'è più si toglie e si dice */
+/* la riga di una bozza fra quelle di adesso. I codici dipendono da titolo e posizione: un'omonima messa sopra prende quello di prima. Come `ritrova` sul server si va per
+   contenuto: identica = è lei; era l'unica con quel nome e lo è ancora = è lei, ritoccata; altrimenti non si indovina */
+function prpOmonime(S, x){ var n=prpNomeRiga(x); return S.righe.filter(function(z){ return z.sez===x.sez && prpNomeRiga(z)===n; }); }
+function prpStessa(S, k, b){
+  var tutte=prpOmonime(S, b), prima=JSON.stringify(b.prima), uguali=tutte.filter(function(z){ return JSON.stringify(z.prima)===prima; });
+  return uguali.length===1 ? uguali[0] : uguali.length ? (tutte.length===b.omonime && uguali.filter(function(z){ return z.riga===k; })[0] || null) : tutte.length===1 && b.omonime===1 ? tutte[0] : null;
+}
+/* il concerto è cambiato mentre si scriveva: la bozza resta sulla sua riga, coi valori di adesso; se la riga non c'è più (o non si sa quale sia) si toglie e si dice */
 function prpRiallinea(S){
+  var nuove={};
   Object.keys(S.boz).forEach(function(k){
-    var b=S.boz[k], x=S.righe.filter(function(z){ return z.riga===k && prpNomeRiga(z)===prpNomeRiga(b); })[0];
-    if(!x){ delete S.boz[k]; S.msg=uiT("prp.rigaSparita"); return; }
-    if(JSON.stringify(x.prima)!==JSON.stringify(b.prima)) prpBozzaNuova(b, x.prima);
+    var b=S.boz[k], x=prpStessa(S, k, b); if(!x || nuove[x.riga]){ S.msg=uiT("prp.rigaSparita"); return; }
+    if(JSON.stringify(x.prima)!==JSON.stringify(b.prima)) prpBozzaNuova(b, x.prima); b.omonime=prpOmonime(S, x).length; nuove[x.riga]=b;
   });
+  S.boz=nuove;
 }
 function prpBozzaNuova(b, prima){ var era=prpCambi(b); b.prima=prima; b.v={ora:prima.ora||"", persone:prima.persone||"", fornitore:prima.fornitore||""}; Object.keys(era).forEach(function(k){ b.v[k]=era[k]; }); b.nota=prpCosa(prima) ? uiT("prp.adesso",{cosa:prpCosa(prima)}) : uiT("prp.riguarda"); }
 function prpOraHtml(b, ora){ var n=b && prpCambi(b).ora; return n ? '<span class="prp-n">'+esc(n)+'</span>'+(ora?'<small class="prp-v">'+esc(ora)+'</small>':"") : ""; }
 /* ciò che si aggiunge a una riga degli orari o dei pasti; null = la riga resta com'è sempre stata */
 function prpDi(sez, i, r){
   var S=prpSua(); if(!S || sez!=="orari" && sez!=="pasti") return null; var x=prpRiga(S, sez, i, r); if(!x) return null;
-  var chi=cndChiNome(CND.V.dati), b=S.modo && S.boz[x.riga], id=esc(x.riga), h="", lato="";
+  var chi=cndChiNome(CND.V.dati), b=S.modo && S.boz[x.riga], id=esc(x.riga), h="", lato="", fermo=S.busy?" disabled":"";
   if(!S.modo) prpStati(S, x).forEach(function(p){ h+='<span class="prp-st'+(p.stato==="in_attesa"?" b":"")+'">'+esc(prpStatoFrase(p, chi))+'</span>'; if(p.stato==="in_attesa") lato+='<button type="button" class="cnd-lnk" data-cnd="prpRitira" data-id="'+esc(p.id)+'"'+(S.busy?" disabled":"")+'>'+esc(uiT("prp.ritira"))+'</button>'; });
   else if(!b) lato='<button type="button" class="cnd-lnk" data-cnd="prpCambia" data-id="'+id+'" aria-label="'+esc(uiT("prp.cambiaCosa",{cosa:prpNomeRiga(x)}))+'">'+esc(uiT("prp.cambia"))+'</button>';
   else {
     var nome=esc(prpNomeRiga(x));
-    h='<span class="prp-c"><button type="button" data-cnd="prpMeno" data-id="'+id+'" aria-label="'+esc(uiT("prp.meno15"))+'">−15</button><input type="text" inputmode="numeric" maxlength="5" autocomplete="off" class="ora" id="prpO-'+id+'" data-prp="ora" data-id="'+id+'" aria-label="'+esc(uiT("prp.oraDi",{cosa:prpNomeRiga(x)}))+'" value="'+esc(b.v.ora)+'"><button type="button" data-cnd="prpPiu" data-id="'+id+'" aria-label="'+esc(uiT("prp.piu15"))+'">+15</button></span>'+
-      (sez==="pasti" ? '<span class="prp-c"><label><span>'+esc(uiT("prp.quanti"))+'</span><input type="text" inputmode="numeric" maxlength="3" class="corto" id="prpP-'+id+'" data-prp="persone" data-id="'+id+'" value="'+esc(b.v.persone)+'"></label><label class="largo"><span>'+esc(uiT("prp.seNeOccupa"))+'</span><input type="text" maxlength="100" autocomplete="off" id="prpF-'+id+'" data-prp="fornitore" data-id="'+id+'" value="'+esc(b.v.fornitore)+'"></label></span>' : "")+
+    h='<span class="prp-c"><button type="button" data-cnd="prpMeno" data-id="'+id+'"'+fermo+' aria-label="'+esc(uiT("prp.meno15"))+'">−15</button><input type="text" inputmode="numeric" maxlength="5" autocomplete="off" class="ora" id="prpO-'+id+'"'+fermo+' data-prp="ora" data-id="'+id+'" aria-label="'+esc(uiT("prp.oraDi",{cosa:prpNomeRiga(x)}))+'" value="'+esc(b.v.ora)+'"><button type="button" data-cnd="prpPiu" data-id="'+id+'"'+fermo+' aria-label="'+esc(uiT("prp.piu15"))+'">+15</button></span>'+
+      (sez==="pasti" ? '<span class="prp-c"><label><span>'+esc(uiT("prp.quanti"))+'</span><input type="text" inputmode="numeric" maxlength="3" class="corto" id="prpP-'+id+'"'+fermo+' data-prp="persone" data-id="'+id+'" value="'+esc(b.v.persone)+'"></label><label class="largo"><span>'+esc(uiT("prp.seNeOccupa"))+'</span><input type="text" maxlength="100" autocomplete="off" id="prpF-'+id+'"'+fermo+' data-prp="fornitore" data-id="'+id+'" value="'+esc(b.v.fornitore)+'"></label></span>' : "")+
       (b.nota?'<span class="prp-st am">'+esc(b.nota)+'</span>':"");
   }
   return {sotto:h, lato:lato?'<span class="prp-l">'+lato+'</span>':"", cl:b?"prp-su":"", ora:b?prpOraHtml(b, r.ora):""};
@@ -88,7 +97,14 @@ function prpDi(sez, i, r){
 /* in fondo all'elenco, mentre si propone */
 function prpFondo(p){
   var S=prpSua(); if(!S || !S.modo || p!=="orari" && p!=="pasti") return ""; var chi=cndChiNome(CND.V.dati);
-  return '<div class="prp-m"><label for="prpMsg">'+esc(uiT("prp.messaggioPer",{chi:chi}))+'</label><input class="cnd-f" type="text" id="prpMsg" maxlength="300" autocomplete="off" value="'+esc(S.messaggio)+'"></div><p class="cnd-no">'+esc(uiT("prp.nienteCambia",{chi:chi}))+'</p>';
+  return '<div class="prp-m"><label for="prpMsg">'+esc(uiT("prp.messaggioPer",{chi:chi}))+'</label><input class="cnd-f" type="text" id="prpMsg"'+(S.busy?" disabled":"")+' maxlength="300" autocomplete="off" value="'+esc(S.messaggio)+'"></div><p class="cnd-no">'+esc(uiT("prp.nienteCambia",{chi:chi}))+'</p>';
+}
+/* in attesa su una riga che non c'è più (o ha cambiato nome): non sparisce, si dice e si può ritirare */
+function prpOrfane(p){
+  var S=prpSua(); if(!S || S.modo || p!=="orari" && p!=="pasti") return ""; var chi=cndChiNome(CND.V.dati), viste={};
+  S.righe.forEach(function(x){ prpStati(S, x).forEach(function(z){ viste[z.id]=1; }); });
+  return S.mie.filter(function(z){ return z.stato==="in_attesa" && z.nome && z.voluto && !viste[z.id] && ((z.prima||{}).titolo!==undefined)===(p==="orari"); }).map(function(z){
+    return '<div class="cnd-r prp-orf"><div><b>'+esc(z.nome)+'</b><span class="prp-st">'+esc(uiT("prp.nonCePiu"))+'</span><span class="prp-st b">'+esc(prpStatoFrase(z, chi))+'</span></div><span class="prp-l"><button type="button" class="cnd-lnk" data-cnd="prpRitira" data-id="'+esc(z.id)+'"'+(S.busy?" disabled":"")+'>'+esc(uiT("prp.ritira"))+'</button></span></div>'; }).join("");
 }
 function prpPuo(p){ var S=prpSua(); return !!(S && (p==="orari"||p==="pasti") && S.righe.some(function(x){ return x.sez===p; })); }
 function prpQuanteMie(n){ return n===1?uiT("prp.unaModifica"):n?uiT("prp.nModifiche",{n:n}):uiT("prp.nessunaModifica"); }
@@ -105,7 +121,7 @@ function prpRitocca(id){
 }
 function prpScrive(e){
   var i=e.target, k=i && i.getAttribute && i.getAttribute("data-prp"), S=prpSua(); if(i && i.id==="prpAltra"){ if(PRP && PRP.ora) PRP.ora.v=i.value; return; }
-  if(!S || !S.modo) return; if(i.id==="prpMsg"){ S.messaggio=i.value; return; }
+  if(!S || !S.modo || S.busy) return; if(i.id==="prpMsg"){ S.messaggio=i.value; return; }
   var b=k && S.boz[i.getAttribute("data-id")]; if(!b) return;
   if(k==="persone"){ var n=i.value.replace(/\D/g,"").replace(/^0+/,""); if(n!==i.value) i.value=n; b.v.persone=n?+n:""; } else if(k==="ora") b.v.ora=prpOraDa(i.value); else b.v[k]=i.value.replace(/[,;|•]/g," ").replace(/\s+/g," ").trim();
   prpRitocca(i.getAttribute("data-id"));
@@ -113,12 +129,12 @@ function prpScrive(e){
 /* finito di scrivere: l'ora si vede com'è stata capita; se non si capisce torna quella di prima */
 function prpFinita(i){
   if(i.id==="prpAltra"){ var v=prpOraDa(i.value, true); if(v){ i.value=v; if(PRP && PRP.ora) PRP.ora.v=v; } return; }
-  var S=prpSua(), b=S && i.getAttribute("data-prp")==="ora" && S.boz[i.getAttribute("data-id")]; if(!b) return; b.v.ora=prpOraDa(i.value, true)||b.prima.ora||""; i.value=b.v.ora; prpRitocca(i.getAttribute("data-id"));
+  var S=prpSua(), b=S && i.getAttribute("data-prp")==="ora" && S.boz[i.getAttribute("data-id")]; if(!b || S.busy) return; b.v.ora=prpOraDa(i.value, true)||b.prima.ora||""; i.value=b.v.ora; prpRitocca(i.getAttribute("data-id"));
 }
 function prpPasso(id, min){ var S=prpSua(), b=S && S.boz[id], i=document.getElementById("prpO-"+id); if(!b || S.busy) return; b.v.ora=prpOraPiu(b.v.ora, min); if(i) i.value=b.v.ora; prpRitocca(id); }
 function prpCambia(id){
   var S=prpSua(), x=S && S.righe.filter(function(z){ return z.riga===id; })[0]; if(!x || S.busy) return;
-  S.boz[id]={prima:x.prima, v:{}}; prpBozzaNuova(S.boz[id], x.prima); S.boz[id].nota=""; S.msg=""; cndVistaDisegna(); var i=document.getElementById("prpO-"+id); if(i) i.focus({preventScroll:true});
+  S.boz[id]={sez:x.sez, omonime:prpOmonime(S, x).length, prima:x.prima, v:{}}; prpBozzaNuova(S.boz[id], x.prima); S.boz[id].nota=""; S.msg=""; cndVistaDisegna(); var i=document.getElementById("prpO-"+id); if(i) i.focus({preventScroll:true});
 }
 function prpModo(su){ var S=prpSua(); if(!S || S.busy) return; S.modo=su; S.boz={}; S.msg=""; if(!su) S.messaggio=""; cndVistaDisegna(); }
 function prpErroreMio(st, d){ var e=d && d.error; return e==="testo_non_ammesso"?uiT("prp.eTesto"):st===429?uiT("prp.eTroppe"):st===403?uiT("prp.eNonPuoi"):e==="senza_giorno"?uiT("prp.eSenzaGiorno"):uiT("cnd.eRete"); }
@@ -132,11 +148,12 @@ function prpManda(){
     if(st!==200 || !d || d.ok!==true){ S.msg=prpErroreMio(st, d); cndVistaDisegna(); prpMie(V); return; }
     var n={mandata:0, entrata:0, gia_cosi:0, riga_sparita:0, cambiato:0, troppe:0}, chi=cndChiNome(V.dati);
     (d.voci||[]).forEach(function(v, i){
-      n[v.esito]=(n[v.esito]||0)+1; if(v.esito==="cambiato"){ prpBozzaNuova(S.boz[k[i]], v.adesso||{}); return; } if(v.esito!=="troppe") delete S.boz[k[i]];
+      n[v.esito]=(n[v.esito]||0)+1; if(v.esito!=="cambiato" && v.esito!=="troppe") delete S.boz[k[i]];
     });
     var resta=n.cambiato+n.troppe>0; S.msg=n.troppe?uiT("prp.eTroppe"):n.cambiato?uiT("prp.riguarda"):"";
     if(!resta){ S.modo=false; S.boz={}; S.messaggio=""; }
-    if(window.__toast) window.__toast(n.entrata ? uiT("prp.entrata") : n.mandata ? uiT("prp.mandata",{chi:chi}) : n.riga_sparita ? uiT("prp.rigaSparita") : resta ? uiT("prp.riguarda") : uiT("prp.giaCosi"), !n.mandata && !n.entrata && !n.gia_cosi);
+    var detto=[n.entrata ? uiT("prp.entrata") : n.mandata ? uiT("prp.mandata",{chi:chi}) : "", n.riga_sparita ? uiT("prp.rigaSparita") : "", resta ? S.msg : ""].filter(Boolean);
+    if(window.__toast) window.__toast(detto.join(" ")||uiT("prp.giaCosi"), n.riga_sparita>0 || resta);
     cndVistaDisegna(); prpMie(V); if(n.entrata || n.cambiato || n.riga_sparita) cndVistaLeggi();
   });
 }
@@ -193,7 +210,7 @@ function prpIngresso(){   /* in cima al pannello «Condividi» */
 /* i ruoli */
 function prpRuoloHtml(livello, dove, parti){
   if(!CND.proposte) return "";
-  return '<div class="prp-ruolo" role="radiogroup" aria-label="'+esc(uiT("prp.ruolo"))+'">'+[["guarda",uiT("cnd.solaLettura")],["propone",uiT("prp.collaboratore")]].map(function(x){ return '<button type="button" role="radio" data-cnd="prpRuolo" data-dove="'+dove+'" data-v="'+x[0]+'" aria-checked="'+(x[0]===livello)+'" tabindex="'+(x[0]===livello?0:-1)+'">'+esc(x[1])+'</button>'; }).join("")+'</div>'+
+  return '<div class="prp-ruolo" role="radiogroup" aria-label="'+esc(uiT("prp.ruolo"))+'">'+[["guarda",uiT("cnd.solaLettura")],["propone",uiT("prp.collaboratore")]].map(function(x){ return '<button type="button" role="radio" data-cnd="prpRuolo" data-dove="'+dove+'" data-v="'+x[0]+'" aria-checked="'+(x[0]===livello)+'">'+esc(x[1])+'</button>'; }).join("")+'</div>'+
     (livello==="propone" && parti.indexOf("orari")<0 && parti.indexOf("pasti")<0 ? '<p class="cnd-no am">'+esc(uiT("prp.serveOrari"))+'</p>' : "");
 }
 function prpFraseRuolo(livello){ return livello==="propone" ? uiT("prp.fraseColl") : uiT("prp.fraseSola"); }
@@ -243,7 +260,7 @@ function prpPaginaHtml(P){
     gruppi.map(function(g){ return '<h2 class="cnd-h"><span>'+esc((g[0].nome||"")+(g.length>1?" · "+uiT("prp.nProposte",{n:g.length}):""))+'</span></h2>'+g.map(prpVoceHtml).join(""); }).join("")+
     (e.length?'<h2 class="cnd-h"><span>'+esc(e.length===1?uiT("prp.entrataDaSola"):uiT("prp.entrateDaSole"))+'</span></h2>'+e.map(prpVoceHtml).join(""):"")+
     (d.length||e.length?"":'<p class="cnd-vuoto">'+esc(Q && Q.lista?uiT("prp.nessuna"):uiT("cnd.leggo"))+'</p>')+'</div>'+
-    (d.length?'<div class="cnd-ft"><small>'+esc(uiT("prp.entranoSubito"))+'</small>'+(l.length>1?'<button type="button" class="cnd-bt n" data-cnd="prpTutte"'+(Q.busy?" disabled":"")+'>'+esc(l.length===d.length?uiT("prp.accettaTutte",{n:l.length}):uiT("prp.accettaLisce",{n:l.length}))+'</button>':"")+'</div>':"");
+    (d.length?'<div class="cnd-ft prp-f"><small>'+esc(uiT("prp.entranoSubito"))+'</small>'+(l.length>1?'<button type="button" class="cnd-bt n" data-cnd="prpTutte"'+(Q.busy?" disabled":"")+'>'+esc(l.length===d.length?uiT("prp.accettaTutte",{n:l.length}):uiT("prp.accettaLisce",{n:l.length}))+'</button>':"")+'</div>':"");
 }
 function prpErrore(st, d, scrive){
   var e=d && d.error;
@@ -257,6 +274,7 @@ function prpFai(corpo, fatto){
   Q.busy=corpo.proposta||corpo.condiviso; Q.msg=""; cndPanDisegna();
   prpPorta(corpo, function(st, d){
     if(PRP!==Q) return; Q.busy=""; var ok=st===200 && d && d.ok===true; if(ok) Q.ora=null;
+    else if(corpo.azione==="altra_ora" && Q.ora && d && d.error==="cambiata") Q.ora.adesso=d.adesso;   /* adesso si sa com'è la riga: «Metti» di nuovo è la conferma */
     Q.msg=ok?fatto(d):corpo.azione==="annulla" && d && d.error==="cambiata"?uiT("prp.eAnnulla"):prpErrore(st, d, scrive); if(scrive) prpScheda(); if(CND.P) cndPanDisegna(); prpLeggi();
   });
 }
@@ -289,6 +307,6 @@ function prpTocco(a, b){
   else if(a==="prpVista") prpFai({azione:"vista", proposta:id}, function(){ return ""; });
   else if(a==="prpAltraOra"){ Q.ora={id:id, v:(p.voluto||{}).ora||""}; Q.msg=""; cndPanDisegna(); var i=document.getElementById("prpAltra"); if(i) i.focus(); }
   else if(a==="prpLascia"){ Q.ora=null; cndPanDisegna(); }
-  else if(a==="prpMetti"){ var v=prpOraDa(Q.ora && Q.ora.v, true); if(v) prpFai({azione:"altra_ora", proposta:id, ora:v}, prpFatto(p, {ora:v})); }
+  else if(a==="prpMetti"){ var v=prpOraDa(Q.ora && Q.ora.v, true); if(v) { var c=Q.ora.adesso||(p.ostacolo==="cambiata" && p.adesso), q={azione:"altra_ora", proposta:id, ora:v}; if(c) q.confermo=c; prpFai(q, prpFatto(p, {ora:v})); } }
   return true;
 }

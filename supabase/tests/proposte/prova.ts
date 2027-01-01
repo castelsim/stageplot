@@ -593,6 +593,25 @@ Deno.test({ name: "l'elenco dice prima del tocco che cosa risponderebbe «Accett
   assert(Object.values(e).every((x) => x.interno === undefined && typeof x.riga === "string"), JSON.stringify(e));
   assertEquals((await accetta(scarico, { confermo: e[scarico].adesso })).corpo.esito, "salvato", "il valore mostrato basta per confermare");
 } });
+Deno.test({ name: "«Metti un'altra ora»: chi ritira mentre si scrive non cancella ciò che è scritto, e legge l'ora messa", ignore: !CON_0170, fn: async () => {
+  await prepara(); const id = await una(await voceOra("Prova", "17:15")), mio = chiama("authenticated", A); let ritiro: unknown = null;
+  const come = () => async (fn: string, args: Rec) => { const r = await mio(fn, args); if (fn === "spazio_modifica" && ritiro === null) ritiro = (await va(B, { azione: "ritira", proposta: id })).corpo; return r; };
+  const r = await gestisciProposte(new Request("https://x.test/proposte", { method: "POST", headers: { Authorization: "Bearer " + jwt({ sub: A }) }, body: JSON.stringify({ azione: "altra_ora", proposta: id, ora: "18:00" }) }), { ...deps(A), come });
+  assertEquals([((await r.json()) as Rec).esito, ritiro === null], ["salvato", false]); assert((await testo("convocazioni")).includes("| 18:00 | Prova"));
+  const [m] = await mie(); assertEquals([m.stato, m.altra_ora], ["altra_ora", "18:00"]);
+} });
+
+Deno.test({ name: "il ruolo che legge chi è invitato vale solo se le proposte sono accese per il proprietario", ignore: !CON_0170, fn: async () => {
+  await prepara(); const inv = await invita(D, "propone", ["orari"], P, "invitato"); await sql(`update auth.users set email_confirmed_at = now() where id = '${D}'`);
+  const ruoli = async () => { const di = async (u: string, k: string) => (((await chiama("authenticated", u)("cnd_miei", {})).data as Rec)[k] as Rec[]).filter((x) => k === "inviti" || x.id === P).map((x) => x.livello).join();
+    return [((await chiama("service_role", null)("cnd_dati", { p_uid: B, p_progetto: P })).data as Rec).livello, await di(B, "concerti"), await di(D, "inviti"), await di(C, "concerti")]; };
+  assertEquals(await ruoli(), ["propone", "propone", "propone", "guarda"]);
+  await interruttore("condivisi_proposte", 0); assertEquals(await ruoli(), ["guarda", "guarda", "guarda", "guarda"], "spento: com'era senza le proposte");
+  await interruttore("condivisi_proposte", 2); assertEquals((await ruoli())[1], "guarda", "a 2 il proprietario non è di prova");
+  await sql(`insert into public.stageplot_condivisi_prova (user_id) values ('${A}')`); assertEquals(await ruoli(), ["propone", "propone", "propone", "guarda"], "a 2 conta il proprietario, non l'invitato");
+  assertEquals(await sql(`select livello from public.stageplot_condivisi where id = '${inv}'`), "propone");
+} });
+
 Deno.test({ name: "«Va bene» su una entrata da sola: non si mostra più, e vale solo per il proprietario e solo per quelle", ignore: !CON_0170, fn: async () => {
   const inviti = await prepara(); await accendi(inviti.b);
   assertEquals(esiti(await manda([await voceOra("Prova", "17:15")])), ["entrata"]);

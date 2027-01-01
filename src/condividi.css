@@ -190,11 +190,13 @@ body.dark .cnd-r.prp-su{background:#18243b;box-shadow:-18px 0 0 #18243b,18px 0 0
 .prp-c label.largo{flex:1}
 .prp-c label.largo input{width:100%}
 .prp-c input.corto{width:58px;text-align:center;padding:0 6px}
+.prp-orf>div{flex:1;min-width:0}
+.prp-orf b{font-weight:600}
 .prp-m{padding-top:12px}
 .prp-m label{display:block;font-size:14px;line-height:18px;font-weight:600;color:var(--c2);padding-bottom:6px}
 .prp-m .cnd-f{width:100%}
-.cnd-ft .cnd-bt{flex:none;height:36px}
-.cnd-ft .cnd-lnk{flex:none}
+.cnd-ft.prp-f .cnd-bt{flex:none;height:36px}
+.cnd-ft.prp-f .cnd-lnk{flex:none}
 .prp-ing{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:9px 10px 9px 12px;border:1px solid var(--cb);border-radius:3px}
 .prp-ing b{min-width:0;font-weight:600;font-size:15px;line-height:19px}
 .prp-ruolo{display:inline-flex;max-width:100%;margin-top:10px;border:1px solid var(--c4);border-radius:3px;overflow:hidden;vertical-align:top}

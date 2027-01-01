@@ -218,8 +218,9 @@ export async function gestisciProposte(req: Request, deps: ProposteDeps): Promis
     const rilascia = async () => { await mio("prp_segna", { p_id: id, p_stato: "in_attesa" }).catch(() => null); };
     /* dopo che il testo è scritto la risposta è «salvato», qualunque cosa succeda al segno: ripremendo «Accetta» risponde «era già così» e chiude */
     const accettata = async () => {
-      if (altraOra !== null) await rilascia();   // finché è presa, un altro esito non si segna
-      const r = await mio("prp_segna", altraOra !== null ? { p_id: id, p_stato: "altra_ora", p_altra_ora: altraOra } : { p_id: id, p_stato: "accettata" }).catch(() => null);
+      const segna = () => mio("prp_segna", altraOra !== null ? { p_id: id, p_stato: "altra_ora", p_altra_ora: altraOra } : { p_id: id, p_stato: "accettata" }).catch(() => null);
+      let r = await segna();
+      if (r && eRec(r.data) && r.data.errore === "in_corso") { await rilascia(); r = await segna(); }   // prima della 0170 «altra ora» non si segna finché è presa
       if (!r || r.error || !eRec(r.data) || r.data.ok !== true) log("proposte, scritta ma non segnata: " + (r?.error?.code ?? "risposta inattesa"));
     };
     try {

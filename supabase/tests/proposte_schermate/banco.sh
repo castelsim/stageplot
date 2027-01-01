@@ -3,4 +3,4 @@
 # Uso: sh supabase/tests/proposte_schermate/banco.sh   (serve Docker e Deno)
 cd "$(dirname "$0")"
 unset SENZA_BASE
-DOPO="0168_pasti_per_persona 0169_pasti_schermate 0170_proposte_schermate" PIU="$(pwd)" exec sh ../proposte/banco.sh
+RILANCIA="0167_proposte 0168_pasti_per_persona 0169_pasti_schermate" DOPO="0168_pasti_per_persona 0169_pasti_schermate 0170_proposte_schermate" PIU="$(pwd)" exec sh ../proposte/banco.sh
