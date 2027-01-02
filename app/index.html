@@ -6795,6 +6795,84 @@ body.dark .cnd-ck input:checked{--ck:url("data:image/svg+xml,%3Csvg xmlns='http:
 body.cnd-su #cloudToast{z-index:299;bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
 /* chi arriva per la prima volta: benvenuto e misure del palco aspettano che l'invito sia chiuso */
 body.cnd-invito .modal:not(#confirmModal){display:none!important}
+/* «Pasti»: Spento · Dove è segnato · Tutti */
+.cnd-tre{padding-top:10px}
+.cnd-tre>b{display:block;font-size:15px;line-height:20px;font-weight:600;padding-bottom:5px}
+.cnd-tre>div{display:flex;border:1px solid var(--c4);border-radius:3px;overflow:hidden}
+.cnd-tre>div>button{flex:1 1 auto;min-width:0;height:34px;padding:0 6px;border:0;border-left:1px solid var(--c4);border-radius:0;background:var(--cs);color:var(--c1);font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
+.cnd-tre>div>button:first-child{border-left:0}
+.cnd-tre>div>button[aria-checked=true]{background:var(--cp);color:var(--cpt);font-weight:600}
+.cnd-tre>div>button:focus-visible{outline-offset:-3px}
+.cnd-no.am{color:var(--ca)}
+/* i nomi sul foglio del pasto, in Produzione: pieno = lo vede */
+.pg-chi{font-size:13px;line-height:18px;color:var(--text-2)}
+.pg-chi>div{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 2px}
+.pg-chi button{height:34px;max-width:100%;padding:0 12px;border:1px solid var(--border-strong);border-radius:3px;background:none;color:var(--text);font:500 14px/1 Barlow,var(--font-ui);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pg-chi button[aria-pressed=true]{background:#17233d;border-color:#17233d;color:#fff;font-weight:600}
+body.dark .pg-chi button[aria-pressed=true]{background:#e8edf5;border-color:#e8edf5;color:#111a2b}
+.pg-chi button:disabled{opacity:.5;cursor:default}
+.pg-chi p{margin:4px 0 0}
+.pg-chi p.am{color:#9a4a10}
+body.dark .pg-chi p.am{color:#f0b27a}
+/* ── proposte dei collaboratori ── */
+.prp-st{display:block;font-size:14px;line-height:18px;color:var(--c2)}
+.prp-st.b{color:var(--cb)}
+.prp-st.am{color:var(--ca);padding-top:6px}
+.prp-l{flex:none;align-self:center;display:flex;flex-direction:column;align-items:flex-end}
+.cnd-r.prp-su{background:#f0f5ff;box-shadow:-18px 0 0 #f0f5ff,18px 0 0 #f0f5ff}
+body.dark .cnd-r.prp-su{background:#18243b;box-shadow:-18px 0 0 #18243b,18px 0 0 #18243b}
+.prp-n{color:var(--cb);font-weight:700}
+.cnd-o .prp-v,.prp-v{text-decoration:line-through}
+.prp-c{display:flex;align-items:flex-end;gap:8px;margin-top:8px;color:var(--c1)}
+.prp-c button,.prp-c input{height:34px;border:1px solid var(--c4);border-radius:3px;background:var(--cs);color:var(--c1);font:600 15px/1 Barlow,var(--font-ui);padding:0 11px;margin:0}
+.prp-c button{flex:none;min-width:50px;cursor:pointer}
+.prp-c input{min-width:0;font-weight:500;font-size:16px;-webkit-appearance:none;appearance:none}
+.prp-c input.ora{flex:none;width:72px;padding:0 6px;border-color:var(--cb);font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.prp-c label{display:flex;flex-direction:column;gap:3px;font-size:13px;line-height:16px;color:var(--c2);min-width:0}
+.prp-c label.largo{flex:1}
+.prp-c label.largo input{width:100%}
+.prp-c input.corto{width:58px;text-align:center;padding:0 6px}
+.prp-orf>div{flex:1;min-width:0}
+.prp-orf b{font-weight:600}
+.prp-m{padding-top:12px}
+.prp-m label{display:block;font-size:14px;line-height:18px;font-weight:600;color:var(--c2);padding-bottom:6px}
+.prp-m .cnd-f{width:100%}
+.cnd-ft.prp-f .cnd-bt{flex:none;height:36px}
+.cnd-ft.prp-f .cnd-lnk{flex:none}
+.prp-ing{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding:9px 10px 9px 12px;border:1px solid var(--cb);border-radius:3px}
+.prp-ing b{min-width:0;font-weight:600;font-size:15px;line-height:19px}
+.prp-ruolo{display:inline-flex;max-width:100%;margin-top:10px;border:1px solid var(--c4);border-radius:3px;overflow:hidden;vertical-align:top}
+.prp-ruolo button{height:34px;padding:0 12px;border:0;border-left:1px solid var(--c4);border-radius:0;background:var(--cs);color:var(--c1);font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
+.prp-ruolo button:first-child{border-left:0}
+.prp-ruolo button[aria-checked=true]{background:var(--cp);color:var(--cpt);font-weight:600}
+.prp-ruolo button:focus-visible{outline-offset:-3px}
+.cnd-sotto .prp-ruolo{margin-top:6px}
+.prp-auto{display:flex;align-items:flex-start;gap:11px;width:100%;padding:12px 0 2px;border:0;background:none;color:var(--c2);font-size:14px;line-height:18px;text-align:left;cursor:pointer}
+.prp-auto b{display:block;font-weight:600;font-size:15px;line-height:20px;color:var(--c1)}
+.prp-auto i{flex:none;display:flex;width:36px;height:20px;padding:2px;border:2px solid var(--c2);border-radius:3px}
+.prp-auto i:before{content:"";width:12px;height:12px;border-radius:1px;background:var(--c2)}
+.prp-auto[aria-checked=true] i{justify-content:flex-end;border-color:var(--cp);background:var(--cp)}
+.prp-auto[aria-checked=true] i:before{background:var(--cpt)}
+.prp-auto:disabled{opacity:.5;cursor:default}
+.prp-p{padding:10px 0 13px;border-bottom:1px solid var(--c3)}
+.prp-da{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:17px;line-height:25px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.prp-da s{color:var(--c2)}
+.prp-da b{min-width:0;font-weight:700;font-size:21px;color:var(--cb)}
+.prp-da.fatta b{color:var(--c1)}
+.cnd .prp-chi{font-size:14px;line-height:18px;color:var(--c2)}
+.prp-dice{padding-top:4px;overflow-wrap:anywhere}
+.prp-o{margin-top:8px!important;padding:8px 11px;border:1px solid var(--ca);border-radius:3px;color:var(--ca);font-size:15px;line-height:19px;font-weight:500}
+.prp-p .cnd-az{align-items:center;margin-top:10px}
+.prp-l .cnd-lnk{margin:-3px 0!important}
+.cnd-f.prp-ora{flex:none;width:72px;font-weight:600;height:34px;padding:0 8px;text-align:center}
+.prp-msg{color:var(--c1)!important}
+.prp-num{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;margin-left:6px;padding:0 4px;border-radius:3px;background:#fff;color:#17233d;font:700 12px/1 Barlow,var(--font-ui)}
+.mrow .prp-num{background:#1d56cf;color:#fff;margin-left:auto}
+body.dark #bShareHdr .prp-num{background:#111a2b;color:#e8edf5}
+/* il contorno di fuoco è uno: quello di .cnd */
+.prp-c input:focus-visible,#prpMsg:focus-visible,#prpAltra:focus-visible{box-shadow:none}
+/* sul telefono stretto «Aggiornato…» sta sopra i due tasti: in fila non ci stanno */
+@media (max-width:430px){ .cnd-ft.prp-due{flex-wrap:wrap;gap:6px 10px} .cnd-ft.prp-due small{flex:1 0 100%} .cnd-ft.prp-due .cnd-lnk{margin-right:auto} }
 </style>
 <style id="vesteTavola">
 /* VESTE «TAVOLA» (lotto 3, 25/12/2026). SPENTA DI SERIE: vale solo con la classe html.veste-tavola, che mette lo script in testa

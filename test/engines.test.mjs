@@ -3058,9 +3058,11 @@ t("una funzione SQL a cui si toglie l'execute lo ridà alla service_role", () =>
   eTrigger["public.rls_auto_enable"] = true;
   /* Funzioni INTERNE chiuse apposta anche a service_role: le chiama solo un'altra funzione SQL, che gira coi permessi dell'owner (0164: `app_leggi_per`
      → `app_concerto`). Se una Edge Function le chiamasse prenderebbe un errore di permessi: l'eccezione vale finché nessuna le nomina in una rpc. */
-  const interne = ["public.app_concerto"], fdir = join(root, "supabase/functions");
+  /* 0171: `prp_ruolo` la chiamano solo `cnd_dati` e `cnd_miei`; `prp_vista` è del proprietario e passa dal SUO token (`mio` in proposte-porta.ts), mai dalla chiave di
+     servizio: lo tengono fermo oauth-guard-funzioni.test.mjs (elenco delle chiamate con la chiave) e supabase/tests/proposte/tests.sql (permessi veri). */
+  const interne = ["public.app_concerto", "public.prp_ruolo", "public.prp_vista"], fdir = join(root, "supabase/functions");
   const funzioni = readdirSync(fdir, { recursive: true }).filter((x) => /\.ts$/.test(x)).map((x) => readFileSync(join(fdir, x), "utf8")).join("\n");
-  for (const fn of interne) if (!new RegExp("rpc\\(\\s*[\"'`]" + fn.replace("public.", "") + "[\"'`]").test(funzioni)) eTrigger[fn] = true;
+  for (const fn of interne) if (!new RegExp("(?:rpc|servizio)(?:\\(|,)\\s*[\"'`]" + fn.replace("public.", "") + "[\"'`]").test(funzioni)) eTrigger[fn] = true;
   for (const f of file) {
     const sql = readFileSync(join(dir, f), "utf8");
     /* i nomi delle funzioni a cui questa migrazione toglie l'execute */
@@ -65317,6 +65319,122 @@ t("INVITI · con «Pasti» spento si dice che la cena non compare negli orari: a
   const d = (parti, orari) => ({ parti, orari, titolare: { nome: "Marta" } }), no = /I pasti non sono condivisi con te\./;
   ok(no.test(A.cndCorpoHtml(d(["orari"], [{ ora: "15:00", cosa: "Prove" }]), "orari"))); ok(no.test(A.cndCorpoHtml(d(["orari"], []), "orari")), "anche a orari vuoti");
   ok(!no.test(A.cndCorpoHtml(d(["orari", "pasti"], [{ ora: "15:00", cosa: "Prove" }]), "orari"))); ok(!no.test(A.cndCorpoHtml(d(["orari"], []), "scaletta")));
+});
+t("PASTI PER PERSONA · il nome di un pasto si legge come sul server: capitelli, numeri, date, gruppo in «Chi»", () => {
+  for (const [da, a] of [["Cena", "cena"], ["*Pausa pranzo* · 2", "pranzo"], ["La Cena 17/01", "cena"], ["Caffè h24", "caffe h 24"], ["Il  pranzo – band", "pranzo band"], ["", ""]]) eq(A.pastoChiave(da), a, da);
+  for (const [cosa, chi, a] of [["Cena", "orchestra", "cena orchestra"], ["Cena orchestra", "Orchestra", "cena orchestra"], ["Cena", "Tutti", "cena"], ["Cena", "8 persone", "cena"], ["Cena", "", "cena"]]) eq(A.pastoChiaveRiga(cosa, chi), a, cosa + "|" + chi);
+});
+const PP = {   /* concerto sabato 16/01/2027 */
+  iso: "2027-01-16", sez: (pasti, ...orari) => [{ sezione: "convocazioni", testo: orari.length ? "| Ora | Cosa | Chi | Dove |\n|---|---|---|---|\n" + orari.join("\n") : "" }, { sezione: "pasti", testo: pasti }],
+  di: (s, sz, nome, giorno) => A.pastoDelFoglio(s, { sez: sz, n: (A.pastiScritti(s, PP.iso).find((p) => p.sez === sz && p.nome === nome && (giorno === undefined || p.giorno === giorno)) || { n: -9 }).n }, PP.iso),
+  acceso: (p, ...segni) => A.pastoVede({ parti: ["pasti"], pasti_solo: true, pasti_segnati: segni }, p), S: (nome, giorno) => ({ nome, giorno: giorno || null }),
+};
+t("PASTI PER PERSONA · dal foglio aperto al segno: la riga e la sua gemella; due uguali non si segnano", () => {
+  const s = PP.sez("Pranzo: 13:00\nCena: 19:45\nMerenda: 16:30\nNota: portare acqua", "| 13:00 | Pranzo | | |", "| 15:00 | Prove | Band | |", "| 19:45 | Cena | | |", "| 20:00 | Cena | orchestra | |");
+  eq(A.pastiScritti(s).map((p) => p.sez[0] + ":" + p.nome).join(), "p:pranzo,p:cena,p:merenda,c:pranzo,c:cena,c:cena orchestra");
+  eq(PP.di(s, "pasti", "cena").segni, [PP.S("cena")]); eq(PP.di(s, "convocazioni", "cena").doppio, false); eq(PP.di(s, "convocazioni", "cena orchestra").segni, [PP.S("cena orchestra")]);
+  ok(A.pastoDelFoglio(PP.sez("", "| 15:00 | Prove | | |"), { sez: "convocazioni", n: 1 }) === null, "una riga che non è un pasto");
+  eq(PP.di(PP.sez("Cena: 19:45\nCena: 23:30"), "pasti", "cena").doppio, true); ok(A.pastoDelFoglio(s, null) === null);
+});
+t("PASTI PER PERSONA · un tocco vale per quel giorno e basta; senza giorno = il giorno del concerto (rilettura dell'1/1)", () => {
+  const S = PP.S, due = PP.sez("Cena 17/01: 20:00, Faro", "| 19:00 | Cena | | Lanterna |", "| 21:00 | Concerto | | |"), domani = PP.di(due, "pasti", "cena"), stasera = PP.di(due, "convocazioni", "cena");
+  eq(domani.segni, [S("cena", "17/01")]); eq(stasera.segni, [S("cena", "16/01")]); eq([domani.doppio, stasera.doppio], [false, false]);
+  eq([PP.acceso(domani, S("cena", "17/01")), PP.acceso(stasera, S("cena", "17/01")), PP.acceso(stasera, S("cena")), PP.acceso(domani, S("cena"))], [true, false, true, false]);
+  /* segnata prima, poi ne arriva un'altra con la data: a schermo resta accesa, com'è sul server, e si può togliere */
+  const poi = PP.sez("Cena: 19:00, Lanterna\nCena 17/01: 20:00, Faro"), prima = PP.di(poi, "pasti", "cena", ""); eq([prima.doppio, PP.acceso(prima, S("cena"))], [false, true]);
+  const datati = PP.sez("Cena: 20:00, Lanterna", "| 16/01 20:00 | Cena | | Lanterna |", "| 17/01 10:00 | Prove | | |"); eq(PP.acceso(PP.di(datati, "pasti", "cena"), S("cena")), true); eq(PP.acceso(PP.di(datati, "convocazioni", "cena"), S("cena")), true);
+  eq(PP.acceso(PP.di(PP.sez("Cena: 20:00, Lanterna"), "pasti", "cena"), S("cena", "16/01")), true, "tolta la data dal nome");
+  const scritta = PP.di(PP.sez("Cena 16/01: 20:00, Lanterna"), "pasti", "cena"); eq(scritta.segni, [S("cena", "16/01")]); eq(PP.acceso(scritta, S("cena")), false, "scritta con la data vuole il segno con la data");
+  /* il giorno nel testo, e quello che non si legge */
+  eq(PP.di(PP.sez("Cena: 17/01, 20:00, Lanterna"), "pasti", "cena").segni, [S("cena", "17/01")]); eq(PP.di(PP.sez("Cena: 20:00, confermata il 12/01, via Roma 12/3"), "pasti", "cena").segni, [S("cena")]);
+  for (const x of ["Cena domenica: 20:00", "Cena sab 23: 20:00", "Cena il 17: 20:00", "Cena: 20:00, il 17 sera", "Cena Sunday: 20:00", "Cena: domani alle 20:00", "Cena: 16/01 o 17/01"]) { const p = A.pastoDelFoglio(PP.sez(x), { sez: "pasti", n: 0 }, PP.iso); eq([p.incerto, PP.acceso(p, ...p.segni)], [true, false], x); }
+  for (const x of ["Cena sabato: 20:00", "Cena: 20:00, sabato 16", "Cena: 20:00, sabato 8 persone", "Saturday cena: 20:00", "Cena: 20:00, Lanterna, il 2° piano", "Cena: 20:00, il 12 tavoli", "Cena: 20:00, il 30% vegetariani", "Cena: 20:00, dopo il 1° tempo", "Cena: 20:00, confermata il 2027-01-12", "Cena: 20:00, il 16"]) eq(A.pastoDelFoglio(PP.sez(x), { sez: "pasti", n: 0 }, PP.iso).incerto, false, "il giorno del concerto: " + x);
+  /* le forme che legge condiviso-leggi le legge anche lo schermo: dire «non lo vede» di un pasto che esce sarebbe falso (seconda rilettura) */
+  for (const x of ["Cena 17 gennaio: 20:00", "Cena: 17 gen., 20:00", "Cena: Jan 17, 20:00", "Cena: 2027-01-17 ore 20:00", "Cena: 17th January"]) { const p = A.pastoDelFoglio(PP.sez(x), { sez: "pasti", n: 0 }, PP.iso); eq([p.incerto, PP.acceso(p, S(p.nome, "17/01")), PP.acceso(p, S(p.nome))], [false, true, false], x); }
+  for (const x of ["via 4 Novembre", "piazza 25 Aprile", "corso 1 maggio", "piazza XX settembre", "via  2 giugno 12/b"]) eq(PP.di(PP.sez("Cena: 20:00, Lanterna, " + x), "pasti", "cena").segni, [S("cena")], "un indirizzo: " + x);
+  eq(A.pastoDelFoglio(PP.sez("Cena: 20:00, confermata il 12 gennaio"), { sez: "pasti", n: 0 }, PP.iso).incerto, true, "il filtro la copre: lo schermo non può dire altro");
+  eq(PP.di(PP.sez("Cena: 20:00, entro il 10/01, 2 set da 40"), "pasti", "cena").segni, [S("cena")], "una scadenza e «2 set» non sono il giorno");
+  /* senza la data del concerto non si indovina: la riga aperta e basta */
+  eq(A.pastoDelFoglio(due, { sez: "pasti", n: 0 }, "").segni, [S("cena", "17/01")]); eq(A.pastoVede({ parti: ["pasti"], pasti_solo: true, pasti_segnati: [S("cena", "17/01")] }, A.pastoDelFoglio(due, { sez: "convocazioni", n: 2 }, "")), false);
+});
+t("PASTI PER PERSONA · chi lo vede: tre posizioni, mai acceso senza segno, nomi uguali per intero", () => {
+  const c = (email, parti, solo, segnati) => ({ id: email, email, nome: "", parti, pasti_solo: solo, pasti_segnati: segnati }), cena = [PP.S("cena")], p = PP.di(PP.sez("Cena: 20:00"), "pasti", "cena");
+  eq(A.pastoVede(c("a@x.it", ["orari"], true, cena), p), false, "pasti spento, anche se un segno è rimasto"); eq(A.pastoVede(c("a@x.it", ["pasti"], true, []), p), false); eq(A.pastoVede(c("a@x.it", ["pasti"], true, cena), p), true); eq(A.pastoVede(c("a@x.it", ["pasti"], false, []), p), true);
+  eq(A.pastoVede(c("a@x.it", ["pasti"], true, [PP.S("cena tecnici")]), p), false);
+  eq(A.pastoNomi([c("a@x.it"), c("b@x.it"), c("c@x.it")], [{ email: "a@x.it", nome: "Anna Uno" }, { email: "b@x.it", nome: "Anna Due" }, { email: "c@x.it", nome: "Luca" }]), ["Anna Uno", "Anna Due", "Luca"]);
+  eq(A.pastoFrase(["Tommaso", "Luca"], ["Anna"]), "Lo vedono Tommaso e Luca. Anna no."); eq(A.pastoFrase(["Luca"], []), "Lo vede Luca."); eq(A.pastoFrase([], ["Anna"]), "Nessun invitato lo vede. Tocca un nome.");
+});
+t("PASTI PER PERSONA · schermo e server d'accordo anche con la rete lenta: letture vecchie, nome cambiato, pasto sparito", () => {
+  const eraC = A.window.__cloud, eraCND = [A.CND.attivo, A.CND.pasti, A.CND.uid], eraSC = A.SC, eraT = A.setTimeout, eraA = A.schedaAvviso, j = (x) => JSON.parse(JSON.stringify(x)), coda = [], poi = [], avvisi = [];
+  const srv = { id: "i1", email: "t@esempio.test", nome: "Tommaso", stato: "attivo", parti: ["orari", "pasti"], pasti_solo: true, pasti_segnati: [] }; let rifiuta = null;
+  const rpc = (fn, a, cb) => { let r; if (fn === "cnd_chi") r = { ok: true, condivisi: [j(srv)] }; else if (fn === "cnd_rubrica") r = { ok: true, collaboratori: [] };
+    else if (rifiuta) r = { ok: false, errore: rifiuta }; else { for (const p of a.p_pasti) { srv.pasti_segnati = srv.pasti_segnati.filter((x) => x.nome !== p.nome || (x.giorno || null) !== (p.giorno || null)); if (a.p_vede) srv.pasti_segnati.push(j(p)); } r = { ok: true, segnati: j(srv.pasti_segnati) }; }
+    coda.push({ fn, a, da: () => cb(j(r)) }); };
+  const vai = (fn) => { const k = coda.findIndex((x) => !fn || x.fn === fn); coda.splice(k, 1)[0].da(); };
+  const su = (segnati, nome = "Cena") => { coda.length = poi.length = avvisi.length = 0; rifiuta = null; srv.pasti_segnati = segnati; A.PASTI_CHI = null; A.SC = { id: "p", offline: false, salvando: false, sezioni: PP.sez(nome + ": 19:00, Lanterna") }; A.SC.ed = { sez: "pasti", n: 0, campi: { etichetta: nome }, campi0: { etichetta: nome } }; A.pastoChiLeggi(A.SC, A.SC.ed); while (coda.length) vai(); };
+  const schermo = () => A.pastoVede(A.PASTI_CHI.lista[0], A.pastoDelFoglio(A.SC.sezioni, A.SC.ed, "")), salva = (nome) => { const e = A.SC.ed; e.campi = { etichetta: nome }; A.pastoPrimaDiSalvare(A.SC, e); A.SC.sezioni = PP.sez(nome + ": 19:00, Lanterna"); srv.pasti_segnati = srv.pasti_segnati.filter((x) => x.nome === A.pastoChiave(nome)); A.pastoDopoSalvato(A.SC, e); };
+  try {
+    A.window.__cloud = { condivisi: { rpc }, currentId: () => "altro" }; Object.assign(A.CND, { attivo: true, pasti: true, uid: "u" }); A.setTimeout = (f) => { poi.push(f); return 0; }; A.schedaAvviso = (x) => avvisi.push(x);
+    su([]); A.pastoChiLeggi(A.SC, A.SC.ed); A.pastoChiTocca("i1"); vai("cnd_pasto_tocca"); eq(schermo(), true); vai("cnd_chi"); eq([schermo(), srv.pasti_segnati.length], [true, 1], "la lettura partita prima del tocco non lo copre");
+    su([PP.S("cena")]); A.pastoChiTocca("i1"); salva("Cena tecnici"); eq(poi.length, 1, "aspetta il tocco in volo"); vai(); poi.shift()(); while (coda.length) vai(); eq(srv.pasti_segnati, [], "tolto e poi rinominato: resta tolto");
+    su([PP.S("cena")]); salva("Cena tecnici"); while (coda.length) vai(); eq(srv.pasti_segnati, [PP.S("cena tecnici")], "rinominato: chi lo vedeva lo vede"); eq(avvisi, []);
+    su([PP.S("cena")]); salva("Cena 17/01"); eq(coda.map((x) => x.a.p_pasti), [[PP.S("cena", "17/01")]], "stesso nome, un giorno nuovo: il segno lo segue");
+    su([PP.S("cena")]); salva("La cena"); eq(coda.length, 0, "stesso pasto: niente da mandare");
+    su([PP.S("cena")]); salva("Cena domenica"); eq([coda.length, avvisi.length], [0, 1], "un giorno che non si legge si dice");
+    const riga = (testo, campi) => { const e = A.SC.ed; e.campi = Object.assign({}, e.campi0, campi || {}); A.pastoPrimaDiSalvare(A.SC, e); A.SC.sezioni = PP.sez(testo); A.pastoDopoSalvato(A.SC, e); return coda.map((x) => x.a.p_pasti); };
+    su([PP.S("cena")]); eq(riga("Cena: 17/01, 19:00, Lanterna"), [[PP.S("cena", "17/01")]], "il giorno scritto nel testo e non nel nome: il segno lo segue");
+    su([PP.S("cena")]); eq(riga("Cena: 20:00, via Roma 12/3, confermata il 12/01"), [], "un civico e una conferma non sono un giorno");
+    su([], "Cena domenica"); A.pastoChiTocca("i1"); eq(coda.length, 0, "un giorno che non si legge non si tocca");
+    su([]); rifiuta = "pasto_sparito"; A.pastoChiTocca("i1"); vai("cnd_pasto_tocca"); eq(A.PASTI_CHI.msg, "Questo pasto non c’è più: riapri la scheda."); eq(schermo(), false);
+  } finally { A.window.__cloud = eraC; [A.CND.attivo, A.CND.pasti, A.CND.uid] = eraCND; A.SC = eraSC; A.setTimeout = eraT; A.schedaAvviso = eraA; A.PASTI_CHI = null; }
+});
+t("PASTI PER PERSONA · due versioni del palco in giorni diversi: il pasto senza giorno è di quello che l'invitato vede (seconda rilettura)", () => {
+  const era = [A.window.__cloud, A.state.evDate, A.activeVar, A.VARIANTS], sez = PP.sez("Cena: 19:00, Lanterna"), c = (v) => ({ id: "i", email: "a@x.it", parti: ["pasti"], pasti_solo: true, pasti_segnati: [PP.S("cena", "17/01")], vede: v && { id: v } });
+  try {
+    A.window.__cloud = { currentId: () => "p" }; A.state.evDate = "2027-01-16"; A.activeVar = "A"; A.VARIANTS = [{ id: "A", name: "A", state: { evDate: "2027-01-16" } }, { id: "B", name: "B", state: { evDate: "2027-01-17" } }];
+    eq([A.pastiData(sez, "p"), A.pastiData(sez, "p", c("A")), A.pastiData(sez, "p", c("B")), A.pastiData(sez, "altro", c("B"))], ["2027-01-16", "2027-01-16", "2027-01-17", ""]);
+    const s = { id: "p", sezioni: sez }, e = { sez: "pasti", n: 0 }; eq([c("A"), c("B")].map((x) => A.pastoVede(x, A.pastoPer(s, e, x))), [false, true], "lo stesso segno, due versioni");
+  } finally { [A.window.__cloud, A.state.evDate, A.activeVar, A.VARIANTS] = era; }
+});
+t("PASTI PER PERSONA · rubrica e «Rifai» a interruttore riportato a spento: chi era su «dove è segnato» non torna con tutti i pasti", () => {
+  const era = A.CND.pasti; A.CND.pasti = false; eq(A.cndPartiDi({ parti: ["orari", "pasti"], pasti_solo: true }), ["orari"]); eq(A.cndPartiDi({ parti: ["orari", "pasti"], pasti_solo: false }), ["orari", "pasti"]);
+  A.CND.pasti = true; eq(A.cndPartiDi({ parti: ["orari", "pasti"], pasti_solo: true }), ["orari", "pasti"]); A.CND.pasti = era;
+});
+t("PROPOSTE · l'ora scritta a mano: 24 ore in ogni browser, e niente ore inventate", () => {
+  for (const [da, scrivendo, finita] of [["17:15", "17:15", "17:15"], ["17.15", "17:15", "17:15"], ["1715", "17:15", "17:15"], ["9:05", "09:05", "09:05"], ["17", "", "17:00"], ["9", "", "09:00"], ["24:00", "", ""], ["12:60", "", ""], ["5:15 PM", "", ""], ["", "", ""], ["alle 9", "", ""]]) eq([A.prpOraDa(da), A.prpOraDa(da, true)], [scrivendo, finita], da);
+  eq([A.prpOraPiu("23:50", 15), A.prpOraPiu("00:05", -15), A.prpOraPiu("", 15)], ["00:05", "23:50", ""]);
+});
+t("PROPOSTE · parte solo ciò che è cambiato, e mai sulla riga sbagliata", () => {
+  const b = { prima: { nome: "Cena", ora: "19:45", persone: 8 }, v: { ora: "19:45", persone: "8", fornitore: "" } }; eq(A.prpCambi(b), {}); b.v.persone = 12; eq(A.prpCambi(b), { persone: 12 }); b.v.persone = ""; eq(A.prpCambi(b), {}, "svuotare non è una proposta");
+  const S = { righe: [{ sez: "orari", i: 2, riga: "r2", prima: { titolo: "Soundcheck", ora: "15:00" } }], mie: [] };
+  eq(A.prpRiga(S, "orari", 2, { ora: "15:00", cosa: "Soundcheck" }).riga, "r2"); for (const r of [{ ora: "15:00", cosa: "Concerto" }, { ora: "16:00", cosa: "Soundcheck" }, { ora: "15:00", cosa: "Soundcheck", nascosta: true }]) eq(A.prpRiga(S, "orari", 2, r), null, JSON.stringify(r)); eq(A.prpRiga(S, "orari", 1, { ora: "15:00", cosa: "Soundcheck" }), null);
+  /* la bozza segue la riga quando il concerto cambia; se la riga non c'è più si toglie e si dice */
+  const Z = { msg: "", righe: [{ sez: "orari", riga: "r2", prima: { titolo: "Soundcheck", ora: "16:00" } }], boz: { r2: { sez: "orari", omonime: 1, prima: { titolo: "Soundcheck", ora: "15:00" }, v: { ora: "15:20" } }, r9: { sez: "orari", omonime: 1, prima: { titolo: "Prove", ora: "10:00" }, v: {} } } }; A.prpRiallinea(Z);
+  eq([Object.keys(Z.boz), Z.boz.r2.prima.ora, Z.boz.r2.v.ora, !!Z.boz.r2.nota, !!Z.msg], [["r2"], "16:00", "15:20", true, true]);
+  /* un'omonima messa sopra prende il codice della riga: la bozza segue la riga, non il codice; se non si sa quale sia si toglie */
+  const sc = (riga, ora, dettaglio) => ({ sez: "orari", riga, prima: { titolo: "Soundcheck", ora, dettaglio } }), boz = (x, n) => ({ [x.riga]: { sez: "orari", omonime: n, prima: x.prima, v: { ora: "17:15" } } }), dopo = (righe, b) => { const T = { msg: "", righe, boz: b }; A.prpRiallinea(T); return [Object.keys(T.boz), Object.values(T.boz).map((b) => b.prima.ora), Object.values(T.boz).map((b) => !!b.nota), !!T.msg]; };
+  eq(dopo([sc("a", "10:00", "Bar"), sc("b", "17:00", "Palco")], boz(sc("a", "17:00", "Palco"), 1)), [["b"], ["17:00"], [false], false], "segue la sua riga");
+  eq(dopo([sc("a", "10:00", "Bar"), sc("b", "17:30", "Palco")], boz(sc("a", "17:00", "Palco"), 1)), [[], [], [], true], "ritoccata e con un'omonima: non si indovina");
+  eq(dopo([sc("a", "10:00", "Bar")], boz(sc("a", "17:00", "Palco"), 2)), [[], [], [], true], "delle due ne resta una: può essere l'altra");
+  eq(dopo([sc("a", "17:00"), sc("b", "17:00")], boz(sc("b", "17:00"), 2)), [["b"], ["17:00"], [false], false]); eq(dopo([sc("a", "17:00"), sc("b", "17:00")], boz(sc("a", "17:00"), 1))[3], true, "gemelle nate dopo");
+  eq(A.prpRiga({ righe: [{ sez: "orari", i: 0, riga: "q", prima: { titolo: "Репетиция", ora: "15:00" } }] }, "orari", 0, { ora: "15:00", cosa: "Репетиция" }).riga, "q", "un titolo in un altro alfabeto");
+});
+t("PROPOSTE · gli esiti sotto la riga giusta: in attesa tutte, decise l'ultima e per sette giorni, due righe uguali distinte dall'ora", () => {
+  const g = (n) => new Date(Date.now() - n * 864e5).toISOString(), p = (stato, x = {}) => ({ id: stato, stato, nome: "Prove", campi: ["ora"], prima: { ora: "15:00" }, voluto: { ora: "15:20" }, creata_il: g(1), decisa_il: g(0), ...x }), x = { sez: "orari", riga: "a", prima: { titolo: "Prove", ora: "15:00" } }, S = (mie, righe) => ({ righe: righe || [x], mie }), nomi = (s, y) => A.prpStati(s, y || x).map((z) => z.stato);
+  eq(nomi(S([p("in_attesa"), p("in_attesa"), p("rifiutata")])), ["in_attesa", "in_attesa"]); eq(nomi(S([p("rifiutata"), p("accettata")])), ["rifiutata"]); eq(nomi(S([p("rifiutata", { decisa_il: g(8) })])), []); eq(nomi(S([p("ritirata")])), []); eq(nomi(S([p("in_attesa", { nome: "Concerto" })])), []);
+  const y = { sez: "orari", riga: "b", prima: { titolo: "Prove", ora: "18:00" } }; eq([nomi(S([p("in_attesa")], [x, y]), x), nomi(S([p("in_attesa")], [x, y]), y)], [["in_attesa"], []]);
+});
+t("PROPOSTE · in un colpo solo mai due proposte sulla stessa riga né una riga cambiata; spento non si disegna niente", () => {
+  const era = [A.PRP, A.CND.proposte, A.CND.V], p = (id, riga, x) => ({ id, riga, stato: "in_attesa", ...x });
+  try {
+    A.PRP = { lista: [p("1", "a"), p("2", "b"), p("3", "b"), p("4", "c", { ostacolo: "cambiata" }), p("5", "d", { stato: "entrata" })] }; eq(A.prpLisce().map((z) => z.id), ["1"]); eq([A.prpDaDecidere().length, A.prpEntrate().length], [4, 1]);
+    eq(A.prpOstacolo({ ostacolo: "cambiata", prima: { ora: "11:00" }, adesso: { ora: "12:00" } }), "Nel frattempo hai messo le 12:00."); eq(A.prpOstacolo({}), "");
+    A.PRP.auto = []; A.CND.proposte = false; eq(A.prpRuoloHtml("guarda", "nuovo", []), ""); eq(A.prpAutoHtml({ livello: "propone", id: "x" }, "Anna"), ""); A.CND.V = { dati: { livello: "guarda" }, prp: { si: true } }; eq([A.prpSua(), A.prpDi("orari", 0, { cosa: "x" }), A.prpPuo("orari"), A.prpFondo("orari")], [null, null, false, ""]);
+    /* in attesa su una riga che non c'è più: si vede in fondo alla sua scheda e si ritira */
+    const att = (id, nome, sez, ora) => ({ id, stato: "in_attesa", nome, sez, prima: { ora }, campi: ["ora"], voluto: { ora: "17:15" }, creata_il: new Date().toISOString() });
+    A.CND.V = { dati: { livello: "propone", titolare: { nome: "Marta" } }, prp: { si: true, righe: [{ sez: "orari", i: 0, riga: "a", prima: { titolo: "Prova", ora: "15:00" } }], boz: {}, mie: [att("p1", "Prova", "orari", "15:00"), att("p2", "Scarico", "orari", "11:00"), att("p3", "Cena", "pasti", "19:00"), { id: "p4", stato: "in_attesa" }] } };
+    const orf = A.prpOrfane("orari"); ok(/data-id="p2"/.test(orf) && /Scarico/.test(orf) && !/p1|p3|p4/.test(orf), orf); ok(/p3/.test(A.prpOrfane("pasti"))); eq(A.prpOrfane("logistica"), "");
+  } finally { [A.PRP, A.CND.proposte, A.CND.V] = era; }
 });
 t("INVITI · dopo l'invito le parti scelte restano", () => {
   const corpo = /function cndInvita\(\)\{[\s\S]*?\n\}/.exec(appjs)[0]; ok(!/P\.parti=\[/.test(corpo), "le caselle non tornano a quelle di partenza");

@@ -150,7 +150,7 @@ test("app-scrivi: senza token 401, poi il guard, poi lo stesso token arriva a ge
 
 test("proposte: senza token 401, poi il guard; la chiave di servizio non tocca le porte del proprietario né scrive la scheda", () => {
   const porta = senzaCommenti(leggi("_shared/proposte-porta.ts")), indice = senzaCommenti(leggi("proposte/index.ts"));
-  assert.match(porta, /const jwt = \(req\.headers\.get\("Authorization"\)[\s\S]{0,80}?;\s*if \(!jwt\) return errore\("non_autenticato", 401\);\s*const oauth = rifiutaTokenOAuth\(jwt\);\s*if \(oauth\) return oauth;/);
+  assert.match(porta, /const jwt = \(req\.headers\.get\("Authorization"\)[\s\S]{0,80}?;\s*if \(!jwt\) return errore\("non_autenticato", 401\);\s*const oauth = rifiutaTokenOAuth\(jwt, CORS_CONDIVISO\);\s*if \(oauth\) return oauth;/);
   assert.equal((porta.match(/deps\.utente\(/g) ?? []).length, 1);
   assert.match(porta, /deps\.utente\(jwt\)/);
   assert.match(porta, /const servizio = deps\.servizio, mio = deps\.come\(jwt\);/);

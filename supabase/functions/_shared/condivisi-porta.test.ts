@@ -66,6 +66,8 @@ Deno.test("«Prova come»: il codice dell'invito arriva al database, che decide;
 Deno.test("«Prova come» prima dell'invito: le parti arrivano al database con l'utente del token; malscritte o mescolate con un invito = 404 senza chiedere", async () => {
   const f = finto(), j = await (await gestisciCondiviso(chiedi({ progetto: PROG, prova: ["orari", "note"], p_uid: "altro" }), f.deps)).json();
   assertEquals(nomi(f), ["landing_throttle_hit", "cnd_anteprima"]); assertEquals(f.chiamate[1].args, { p_uid: UID, p_progetto: PROG, p_parti: ["orari", "note"], p_come: null });
+  for (const solo of [true, false]) { const p = finto(); await gestisciCondiviso(chiedi({ progetto: PROG, prova: ["pasti"], solo }), p.deps); assertEquals(p.chiamate[1].args, { p_uid: UID, p_progetto: PROG, p_parti: ["pasti"], p_come: null, p_solo: solo }); }
+  for (const solo of ["true", 1, null]) { const p = finto(); assertEquals([(await gestisciCondiviso(chiedi({ progetto: PROG, prova: ["pasti"], solo }), p.deps)).status, p.chiamate.some((c) => c.fn === "cnd_anteprima")], [404, false]); }
   const inv = finto(); await gestisciCondiviso(chiedi({ progetto: PROG, prova: ["orari"], come: COME }), inv.deps); assertEquals(inv.chiamate[1], { fn: "cnd_anteprima", args: { p_uid: UID, p_progetto: PROG, p_parti: ["orari"], p_come: COME } });
   assertEquals(j.nascoste, { orari: 1 });
   for (const q of [{ prova: [] }, { prova: "palco" }, { prova: ["contatti"] }, { prova: [1] }, { prova: { 0: "palco" } }, { prova: Array(8).fill("palco") }, { prova: ["palco"], come: "altro" }, { prova: ["palco"], segno: "a".repeat(64) }]) {

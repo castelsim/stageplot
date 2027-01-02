@@ -99,6 +99,10 @@ const INJECTIONS = [
   /* condivisione con le persone (lotto 1b, 29/12/2026), dietro l'interruttore `condivisi`: il suo CSS a parte */
   { marker: "/*__CONDIVIDI__*/", file: "src/condividi.js" },
   { marker: "/*__CONDIVIDI_CSS__*/", file: "src/condividi.css" },
+  /* chi vede un pasto (01/01/2027), dietro `condivisi_pasti`: la posizione nel pannello e i nomi nel foglio del pasto */
+  { marker: "/*__PASTI_CHI__*/", file: "src/pasti-chi.js" },
+  /* proposte dei collaboratori (01/01/2027), dietro `condivisi_proposte`: ruoli, chi propone, chi decide */
+  { marker: "/*__PROPOSTE__*/", file: "src/proposte.js" },
   /* icons.js dopo app.js (27/12/2026): caricamento, sagome e attesa delle uscite; ICONE_VB la scrive misureIcone() */
   { marker: "/*__ICONE_BASE__*/", file: "src/icone-base.js" },
   /* icone «in piedi» (19/11/2026): secondo file pigro icons-piedi.js, attesa e stop dell'export (lotto L1 dello split di icons.js) */

@@ -36059,6 +36059,8 @@ function renderScaletta(forza){
 /*__SCALETTA_ALTRO__*/
 /*__VESTE_TAVOLA_JS__*/
 /*__CONDIVIDI__*/
+/*__PASTI_CHI__*/
+/*__PROPOSTE__*/
 function addStageBlock(){
   var bb=stageBlocks(); recalcStageBBox();
   var base=bb[0], r;
@@ -47604,6 +47606,7 @@ function schedaPastigliaAggiorna(){
   var qui=""; try{ qui=(C&&C.currentId&&C.currentId())||""; }catch(e){}
   /* con «Produzione» a tutta larghezza i menu restano usabili: se il progetto cambia o si esce, il piano di prima non resta in vista */
   if(SC && (!on || SC.id!==qui)) schedaAbbandona();
+  if(typeof prpProgetto==="function") prpProgetto();   /* proposte dei collaboratori: un altro progetto, un altro elenco */
   if(typeof spzControllaProgetto==="function") spzControllaProgetto();   /* lo stesso per il pannello Scaletta */
 }
 function schedaAbbandona(){
@@ -62254,14 +62257,16 @@ function maybeAskStageSize(explicit){
   function condivisoBasta(codice, cb){
     fetch(SUPABASE_URL+"/functions/v1/condiviso-invita", {method:"POST", cache:"no-store", credentials:"omit", headers:{"Content-Type":"application/json", apikey:SUPABASE_ANON_KEY}, body:JSON.stringify({basta:codice})}).then(function(x){ cb(x.status); }, function(){ cb(0); });
   }
-  function condivisoLeggi(corpo, cb){
+  /* la porta `proposte` (0167, 0171): stessa sessione, stesso rinnovo */
+  function condivisoProposte(corpo, cb){ condivisoLeggi(corpo, cb, "proposte"); }
+  function condivisoLeggi(corpo, cb, funzione){
     if(!sb||!cloudUser){ cb(401, null); return; }
     var u=cloudUser.id, g=authGeneration, chiuso=false;
     function fine(st, d){ if(chiuso) return; chiuso=true; if(authStill(u,g)) cb(st, d); else cb(401, null); }
     function giro(sess, ultimo){
       if(!sess || !sess.access_token){ fine(401, null); return; }
       var stop=window.AbortController ? new AbortController() : null, t=setTimeout(function(){ if(stop) stop.abort(); fine(0, null); }, 20000);
-      fetch(SUPABASE_URL+"/functions/v1/condiviso-leggi", {method:"POST", cache:"no-store", credentials:"omit", signal:stop?stop.signal:undefined,
+      fetch(SUPABASE_URL+"/functions/v1/"+(funzione||"condiviso-leggi"), {method:"POST", cache:"no-store", credentials:"omit", signal:stop?stop.signal:undefined,
         headers:{"Content-Type":"application/json", apikey:SUPABASE_ANON_KEY, Authorization:"Bearer "+sess.access_token}, body:JSON.stringify(corpo)}).then(function(r){
         if(r.status===401 && !ultimo){ clearTimeout(t); sb.auth.refreshSession().then(function(x){ if(x && x.error && sessioneNonRaggiungibile(x.error)) fine(0, null); else giro(x&&x.data&&x.data.session, true); }, function(){ fine(0, null); }); return null; }
         return r.json().then(function(d){ clearTimeout(t); fine(r.status, d); }, function(){ clearTimeout(t); fine(r.status===200?0:r.status, null); });
@@ -62319,8 +62324,8 @@ function maybeAskStageSize(explicit){
     invii: { rpc:function(fn, args, cb){ if(!/^invii_(stato|leggi|copia|impronta|foglio|segna|cambia|togli)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
     /* Condivisione con le persone (1b, 0161 e 0163): le RPC con la sessione normale e la porta condiviso-leggi. Interruttore `condivisi` spento → nessuna interfaccia. */
     condivisi: {
-      rpc:function(fn, args, cb){ if(!/^cnd_(invita|cambia|togli|chi|miei|rispondi|esci|rubrica|rubrica_salva|rubrica_togli)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); },
-      leggi:condivisoLeggi, invita:condivisoInvita, link:condivisoLink, basta:condivisoBasta, esciPoi:function(poi){ signOut(poi); }, apriElenco:openModal
+      rpc:function(fn, args, cb){ if(!/^cnd_(invita|cambia|togli|chi|miei|rispondi|esci|rubrica|rubrica_salva|rubrica_togli|pasto_tocca)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); },
+      leggi:condivisoLeggi, invita:condivisoInvita, link:condivisoLink, proposte:condivisoProposte, basta:condivisoBasta, esciPoi:function(poi){ signOut(poi); }, apriElenco:openModal
     },
     deptAssign: { list:deptAssignList, set:deptAssignSet, remove:deptAssignRemove,
                   invalidate:function(pid){ if(pid) delete daCache[pid]; else daCache={}; } },

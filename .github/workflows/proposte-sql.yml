@@ -5,9 +5,9 @@ name: Proposte dei collaboratori e pasti per persona (SQL e rotture)
 on:
   push:
     branches: [main]
-    paths: ["supabase/migrations/**", "supabase/tests/proposte/**", "supabase/tests/pasti/**", "supabase/tests/spazi/**", "supabase/tests/condivisi/setup.sql", "supabase/functions/_shared/proposte*", "supabase/functions/_shared/app-*", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-*.js", ".github/workflows/proposte-sql.yml"]
+    paths: ["supabase/migrations/**", "supabase/tests/proposte/**", "supabase/tests/pasti/**", "supabase/tests/schermate/**", "supabase/tests/proposte_schermate/**", "supabase/tests/spazi/**", "supabase/tests/condivisi/setup.sql", "supabase/functions/_shared/proposte*", "supabase/functions/_shared/app-*", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-*.js", ".github/workflows/proposte-sql.yml"]
   pull_request:
-    paths: ["supabase/migrations/**", "supabase/tests/proposte/**", "supabase/tests/pasti/**", "supabase/tests/spazi/**", "supabase/tests/condivisi/setup.sql", "supabase/functions/_shared/proposte*", "supabase/functions/_shared/app-*", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-*.js", ".github/workflows/proposte-sql.yml"]
+    paths: ["supabase/migrations/**", "supabase/tests/proposte/**", "supabase/tests/pasti/**", "supabase/tests/schermate/**", "supabase/tests/proposte_schermate/**", "supabase/tests/spazi/**", "supabase/tests/condivisi/setup.sql", "supabase/functions/_shared/proposte*", "supabase/functions/_shared/app-*", "supabase/functions/_shared/condivisi*", "supabase/functions/_shared/scheda-*.js", ".github/workflows/proposte-sql.yml"]
   workflow_dispatch:
 
 permissions:
@@ -70,3 +70,44 @@ jobs:
         run: node supabase/tests/proposte/mutazioni.mjs
         env:
           LOTTO: pasti
+
+  schermate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Banco delle schermate dei pasti (0170 sopra la 0168, ritorno indietro)
+        run: sh supabase/tests/schermate/banco.sh
+      - name: Rotture provocate sulla 0170 (ognuna deve diventare rossa)
+        run: node supabase/tests/proposte/mutazioni.mjs
+        env:
+          LOTTO: schermate
+
+  proposte-schermate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2
+        with:
+          deno-version: v2.7.5
+      - name: Banco delle schermate delle proposte (0171 sopra la 0170, la porta vera, ritorno indietro)
+        run: sh supabase/tests/proposte_schermate/banco.sh
+
+  rotture-proposte-schermate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2
+        with:
+          deno-version: v2.7.5
+      - name: Rotture provocate sulla 0171 e sulla porta (ognuna deve diventare rossa)
+        run: node supabase/tests/proposte/mutazioni.mjs
+        env:
+          LOTTO: proposte_schermate
+          PARTE: ${{ matrix.parte }}/3
