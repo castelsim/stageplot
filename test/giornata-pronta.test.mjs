@@ -471,3 +471,13 @@ test("una riga pronta a cui si è cambiato il posto non è più «come nata»", 
   const conv = prepara("", {}).testo.replace("| Band | Palco |", "| Band | retro |");
   assert.deepEqual(p(A.prontaDaTogliere(conv, opz({ attori: { orchestra: true, service: true } }))), []);
 });
+
+test("le righe nuove sono «aperte»: nessuna domanda del piano si spegne, in italiano e in inglese", () => {
+  const o = { oggi: "2027-01-02", evDate: "2027-02-13", evTime: "21:00", taglia: "T", palco: {} };
+  const domande = (testo) => p(A.pianoDomande(testo ? [{ sezione: "convocazioni", testo }] : [], o)).chiedi.map((v) => v.cod);
+  const vuote = domande("");
+  assert.ok(vuote.includes("smontaggio") && vuote.includes("pasto_tecnici"));
+  for (const lang of ["it", "en"]) {
+    assert.deepEqual(domande(prepara("", { lang, attori: { band: true, orchestra: true, coro: true, service: true }, ospiti: ["Nico Valeri"] }).testo), vuote, lang);
+  }
+});
