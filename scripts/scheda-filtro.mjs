@@ -103,3 +103,22 @@ export function generaAppScheda(appjs, it) {
     "   La giornata, i pasti uniti e l'ora stimata come nella pagina Produzione: le app li ricevono già calcolati (app-lettura.ts). */\n" +
     corpo + "\nexport { " + RADICI_APP.join(", ") + " };\n";
 }
+
+/* i gesti dell'app (31/12/2026): cambiare un orario o un pasto. Le funzioni sono quelle dell'editor (foglio di una riga, src/scheda-orari.js): dal campo cambiato alle
+   operazioni di `spazio_modifica`. Quarto file, così quello di lettura non cambia di un byte. Della pagina restano finte solo la scheda aperta e i testi dei rifiuti
+   (il server risponde con un codice, non con la frase). */
+export const FILE_GESTI_SCHEDA = "supabase/functions/_shared/scheda-gesti.js";
+const RADICI_GESTI = ["pianoCampi", "pianoColonne", "pianoRigaIdx", "giornataSenzaOra", "giornataScegliOra", "orariApri", "orariGemello", "orariOpera", "orariOpsGemello", "orariOpsScelta", "orariRitorno"];
+const FINTE_GESTI = "var SC=null;\nfunction usaScheda(s){ SC=s; }\nfunction schedaTestoSez(sez){ var z=(SC&&SC.sezioni||[]).filter(function(x){ return x.sezione===sez; })[0]; return z ? String(z.testo||\"\") : \"\"; }\n" +
+  "function giornataAttiva(){ return true; }\nfunction uiT(k){ return k; }\nfunction uiNome(k){ return k; }";
+export function generaGestiScheda(appjs) {
+  const corpo = FINTE_GESTI + "\n" + raccogli(appjs, RADICI_GESTI, ["uiT", "uiNome", "load", "giornataAttiva", "schedaTestoSez", "SC"], 120);
+  senzaBrowser(corpo);
+  const ctx = {}; vm.createContext(ctx);
+  const G = vm.runInContext(corpo + `\n;var t="| Ora | Cosa |\\n|---|---|\\n| 14:00 | Band a leggio |"; var s={sezioni:[{sezione:"convocazioni",testo:t}],orari:{versione:1,voci:[{id:"o3",tipo:"orario",testo:"| 14:00 | Band a leggio |",ora:"14:00",cosa:"Band a leggio"}]}}; usaScheda(s);
+    var c=pianoCampi("convocazioni","| 14:00 | Band a leggio |",pianoColonne(t)), e={sez:"convocazioni",n:2,idx:2,riga:"| 14:00 | Band a leggio |",tipo:c.tipo,col:c.col,campi0:c.campi,campi:Object.assign({},c.campi)}; orariApri(s,e); e.gemello=orariGemello(s,e); e.campi.ora="14:15"; JSON.stringify(orariOpsGemello(e,orariOpera(e).ops))`, ctx, { timeout: 1000 });
+  if (G !== '[{"op":"cambia","id":"o3","campi":{"ora":"14:15"}}]') throw new Error("scheda-gesti: la prova a vuoto dà " + G);
+  return "// deno-lint-ignore-file\n// @ts-nocheck\n/* GENERATO da `node build.mjs` (scripts/scheda-filtro.mjs) dai sorgenti dell'app: NON modificare questo file.\n" +
+    "   Da un campo cambiato alle operazioni sugli orari a righe, come nel foglio dell'editor: lo usa `app-scrivi` (app-scrittura.ts). */\n" +
+    corpo + "\nexport { usaScheda, " + RADICI_GESTI.join(", ") + " };\n";
+}

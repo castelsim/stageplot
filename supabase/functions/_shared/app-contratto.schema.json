@@ -33,6 +33,7 @@
         "giorno": { "$ref": "#/$defs/giorno" }, "inizio": { "$ref": "#/$defs/ora" }, "fuso": { "const": "Europe/Rome" }, "titolare": { "type": "string" },
         "versione": { "type": "integer" }, "modificato": { "$ref": "#/$defs/istante" }, "scade": { "$ref": "#/$defs/istante" },
         "livello": { "enum": ["guarda", "propone"] }, "vede": { "type": "array", "items": { "$ref": "#/$defs/parte" } },
+        "scrivi": { "type": "boolean", "description": "Solo sui concerti propri: orari e pasti si possono cambiare con app-scrivi. Assente = no." },
         "orari": { "type": "array", "items": { "$ref": "#/$defs/orario" } }, "pasti": { "type": "array", "items": { "$ref": "#/$defs/pasto" } },
         "scaletta": { "type": "array", "items": { "$ref": "#/$defs/brano" } }, "organico": { "type": "array", "items": { "$ref": "#/$defs/musicista" } },
         "logistica": { "type": "array", "items": { "$ref": "#/$defs/voce" } }, "versioni": { "type": "array", "items": { "$ref": "#/$defs/palco" } },

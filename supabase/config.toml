@@ -86,3 +86,7 @@ verify_jwt = false
 # Le app (30/12/2026): concerti propri e condivisi in una risposta sola, solo lettura. Il token lo controlla la funzione, come sopra.
 [functions.app-leggi]
 verify_jwt = false
+
+# Le app: cambiare un orario o un pasto (31/12/2026). Come sopra; scrive col token dell'utente. Spenta finché `mcp_impostazioni.app_scrittura` non è 1.
+[functions.app-scrivi]
+verify_jwt = false

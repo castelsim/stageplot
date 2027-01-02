@@ -21,6 +21,8 @@ export type AppDeps = {
   /** l'utente del token, verificato da Supabase Auth; null = token non valido; un'eccezione = servizio che non risponde */
   utente: (jwt: string) => Promise<string | null>;
   rpc: (fn: string, args: Rec) => Promise<Esito>;
+  /** questo account può cambiare orari e pasti dall'app (`app-scrivi` acceso e orari a righe attivi per lui). Assente o rotto = no */
+  scrive?: (jwt: string) => Promise<boolean>;
   adesso?: () => Date;
   log?: (m: string) => void;
 };
@@ -73,6 +75,8 @@ export async function gestisciAppLeggi(req: Request, deps: AppDeps): Promise<Res
     concerti = lista(propri.data.concerti).map((c) => concertoMio(c, titolare, oggi, propriDati.condivisi === true));
     senzaGiorno = lista(propri.data.senza_giorno).map((c) => ({ id: String(c.id), titolo: String(c.titolo ?? "").replace(/\s+/g, " ").trim().slice(0, 200) || "Concerto", mio: true, motivo: c.due_date === true ? "dueDate" : "manca" }));
     incompleto = propri.data.in_piu === true;
+    /* solo sui propri, e solo se sì: a scrittura spenta la risposta è identica a prima, `segno` compreso */
+    if (concerti.length && deps.scrive && await deps.scrive(jwt).catch(() => false)) concerti = concerti.map((c) => ({ ...c, scrivi: true }));
 
     // ───── concerti altrui: prima quali, poi uno per uno dalla stessa porta della pagina condivisa
     let altrui: string[] = [];

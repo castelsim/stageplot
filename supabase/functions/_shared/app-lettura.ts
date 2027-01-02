@@ -43,6 +43,8 @@ function codici(prefisso: string): (chiave: string) => string {
 }
 
 // ───────── la giornata
+/** codice di una riga → da quale riga del testo viene: serve a `app-scrivi`, non esce mai nella risposta */
+type Dove = Map<string, { sez: "convocazioni" | "pasti"; n: number }>;
 type Giornata = { orari: Rec[]; pasti: Rec[]; aspettano: Rec[]; contatti: Rec[]; luogo: Rec[]; note: { testo: string; orario: string; colonna: boolean }[] };
 type Riga = { k: string; n: number; ora: string; dopo: boolean; giorno: string; cosa: string; sotto: string; tag: boolean; nota: Rec | null; appunto: string; iso: string };
 /* Nome corto e «è un pasto» solo se la riga COMINCIA così: «Partenza dopo la cena» e «Fine prova» non sono una cena né una prova. */
@@ -52,7 +54,7 @@ const COMINCIA_PASTO = new RegExp("^(?:pausa |la )?" + (S.PIANO_PASTI as RegExp)
 const E_CONCERTO = /^(?:il |the )?(?:concerto|spettacolo|show|concert)$|^inizio(?: (?:del(?:lo)? )?(?:concerto|spettacolo))?$/;
 
 /** `mio`: solo al titolare vanno l'ora stimata e «Aspettano te». `coperte`: le righe (n) che il filtro ha nascosto; `dubbie`: quelle da chiarire secondo il filtro. */
-function giornata(sezioni: { sezione: string; testo: string }[], iso: string, o: { mio: boolean; evTime: string; durata: number; coperte?: Set<number>; dubbie?: Set<number>; note?: Map<number, string> }): Giornata {
+function giornata(sezioni: { sezione: string; testo: string }[], iso: string, o: { mio: boolean; evTime: string; durata: number; coperte?: Set<number>; dubbie?: Set<number>; note?: Map<number, string>; dove?: Dove }): Giornata {
   const G = S.giornataModello(sezioni, { adesso: { giorno: iso, ora: "00:00" }, evDate: iso }) as { m: Rec; righe: Riga[]; piuGiorni: boolean };
   const m = G.m as { giornata: Rec[]; pasti: Rec[]; luogo: Rec[]; contatti: Rec[] };
   const idP = codici("p"), idO = codici("o"), nomePasto = (v: Rec) => { const q = S.giornataLetto(v) as Rec; return txt(q.etichetta, 80).replace(/\s*·\s*\d+\s*$/, ""); };
@@ -61,6 +63,7 @@ function giornata(sezioni: { sezione: string; testo: string }[], iso: string, o:
   const pasti = m.pasti.map((v) => {
     const q = S.giornataLetto(v) as Rec, p = S.giornataPasto(q) as Rec | null, testo = txt(q.testo), nome = nomePasto(v) || "Pasto", coperta = testo === COPERTA;
     const id = idP(nome); perVoce.set(Number(v.n), id);
+    o.dove?.set(id, { sez: "pasti", n: Number(v.n) });
     const persone = /·\s*(\d{1,3})\s*$/.exec(txt(q.etichetta))?.[1] ?? /(?:^|[\s,])(\d{1,3})\s+(?:persone|pax|coperti|people)\b/i.exec(testo)?.[1];
     const fornitore = coperta ? undefined : /\bse ne occupa(?:no)? ([^,;·]+)/i.exec(testo)?.[1] ?? /\b(?:la|lo|li) (?:fornisce|porta|prepara) ([^,;·]+)/i.exec(testo)?.[1];
     return compatta({ id, nome, ora: p ? oraOk(p.ora) : undefined, persone: persone ? Number(persone) : undefined, fornitore: pieno(fornitore), testo: pieno(p ? virgole(p.sotto) : testo), daChiarire: v.stato === "da_chiarire" ? true : undefined, coperta: coperta ? true : undefined });
@@ -85,6 +88,7 @@ function giornata(sezioni: { sezione: string; testo: string }[], iso: string, o:
     const ora = oraOk(r.ora), giorno = r.iso || iso, piega = String(S.pianoPiega(cosa)).trim(), chiaro = senzaTelefono(dettaglio);
     const senzaOra = !ora && !quando && !coperta, st = o.mio && senzaOra && !(grezza?.giorno && giorno !== iso) ? S.giornataStima(righe, r.n, { inizio, durata: o.durata }) as { ora: string; k: string; vars: unknown } | null : null;
     const id = idO((giorno === iso ? "" : giorno + " ") + cosa);
+    o.dove?.set(id, { sez: r.k === "conv" ? "convocazioni" : "pasti", n: r.n });
     if (o.mio) { if (r.nota) note.push({ testo: txt(r.nota.testo, 2000), orario: id, colonna: false }); if (colonna) note.push({ testo: colonna, orario: id, colonna: true }); }
     return compatta({
       id, titolo: senzaTelefono(cosa) || "—", breve: coperta ? undefined : BREVE.find(([re]) => re.test(piega))?.[1],
@@ -152,11 +156,11 @@ function noteDi(testo: unknown, G: Giornata): Rec[] {
 }
 
 /** `condivisi` = la condivisione è accesa per l'account: spenta, il pannello dei collaboratori non esiste e il suo indirizzo manca. */
-export function concertoMio(c: Rec, titolare: string, oggi: string, condivisi = false): Rec {
+export function concertoMio(c: Rec, titolare: string, oggi: string, condivisi = false, dove?: Dove): Rec {
   const ev = eRec(c.evento) ? c.evento : {}, iso = String(ev.data), sez = eRec(c.sezioni) ? c.sezioni : {}, id = String(c.id);
   const sezioni = ["info", "convocazioni", "pasti", "logistica", "note"].map((k) => ({ sezione: k, testo: typeof sez[k] === "string" ? sez[k] as string : "" }));
   const sc = lista(c.scaletta), T = S.spzTotale(sc) as { sec: number; senzaDurata: number; brani: number };
-  const G = giornata(sezioni, iso, { mio: true, evTime: typeof c.ev_time === "string" ? c.ev_time : "", durata: T.sec > 0 && !T.senzaDurata && T.brani > 1 ? Math.round(T.sec / 60) : 0 });
+  const G = giornata(sezioni, iso, { dove, mio: true, evTime: typeof c.ev_time === "string" ? c.ev_time : "", durata: T.sec > 0 && !T.senzaDurata && T.brani > 1 ? Math.round(T.sec / 60) : 0 });
   let n = 0; const k = conti(c.elementi), idC = codici("k"), idM = codici("m"), idS = codici("s");
   return Object.assign({ luogo: txt(c.luogo, 200), titolare: txt(titolare, 80) }, compatta({
     id, mio: true, titolo: txt(c.titolo, 200) || "Concerto", giorno: iso, inizio: oraOk(ev.ora), fuso: FUSO,

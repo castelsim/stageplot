@@ -133,3 +133,14 @@ Deno.test("errore senza codice (rete): nei registri niente messaggio nemmeno lì
   f.deps.rpc = (nome, args) => nome === "app_leggi_per" ? Promise.resolve({ data: null, error: { code: "", message: "TypeError: 333 0000001" } }) : rpc(nome, args);
   await va(f, chiedi()); assertEquals(f.log, ["app-leggi, propri: senza codice"]);
 });
+
+Deno.test("«scrivi»: solo sui concerti propri e solo se la scrittura è accesa; spenta, la risposta è identica a prima", async () => {
+  const con = (scrive?: AppDeps["scrive"]) => { const f = finto({ elenco: ELENCO(invito(SENZA_DATA)), dati: () => CONDIVISO(["orari"]) }); f.deps.scrive = scrive; return va(f, chiedi()); };
+  const prima = await con(), spenta = await con(() => Promise.resolve(false)), rotta = await con(() => Promise.reject(new Error("x")));
+  assertEquals([spenta.corpo, rotta.corpo], [prima.corpo, prima.corpo]);
+  assert(!JSON.stringify(prima.corpo).includes('"scrivi"'));
+  let visto = ""; const si = await con((jwt) => { visto = jwt; return Promise.resolve(true); });
+  assertEquals([visto, sbagli(si.corpo)], [SESSIONE, []]);
+  assertEquals((si.corpo.concerti as Rec[]).map((c) => [c.mio, c.scrivi]).sort(), [[false, undefined], [true, true]]);
+  assert(si.corpo.segno !== prima.corpo.segno, "accendere cambia il segno: l'app riscarica");
+});
