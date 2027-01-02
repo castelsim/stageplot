@@ -492,6 +492,8 @@ var PRONTA_RE_ATTORNO=/^(arriv[oi]|arrival|convocazion[ei]|call|ritrovo|sul|palc
 var PRONTA_RE_GENERICHE=/^(band|orchestra|coro|corale|choir|service|tecnic\w*|crew|staff|ospit\w*|guests?|music\w*|artist\w*|cast|tutti|vocalist\w*|cantant\w*|solist\w*)$/;
 var PRONTA_RE_MATERIALE=/\b(furgon\w*|camion|materiale|attrezzatur\w*|truck|van|gear|equipment)\b/;
 var PRONTA_RE_DESTINATARIO=/\b(con|with|per|for)\s+(il |la |lo |l |i |gli |le |the )?(?!tutti\b|everyone\b)[a-z]|\b(sponsor\w*|sindac\w*|assessor\w*|mayor|autorita|stampa|press|vip|volontari|volunteers|produzione|organizzat\w*|organi[sz]ers?|direttore|conduct\w*)\b/;
+var PRONTA_RE_PROVA=/sound.?check|line.?check|\bprov[ae]\b|\brehearsals?\b/;
+var PRONTA_RE_CONTORNO=/^(sul|palco|on|stage|in|a|al|alla|ore|alle|h|di|del|della|dello|il|la|lo|the|of|e|and|generale|general|concerto|concert|spettacolo|show|audio|suono|finale|final|completa|completo|full|dress|acustica|prima|seconda|ultima|first|last|teatro|sala|piazza|arena|theatre|theater|venue|hall|\d+h?)$/;
 function prontaParole(t){ return prontaPiana(t).split(/[^a-z0-9]+/).filter(Boolean); }
 function prontaResto(t){ return prontaParole(t).filter(function(w){ return !PRONTA_RE_ATTORNO.test(w); }); }
 function prontaParte(t, nomi){
@@ -518,7 +520,7 @@ function prontaCopre(cosa, chi, ospiti){
     if(tutti || g.tecnici) su("cena_tecnici");
     return out;
   }
-  var prova=/sound.?check|line.?check|\bprov[ae]\b|\brehearsals?\b/.test(c);
+  var prova=PRONTA_RE_PROVA.test(c);
   var arrivo=/\barriv[oi]\b|\barrival\b/.test(c), chiamata=/\ba leggio\b|on the stand|\bconvocazion|\bcall\b|\britrovo\b|\bsul palco\b/.test(c);
   var nomi=prontaOspiti(ospiti).filter(function(n){ return !!n; });
   /* l'arrivo di un ospite; se la riga è di prove vale anche come «Prova» */
@@ -533,10 +535,14 @@ function prontaCopre(cosa, chi, ospiti){
   if(suoi.length && !prova) return out;
   if(prova){
     su("prova");
-    /* «Prova» o «Soundcheck» di tutti (o senza dire di chi) vale i due «a leggio»; le prove di luci e video no */
-    var perTutti=(g.tutti || (nessuno && !gruppo)) && !/\b(luci|lights?|video|proiezion\w*)\b/.test(c);
+    /* i due «a leggio» li copre solo la prova di tutti: lo dice, oppure non nomina nessuno («soundcheck Stef», «prova microfoni» no);
+       le prove di luci e video mai */
+    var diNessuno=nessuno && prontaParole(c.replace(new RegExp(PRONTA_RE_PROVA.source,"g")," ")).every(function(w){ return PRONTA_RE_CONTORNO.test(w); });
+    var perTutti=diNessuno || (g.tutti && !/\b(luci|lights?|video|proiezion\w*)\b/.test(c));
     if(perTutti || g.band || g.musicisti) su("band_leggio");
-    if(perTutti || g.orchestra || g.musicisti) su("orchestra_leggio");
+    /* i vocalist stanno con l'orchestra nella convocazione, ma il loro soundcheck da soli non è il suo */
+    var orchestra=PRONTA_GRUPPI.orchestra.test((c+" · "+h).replace(/vocalist\w*|cantant[ei]|singers?|vocals/g," "));
+    if(perTutti || orchestra || g.musicisti) su("orchestra_leggio");
     return out;
   }
   if(!/brindisi|rinfresc|\btoast\b|\breception\b|\bporte\b|\bdoors\b/.test(c) && /^(inizio (del |dello )?)?(concerto|spettacolo)\b|^inizio( (ore |alle )?[\d:.]+)?$|^(start of (the )?)?(concert|show)\b|^show ?time\b|^start$/.test(c)) su("concerto");
