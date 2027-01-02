@@ -41,7 +41,7 @@
     it: {
       titoloPagina: "Invito · stageplot.it", attesa: "Un momento…",
       invitato: "Ti hanno invitato a un concerto", entraPer: "Entra per vedere {cosa}.", entra: "Entra con Google",
-      vedra: "Chi ti ha invitato vedrà il nome e l’indirizzo del tuo account.",
+      vedra: "Chi ti ha invitato vedrà il nome e l’indirizzo del tuo account.", proponi: "Potrai anche proporre modifiche a orari e pasti.",
       sei: "Sei entrato come", accetta: "Accetta", cambia: "Cambia account",
       usato: "Questo invito è già stato usato.", scaduto: "Questo invito è scaduto.", nuovo: "Chiedi un link nuovo a chi ti ha invitato.",
       giaTu: "L’hai già accettato tu? Entra",
@@ -55,7 +55,7 @@
     en: {
       titoloPagina: "Invitation · stageplot.it", attesa: "One moment…",
       invitato: "You have been invited to a concert", entraPer: "Sign in to see {cosa}.", entra: "Sign in with Google",
-      vedra: "The person who invited you will see your account name and email address.",
+      vedra: "The person who invited you will see your account name and email address.", proponi: "You will also be able to suggest changes to the schedule and meals.",
       sei: "You are signed in as", accetta: "Accept", cambia: "Change account",
       usato: "This invitation has already been used.", scaduto: "This invitation has expired.", nuovo: "Ask the person who invited you for a new link.",
       giaTu: "Already accepted it? Sign in",
@@ -79,7 +79,8 @@
   try { if (codice) root.sessionStorage.setItem(CHIAVE, codice); else root.sessionStorage.removeItem(CHIAVE); } catch (e) { /* senza: vale finché la pagina resta aperta */ }
   function dimentica() { try { root.sessionStorage.removeItem(CHIAVE); } catch (e) { /* niente da togliere */ } }
 
-  var A = root.BGLAccesso, utente = null, parti = [];
+  var A = root.BGLAccesso, utente = null, parti = [], puoProporre = false;
+  function fare() { return puoProporre ? el("p", "nota", T.proponi) : null; }
   var main = doc.getElementById("invito");
   doc.documentElement.lang = lg; doc.title = T.titoloPagina;
 
@@ -111,12 +112,12 @@
     attesa: function () { var p = el("p", "nota", T.attesa); p.setAttribute("role", "status"); disegna(p); },
     entra: function () {
       var che = cosa(parti, lg);
-      disegna(el("h1", "", T.invitato), che ? el("p", "lead", T.entraPer.replace("{cosa}", che)) : null, bottone("bt", T.entra, entra), el("p", "nota", T.vedra),
+      disegna(el("h1", "", T.invitato), che ? el("p", "lead", T.entraPer.replace("{cosa}", che)) : null, fare(), bottone("bt", T.entra, entra), el("p", "nota", T.vedra),
         dentroUnApp(root.navigator.userAgent) ? aiuto() : null);
     },
     accetta: function () {
       var che = cosa(parti, lg);
-      disegna(el("h1", "", T.invitato), che ? el("p", "lead", che.charAt(0).toUpperCase() + che.slice(1) + ".") : null, chiSei(), bottone("bt", T.accetta, accetta), el("p", "nota", T.vedra),
+      disegna(el("h1", "", T.invitato), che ? el("p", "lead", che.charAt(0).toUpperCase() + che.slice(1) + ".") : null, fare(), chiSei(), bottone("bt", T.accetta, accetta), el("p", "nota", T.vedra),
         bottone("lnk", T.cambia, cambia));
     },
     usato: function () {
@@ -193,7 +194,7 @@
         if (x.st !== 200 || d.ok !== true) { negato(x); return; }
         if (d.stato === "dentro") { vaiAlConcerto(d.progetto); return; }
         if (d.stato === "tuo") { mostra("tuo", d.progetto); return; }
-        if (d.stato === "aperto") { parti = Array.isArray(d.parti) ? d.parti : []; mostra(utente ? "accetta" : "entra"); return; }
+        if (d.stato === "aperto") { parti = Array.isArray(d.parti) ? d.parti : []; puoProporre = d.livello === "propone"; mostra(utente ? "accetta" : "entra"); return; }
         mostra(d.stato);
       });
     });

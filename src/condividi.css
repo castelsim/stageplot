@@ -238,6 +238,25 @@ body.dark .cnd-r.prp-su{background:#18243b;box-shadow:-18px 0 0 #18243b,18px 0 0
 .prp-auto[aria-checked=true] i{justify-content:flex-end;border-color:var(--cp);background:var(--cp)}
 .prp-auto[aria-checked=true] i:before{background:var(--cpt)}
 .prp-auto:disabled{opacity:.5;cursor:default}
+/* i tre livelli, la conferma, «hai già lavorato con» e l'invito per chi riceve (02/01/2027) */
+.prp-liv{display:flex;flex-direction:column;margin-top:8px;border:1px solid var(--c4);border-radius:3px;overflow:hidden}
+.prp-liv button{display:block;width:100%;min-height:36px;padding:7px 12px;border:0;border-top:1px solid var(--c4);border-radius:0;background:var(--cs);color:var(--c1);font-size:14px;line-height:18px;text-align:left;cursor:pointer}
+.prp-liv button:first-child{border-top:0}
+.prp-liv button b{display:block;font-weight:500}
+.prp-liv button span{display:block;font-size:13px;color:var(--c2)}
+.prp-liv button[aria-checked=true]{background:var(--cp);color:var(--cpt)}
+.prp-liv button[aria-checked=true] b{font-weight:600}
+.prp-liv button[aria-checked=true] span{color:var(--cpt)}
+.prp-liv button:focus-visible{outline-offset:-3px}
+.prp-conf{margin:10px 0;padding:10px 12px;border:1px solid var(--c1);border-radius:3px;overflow-wrap:anywhere}
+.cnd-lav{display:flex;flex-direction:column;margin-bottom:12px}
+.cnd-pers{display:block;width:100%;min-height:44px;padding:8px 0;border:0;border-bottom:1px solid var(--c3);border-radius:0;background:none;color:var(--c1);font-size:15px;line-height:19px;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.cnd-pers b{display:block;font-weight:600}
+.cnd-pers span{display:block;font-size:13px;color:var(--c2)}
+.cnd-lg{text-align:right}
+.cnd-win.cnd-fin2{height:auto;max-height:calc(100% - 32px);width:min(420px,calc(100% - 24px));border:1px solid var(--c1);border-radius:3px;overflow:auto;padding-bottom:12px}
+.cnd-fin2 .cnd-c{overflow:visible}
+.cnd-fin2 h1{font-size:20px;line-height:24px;overflow-wrap:anywhere}
 .prp-p{padding:10px 0 13px;border-bottom:1px solid var(--c3)}
 .prp-da{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:17px;line-height:25px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .prp-da s{color:var(--c2)}

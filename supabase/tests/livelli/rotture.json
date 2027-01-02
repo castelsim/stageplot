@@ -1,0 +1,112 @@
+[
+ [
+  "link: Modifica parte da sola all'invito",
+  "livello = 'propone', chiede_modifica = (p_livello = 'modifica')",
+  "livello = 'propone', chiede_modifica = false"
+ ],
+ [
+  "il vincolo del link sparisce",
+  "check (not link or not auto_accetta or (modifica_confermata and stato <> 'invitato'));",
+  "check (true);"
+ ],
+ [
+  "Modifica su un link in attesa",
+  "v_attesa := p_livello = 'modifica' and c.link and c.stato = 'invitato';",
+  "v_attesa := false;"
+ ],
+ [
+  "interruttore su link in attesa",
+  "or (c.link and c.stato <> 'attivo')) then",
+  "then"
+ ],
+ [
+  "cambia il livello chi non è il titolare",
+  "where x.id = p_condiviso and p.user_id = v_uid and p.deleted_at is null for update of x;\n  if c.id is null or not",
+  "where x.id = p_condiviso and p.deleted_at is null for update of x;\n  if c.id is null or not"
+ ],
+ [
+  "solo guardare non spegne Modifica",
+  "new.chiede_modifica := false; new.modifica_confermata := false; new.auto_accetta := false;",
+  "new.chiede_modifica := false;"
+ ],
+ [
+  "tolto resta destinatario",
+  "new.chiede_modifica := false; new.modifica_confermata := false; new.destinatario := null;",
+  "new.chiede_modifica := false;"
+ ],
+ [
+  "lavorato: anche di un altro titolare",
+  "where p.user_id = p_uid and c.user_id is not null",
+  "where c.user_id is not null"
+ ],
+ [
+  "lavorato: anche chi è uscito o ha detto no",
+  "where u.stato in ('attivo', 'tolto')",
+  "where true"
+ ],
+ [
+  "lavorato: riproposto chi è già invitato",
+  "where not exists (select 1 from public.stageplot_condivisi c where c.project_id = p_progetto and (c.stato = 'attivo'",
+  "where true or not exists (select 1 from public.stageplot_condivisi c where c.project_id = p_progetto and (c.stato = 'attivo'"
+ ],
+ [
+  "diretto: a chiunque abbia una riga",
+  "select * into x from public.cnd_lavorato_di(v_uid) l where l.persona = p_persona;",
+  "select c.user_id as utente, c.email, c.etichetta as nome into x from public.stageplot_condivisi c where c.id = p_persona;"
+ ],
+ [
+  "diretto due volte",
+  "return jsonb_build_object('ok', false, 'errore', 'gia_invitato'); end if;",
+  "null; end if;"
+ ],
+ [
+  "diretto: il destinatario fuori prova non accetta",
+  "and (c.destinatario = p_utente or public.cnd_attivo_per(p_utente)))\n$$;",
+  "and public.cnd_attivo_per(p_utente))\n$$;"
+ ],
+ [
+  "per indirizzo: fuori prova accetta",
+  "and (c.destinatario = p_utente or public.cnd_attivo_per(p_utente)))\n$$;",
+  ")\n$$;"
+ ],
+ [
+  "diretto: accettato ma non dentro",
+  "and (c.link or c.destinatario is not null or public.cnd_attivo_per(p_utente)))",
+  "and (c.link or public.cnd_attivo_per(p_utente)))"
+ ],
+ [
+  "livello a spento",
+  "if not public.prp_attivo_per(v_uid) then return jsonb_build_object('ok', false, 'errore', 'spento'); end if;\n  v_attesa",
+  "v_attesa"
+ ],
+ [
+  "link con livello a spento",
+  "if p_livello <> 'guarda' and not public.prp_attivo_per(p_uid) then return jsonb_build_object('ok', false, 'errore', 'condivisi_spenti'); end if;",
+  ""
+ ],
+ [
+  "cnd_chi a spento con voci nuove",
+  "|| case when v_prp then",
+  "|| case when true then"
+ ],
+ [
+  "cnd_miei a spento con la finestra",
+  "where a.id = coalesce(z.x ->> 'invito', z.x ->> 'id')::uuid and public.prp_attivo_per(p.user_id)), '{}'::jsonb)",
+  "where a.id = coalesce(z.x ->> 'invito', z.x ->> 'id')::uuid), '{}'::jsonb)"
+ ],
+ [
+  "la funzione interna aperta",
+  "execute format('revoke all on function %s from public, anon, authenticated, service_role', f.firma);",
+  "execute format('grant execute on function %s to authenticated', f.firma);"
+ ],
+ [
+  "il ritorno dimentica cnd_invitato",
+  "--   RITORNO: create or replace function public.cnd_invitato",
+  "--   (tolto) create or replace function public.cnd_invitato"
+ ],
+ [
+  "il ritorno lascia il trigger",
+  "--   RITORNO: drop trigger prp_livelli on public.stageplot_condivisi;\n--   RITORNO: drop function public.prp_livelli();\n",
+  ""
+ ]
+]

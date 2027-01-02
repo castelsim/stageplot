@@ -29,7 +29,7 @@ function prpMie(V){
     if(CND.V!==V || V.prp!==S || S.n!==n || !V.dati || S.busy) return;   /* mentre si manda le bozze non cambiano riga: dopo si rilegge comunque */
     if(st===403){ S.no=true; S.si=S.modo=false; cndVistaDisegna(); return; }
     if(st!==200 || !d || d.ok!==true) return;
-    var firma=JSON.stringify([d.righe,d.proposte]); S.si=true; if(firma===S.firma) return;
+    var firma=JSON.stringify([d.righe,d.proposte,d.subito===true]); S.si=true; S.subito=d.subito===true; if(firma===S.firma) return;
     S.firma=firma; S.righe=d.righe||[]; S.mie=d.proposte||[]; prpRiallinea(S); cndVistaDisegna();
   });
 }
@@ -97,7 +97,7 @@ function prpDi(sez, i, r){
 /* in fondo all'elenco, mentre si propone */
 function prpFondo(p){
   var S=prpSua(); if(!S || !S.modo || p!=="orari" && p!=="pasti") return ""; var chi=cndChiNome(CND.V.dati);
-  return '<div class="prp-m"><label for="prpMsg">'+esc(uiT("prp.messaggioPer",{chi:chi}))+'</label><input class="cnd-f" type="text" id="prpMsg"'+(S.busy?" disabled":"")+' maxlength="300" autocomplete="off" value="'+esc(S.messaggio)+'"></div><p class="cnd-no">'+esc(uiT("prp.nienteCambia",{chi:chi}))+'</p>';
+  return '<div class="prp-m"><label for="prpMsg">'+esc(uiT("prp.messaggioPer",{chi:chi}))+'</label><input class="cnd-f" type="text" id="prpMsg"'+(S.busy?" disabled":"")+' maxlength="300" autocomplete="off" value="'+esc(S.messaggio)+'"></div><p class="cnd-no">'+esc(S.subito?uiT("prp.entraENota",{chi:chi}):uiT("prp.nienteCambia",{chi:chi}))+'</p>';
 }
 /* in attesa su una riga che non c'è più, o non è più quella: `sez` lo dice il server. Non sparisce, si dice e si può ritirare */
 function prpOrfane(p){
@@ -110,7 +110,7 @@ function prpPuo(p){ var S=prpSua(); return !!(S && (p==="orari"||p==="pasti") &&
 function prpQuanteMie(n){ return n===1?uiT("prp.unaModifica"):n?uiT("prp.nModifiche",{n:n}):uiT("prp.nessunaModifica"); }
 function prpPieHtml(){   /* il piè mentre si propone */
   var S=prpSua(), n=prpPronte(S).length;
-  return '<small role="status">'+esc(S.msg||prpQuanteMie(n))+'</small><button type="button" class="cnd-bt n" data-cnd="prpAnnulla"'+(S.busy?" disabled":"")+'>'+esc(uiT("cnd.annulla"))+'</button><button type="button" class="cnd-bt p" data-cnd="prpManda"'+(S.busy||!n?" disabled":"")+'>'+esc(uiT("prp.manda"))+'</button>';
+  return '<small role="status">'+esc(S.msg||prpQuanteMie(n))+'</small><button type="button" class="cnd-bt n" data-cnd="prpAnnulla"'+(S.busy?" disabled":"")+'>'+esc(uiT("cnd.annulla"))+'</button><button type="button" class="cnd-bt p" data-cnd="prpManda"'+(S.busy||!n?" disabled":"")+'>'+esc(S.subito?uiT("cnd.salva"):uiT("prp.manda"))+'</button>';
 }
 /* un tocco o una lettera: si aggiornano solo l'ora a sinistra e il piè, così il campo in cui si scrive resta dov'è */
 function prpRitocca(id){
@@ -182,19 +182,19 @@ function prpLeggi(poi){
   var Q=PRP; if(!Q || Q.no) return; var n=++Q.n; Q.letto=Date.now();
   prpPorta({azione:"elenco", concerto:Q.id}, function(st, d){
     if(PRP!==Q || Q.n!==n) return; var ok=st===200 && d && d.ok===true;
-    if(ok){ Q.lista=d.proposte||[]; Q.auto=d.auto||[]; } else if(st===403){ Q.lista=[]; Q.auto=null; Q.no=true; } Q.errore=!ok && !Q.no;
+    if(ok){ Q.lista=d.proposte||[]; Q.auto=d.auto||[]; Q.conf=d.da_confermare||[]; } else if(st===403){ Q.lista=[]; Q.auto=null; Q.conf=[]; Q.no=true; } Q.errore=!ok && !Q.no;
     prpSegno(); if(CND.P) cndPanDisegna(); if(poi) poi(ok);
   });
 }
 function prpDaDecidere(){ return ((PRP&&PRP.lista)||[]).filter(function(p){ return p.stato==="in_attesa"; }); }
 function prpEntrate(){ return ((PRP&&PRP.lista)||[]).filter(function(p){ return p.stato==="entrata"; }); }
 function prpQuante(){
-  var a=prpDaDecidere().length, b=prpEntrate().length;
-  return [a===1?uiT("prp.unaDaDecidere"):a?uiT("prp.nDaDecidere",{n:a}):"", b===1?uiT("prp.unaEntrata"):b?uiT("prp.nEntrate",{n:b}):""].filter(Boolean).join(", ");
+  var a=prpDaDecidere().length, b=prpEntrate().length, k=prpDaConfermare().length;
+  return [a===1?uiT("prp.unaDaDecidere"):a?uiT("prp.nDaDecidere",{n:a}):"", b===1?uiT("prp.unaEntrata"):b?uiT("prp.nEntrate",{n:b}):"", k===1?uiT("prp.unaDaConfermare"):k?uiT("prp.nDaConfermare",{n:k}):""].filter(Boolean).join(", ");
 }
 /* quante aspettano: sul pulsante «Condividi», sulla voce del menu del telefono e, dal telefono, una riga in basso */
 function prpSegno(){
-  var n=prpDaDecidere().length+prpEntrate().length, c=document.querySelectorAll ? document.querySelectorAll("#bShareHdr,#mobileMenu [data-act=share],.mrow[data-act=share]") : [];
+  var n=prpDaDecidere().length+prpEntrate().length+prpDaConfermare().length, c=document.querySelectorAll ? document.querySelectorAll("#bShareHdr,#mobileMenu [data-act=share],.mrow[data-act=share]") : [];
   Array.prototype.forEach.call(c, function(b){
     var s=b.querySelector(".prp-num"); if(!n){ if(s){ s.remove(); if(b.prpEra!==undefined){ if(b.prpEra===null) b.removeAttribute("aria-label"); else b.setAttribute("aria-label", b.prpEra); b.prpEra=undefined; } } return; }
     if(!s){ s=document.createElement("span"); s.className="prp-num"; s.setAttribute("aria-hidden","true"); b.appendChild(s); b.prpEra=b.getAttribute("aria-label"); }
@@ -204,7 +204,7 @@ function prpSegno(){
   else cndVia("prpAvviso");
 }
 function prpIngresso(){   /* in cima al pannello «Condividi» */
-  var q=CND.proposte && PRP && CND.P && CND.P.id===PRP.id ? prpQuante() : "";
+  var q=CND.proposte && PRP && CND.P && CND.P.id===PRP.id && prpDaDecidere().length+prpEntrate().length ? prpQuante() : "";   /* le conferme stanno già nel pannello */
   return q ? '<div class="prp-ing"><b>'+esc(cndMaiusc(q))+'</b><button type="button" class="cnd-bt s p" data-cnd="prpVedi">'+esc(uiT("prp.vedi"))+'</button></div>' : "";
 }
 /* i ruoli */
@@ -229,6 +229,33 @@ function prpRuolo(dove, v){
   };
   if(v==="guarda" && prpDaDecidere().some(function(p){ return p.condiviso===c.id; })) cndConferma({icon:"warn", title:uiT("prp.toglieTitolo"), message:uiT("prp.toglieMsg",{chi:cndPrimoNome(c.nome||c.email)}), confirmText:uiT("cnd.solaLettura"), cancelText:uiT("cnd.annulla")}, vai); else vai();
 }
+/* I TRE LIVELLI (02/01/2027): «Solo guardare» · «Propone, decido io» · «Modifica» (le sue entrano subito). Da un link «Modifica» aspetta la conferma del proprietario. */
+var PRP_LIVELLI=["guarda","propone","modifica"];
+function prpLivelloDi(c){ return c.livello!=="propone" ? "guarda" : c.auto||c.chiede_modifica ? "modifica" : "propone"; }
+function prpLivelloNome(v){ return v==="modifica" ? uiT("prp.lvModifica") : v==="propone" ? uiT("prp.lvPropone") : uiT("prp.lvGuarda"); }
+function prpLivelliHtml(v, dove, parti){
+  if(!CND.proposte) return "";
+  return '<div class="prp-liv" role="radiogroup" aria-label="'+esc(uiT("prp.puoFare"))+'">'+PRP_LIVELLI.map(function(x){ return '<button type="button" role="radio" data-cnd="prpLivello" data-dove="'+esc(dove)+'" data-v="'+x+'" aria-checked="'+(x===v)+'"><b>'+esc(prpLivelloNome(x))+'</b>'+(x==="modifica"?'<span>'+esc(uiT("prp.lvModificaSotto"))+'</span>':"")+'</button>'; }).join("")+'</div>'+
+    (v!=="guarda" && (parti||[]).indexOf("orari")<0 && (parti||[]).indexOf("pasti")<0 ? '<p class="cnd-no am">'+esc(uiT("prp.serveOrari"))+'</p>' : "");
+}
+function prpLivello(dove, v){
+  var P=CND.P; if(!P || P.busy || !CND.proposte || PRP_LIVELLI.indexOf(v)<0) return;
+  if(dove==="nuovo"){ P.livello=v; cndPanDisegna(); var b=document.querySelector('#cndPan .cnd-fg .prp-liv [data-v="'+v+'"]'); if(b) b.focus(); return; }
+  var c=cndRigaDi(dove); if(!c || prpLivelloDi(c)===v || !cndPanVale(P)) return;
+  var vai=function(){ prpMettiLivello(c.id, v, uiT("cnd.salvato")); };
+  if(v==="guarda" && prpDaDecidere().some(function(p){ return p.condiviso===c.id; })) cndConferma({icon:"warn", title:uiT("prp.toglieTitolo"), message:uiT("prp.toglieMsg",{chi:cndPrimoNome(cndNomeRiga(c))}), confirmText:uiT("prp.lvGuarda"), cancelText:uiT("cnd.annulla")}, vai); else vai();
+}
+function prpMettiLivello(id, v, detto){
+  var P=CND.P; if(!P || P.busy || !cndPanVale(P)) return; P.busy=true; cndPanDisegna();
+  window.__cloud.condivisi.rpc("cnd_livello",{p_condiviso:id, p_livello:v},function(d){ if(CND.P!==P) return; cndDi(d && d.ok===true ? detto : cndErrore(d&&d.errore)); cndChi(); prpLeggi(); });
+}
+/* entrato col link dopo che il proprietario aveva scelto «Modifica»: si conferma con l'indirizzo vero davanti */
+function prpDaConfermare(){ return (PRP&&PRP.conf)||[]; }
+function prpConfermeHtml(a){
+  var P=CND.P, fermo=P&&P.busy?" disabled":"";
+  return (a||[]).map(function(x){ return '<div class="prp-conf"><p><b>'+esc(uiT("prp.oraCe",{chi:x.email||x.nome||""}))+'</b></p>'+(x.nome && x.email ? '<p class="cnd-no">'+esc(x.nome)+'</p>' : "")+'<div class="cnd-az"><button type="button" class="cnd-bt s p" data-cnd="prpSi" data-id="'+esc(x.condiviso)+'"'+fermo+'>'+esc(uiT("prp.siModifica"))+'</button><button type="button" class="cnd-bt s n" data-cnd="prpNo" data-id="'+esc(x.condiviso)+'"'+fermo+'>'+esc(uiT("prp.noPropone"))+'</button></div></div>'; }).join("");
+}
+
 /* ── la pagina «Proposte», nello stesso posto del pannello ── */
 function prpValori(p){   /* «17:00 → 17:15», un campo per riga */
   var a=p.prima||{}, v=p.voluto||{}, sola=p.stato==="entrata", riga=function(era, nuovo){ return '<p class="prp-da'+(sola?" fatta":"")+'"><s>'+esc(era||uiT("prp.niente"))+'</s><span aria-hidden="true">→</span><b>'+esc(nuovo)+'</b></p>'; };
@@ -256,10 +283,10 @@ function prpPaginaHtml(P){
   var Q=PRP, d=prpDaDecidere(), e=prpEntrate(), l=prpLisce(), gruppi=[], per={}, tit=String(state.titolo||"").trim()||uiT("cnd.senzaTitolo");
   d.forEach(function(p){ var k=p.riga||p.id; if(!per[k]){ per[k]=[]; gruppi.push(per[k]); } per[k].push(p); });
   return '<div class="cnd-hd"><button type="button" class="cnd-bk" data-cnd="prpIndietro" aria-label="'+esc(prpTelefono()?uiT("cnd.indietro"):uiT("cnd.chiudi"))+'">'+CND_INDIETRO+CND_CHIUDI+'</button><div class="cnd-ht"><h1 id="cndPanT">'+esc(uiT("prp.proposte"))+'</h1><p>'+esc(tit+(d.length?" · "+(d.length===1?uiT("prp.unaDaDecidereCorta"):uiT("prp.nDaDecidereCorta",{n:d.length})):""))+'</p></div></div><div class="cnd-c">'+
-    (Q && Q.msg?'<p class="cnd-no prp-msg" role="status">'+esc(Q.msg)+'</p>':Q && Q.errore?'<p class="cnd-no am">'+esc(uiT("cnd.eRete"))+'</p>':"")+
+    (Q && Q.msg?'<p class="cnd-no prp-msg" role="status">'+esc(Q.msg)+'</p>':Q && Q.errore?'<p class="cnd-no am">'+esc(uiT("cnd.eRete"))+'</p>':"")+prpConfermeHtml(prpDaConfermare())+
     gruppi.map(function(g){ return '<h2 class="cnd-h"><span>'+esc((g[0].nome||"")+(g.length>1?" · "+uiT("prp.nProposte",{n:g.length}):""))+'</span></h2>'+g.map(prpVoceHtml).join(""); }).join("")+
     (e.length?'<h2 class="cnd-h"><span>'+esc(e.length===1?uiT("prp.entrataDaSola"):uiT("prp.entrateDaSole"))+'</span></h2>'+e.map(prpVoceHtml).join(""):"")+
-    (d.length||e.length?"":'<p class="cnd-vuoto">'+esc(Q && Q.lista?uiT("prp.nessuna"):uiT("cnd.leggo"))+'</p>')+'</div>'+
+    (d.length||e.length||prpDaConfermare().length?"":'<p class="cnd-vuoto">'+esc(Q && Q.lista?uiT("prp.nessuna"):uiT("cnd.leggo"))+'</p>')+'</div>'+
     (d.length?'<div class="cnd-ft prp-f"><small>'+esc(uiT("prp.entranoSubito"))+'</small>'+(l.length>1?'<button type="button" class="cnd-bt n" data-cnd="prpTutte"'+(Q.busy?" disabled":"")+'>'+esc(l.length===d.length?uiT("prp.accettaTutte",{n:l.length}):uiT("prp.accettaLisce",{n:l.length}))+'</button>':"")+'</div>':"");
 }
 function prpErrore(st, d, scrive){
@@ -293,6 +320,9 @@ function prpTocco(a, b){
   if(a==="prpModo") prpModo(true); else if(a==="prpAnnulla") prpModo(false); else if(a==="prpManda") prpManda(); else if(a==="prpCambia") prpCambia(id);
   else if(a==="prpMeno") prpPasso(id,-15); else if(a==="prpPiu") prpPasso(id,15); else if(a==="prpRitira") prpRitira(id);
   else if(a==="prpRuolo") prpRuolo(b.getAttribute("data-dove"), b.getAttribute("data-v"));
+  else if(a==="prpLivello") prpLivello(b.getAttribute("data-dove"), b.getAttribute("data-v"));
+  else if(a==="prpSi") prpMettiLivello(id, "modifica", uiT("prp.oraPuo"));
+  else if(a==="prpNo") prpMettiLivello(id, "propone", uiT("prp.restaPropone"));
   else if(a==="prpAuto") prpFai({azione:"interruttore", condiviso:id, acceso:b.getAttribute("aria-checked")!=="true"}, function(){ return ""; });
   else if(a==="prpZitto"){ if(Q) Q.zitto=true; prpSegno(); }
   else if(a==="prpApri"){ if(cndApri() && CND.P){ CND.P.prp=CND.P.prpSola=true; prpSegno(); cndPanDisegna(); } }

@@ -167,7 +167,7 @@ export async function gestisciProposte(req: Request, deps: ProposteDeps): Promis
       const concerto = codice("concerto"), args = { p_uid: uid, p_progetto: concerto };
       if (q.righe !== true) return json({ ok: true, proposte: (await dati(servizio, "prp_mie", args)).proposte });
       const [m, c] = await Promise.all([dati(servizio, "prp_mie", args), dati(servizio, "prp_contesto", args)]);
-      return json({ ok: true, proposte: m.proposte, righe: righeProponibili(concerto, c.dati as Rec) });
+      return json({ ok: true, proposte: m.proposte, righe: righeProponibili(concerto, c.dati as Rec), ...(m.subito === true ? { subito: true } : {}) });
     }
     if (q.azione === "ritira") { await dati(servizio, "prp_ritira", { p_uid: uid, p_id: codice("proposta") }); return json({ ok: true }); }
 
@@ -191,7 +191,7 @@ export async function gestisciProposte(req: Request, deps: ProposteDeps): Promis
         const d = s && decidiAccetta({ ...interno, concerto, campi: p.campi, voluto: p.voluto } as unknown as Proposta, s), riga = interno.riga_titolare ?? undefined;
         return d?.tipo === "risposta" ? { ...p, riga, ostacolo: d.corpo.error, adesso: d.corpo.adesso } : { ...p, riga };
       });
-      return json({ ok: true, proposte, auto: r.auto });
+      return json({ ok: true, proposte, auto: r.auto, ...(lista(r.da_confermare).length ? { da_confermare: r.da_confermare } : {}) });
     }
     if (q.azione === "vista") { await dati(mio, "prp_vista", { p_id: codice("proposta") }); return json({ ok: true }); }
     if (q.azione === "rifiuta") { await dati(mio, "prp_segna", { p_id: codice("proposta"), p_stato: "rifiutata" }); return json({ ok: true }); }

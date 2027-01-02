@@ -62324,7 +62324,7 @@ function maybeAskStageSize(explicit){
     invii: { rpc:function(fn, args, cb){ if(!/^invii_(stato|leggi|copia|impronta|foglio|segna|cambia|togli)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
     /* Condivisione con le persone (1b, 0161 e 0163): le RPC con la sessione normale e la porta condiviso-leggi. Interruttore `condivisi` spento → nessuna interfaccia. */
     condivisi: {
-      rpc:function(fn, args, cb){ if(!/^cnd_(invita|cambia|togli|chi|miei|rispondi|esci|rubrica|rubrica_salva|rubrica_togli|pasto_tocca)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); },
+      rpc:function(fn, args, cb){ if(!/^cnd_(invita|cambia|togli|chi|miei|rispondi|esci|rubrica|rubrica_salva|rubrica_togli|pasto_tocca|livello|lavorato|diretto)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); },
       leggi:condivisoLeggi, invita:condivisoInvita, link:condivisoLink, proposte:condivisoProposte, basta:condivisoBasta, esciPoi:function(poi){ signOut(poi); }, apriElenco:openModal
     },
     deptAssign: { list:deptAssignList, set:deptAssignSet, remove:deptAssignRemove,
