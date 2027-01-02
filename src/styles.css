@@ -2161,12 +2161,13 @@ svg.names-hidden .orc-name{display:none}
   .sc-pan .gp-ora{box-sizing:border-box;width:100%;min-width:0;height:44px;margin:0;border:1px solid var(--accent-strong);border-radius:var(--r);background:var(--surface);color:var(--text);font:700 22px var(--font-ui);text-align:center}
   .gp-chi-l{display:flex;flex-direction:column}
   .sc-pan .gp-chi{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;margin:0;padding:6px 0;border:0;border-bottom:1px solid var(--border);border-radius:0;background:none;color:var(--text);font:14px var(--font-ui);text-align:left;cursor:pointer}
-  .gp-chi i{flex:0 0 auto;width:16px;height:16px;box-sizing:border-box;border:1.5px solid var(--text-muted);border-radius:var(--rad-chip-4)}
-  .gp-chi[aria-checked="true"] i{border-color:var(--accent-strong);background:var(--accent-strong);box-shadow:inset 0 0 0 3px var(--surface)}
+  .gp-chi i{flex:0 0 auto;width:16px;height:16px;box-sizing:border-box;border:1.5px solid var(--text-2);border-radius:var(--rad-chip-4)}
+  .gp-chi[aria-checked="true"] i{border-color:var(--accent-strong);background:var(--accent-strong)}
+  .gp-chi[aria-checked="true"] i::after{content:"✓";display:block;color:var(--surface);font:700 11px/13px var(--font-ui);font-style:normal;text-align:center}
   .gp-chi span{flex:1 1 auto}
-  .gp-chi small{min-width:0;color:var(--text-muted);font-size:12px;overflow-wrap:anywhere}
+  .gp-chi small{min-width:0;color:var(--text-2);font-size:12px;overflow-wrap:anywhere}
   .gp-voci{display:flex;flex-wrap:wrap;gap:6px}
-  .sc-pan .gp-voce{min-height:32px;max-width:100%;margin:0;padding:4px 10px;border:1px solid var(--border);border-radius:var(--r-md);background:none;color:var(--text-muted);font:12px var(--font-ui);text-decoration:line-through;overflow-wrap:anywhere;cursor:pointer}
+  .sc-pan .gp-voce{min-height:32px;max-width:100%;margin:0;padding:4px 10px;border:1px solid var(--border);border-radius:var(--r-md);background:none;color:var(--text-2);font:12px var(--font-ui);text-decoration:line-through;overflow-wrap:anywhere;cursor:pointer}
   .sc-pan .gp-voce[aria-pressed="true"]{border-color:var(--accent-strong);background:var(--accent-tint);color:var(--accent-strong);text-decoration:none}
   .gp-msg{font:12px/16px var(--font-ui);color:var(--text-2)}
   .gp-msg:empty{display:none}

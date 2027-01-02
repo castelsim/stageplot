@@ -12534,7 +12534,9 @@ function tendePaginaHtml(s, sola, opz, computer){
   var righe=solo ? giornataFiltrata(per.convocazioni) : gp.invito ? gp.sopra+(m.vuoto?"":R.html)+gp.invito : m.vuoto ? '<p class="sc-vuota pp-inv">'+schedaEsc(uiT("scheda.piano.vuoto"))+(sola?"":' <button type="button" class="sc-b sc-pri" data-sc="mod" data-s="convocazioni">'+schedaEsc(uiT("scheda.piano.apriOrari"))+'</button>')+'</p>' : gp.sopra+prontaInnesta(R.html, R.per, testo("convocazioni"), gp.offerta)+gp.sotto;
   var giornata=(solo && !nConv) ? "" : '<div class="pg-bl pu-g"><div class="pg-h"><h3>'+schedaEsc(uiT("scheda.piano.giornata"))+'</h3><span class="pu-hz">'+tendeConto("convocazioni", nConv)+tendeIcone("convocazioni", sez.convocazioni, sola, nomeG)+'</span></div>'+(computer||solo?righe:'<div class="pg-giornata">'+righe+'</div>')+'</div>';
   /* scheda vuota: le domande stanno sotto la Giornata (al telefono solo nel filtro, di solito le mostra il riquadro in cima) */
-  var sotto=(extra && extraSotto && (computer || solo) ? '<div class="pg-bl pg-lista"><div class="pg-h">'+schedaEsc(uiT("scheda.piano.daChiudere"))+'</div>'+extra+'</div>' : "")+(solo ? "" : opz.invii||"");
+  /* mentre si prepara la giornata il riquadro delle domande aspetta: molte diventano la riga stessa */
+  var preparo=!!gp && (gp.invito+gp.sotto).indexOf("gp-pan")>=0;
+  var sotto=(extra && extraSotto && !preparo && (computer || solo) ? '<div class="pg-bl pg-lista"><div class="pg-h">'+schedaEsc(uiT("scheda.piano.daChiudere"))+'</div>'+extra+'</div>' : "")+(solo ? "" : opz.invii||"");
   if(computer) return '<div class="pg pg-pc pu-pag">'+conto+'<div class="pu"><div class="pg-col pu-sx">'+giornata+sotto+'</div>'+dx+'</div></div>'+foglio;
   var testa="";
   if(!solo){
@@ -12542,7 +12544,7 @@ function tendePaginaHtml(s, sola, opz, computer){
       var p=G.righe[G.prossima.i];
       testa+='<div class="pg-pros"><span class="pg-pl">'+schedaEsc(uiT("scheda.giornata.prossima"))+(p.tag?' · '+schedaEsc(uiT("scheda.piano.daChiarireTag")):'')+'</span><b>'+schedaEsc(p.ora+" "+p.cosa)+'</b><span class="pg-tra">'+schedaEsc(giornataTra(G.prossima))+'</span></div>';
     }
-    testa+=opz.domande||"";
+    testa+=preparo ? "" : opz.domande||"";
   }
   return '<div class="pg pu-pag">'+conto+testa+giornata+sotto+dx+'</div>'+foglio;
 }
