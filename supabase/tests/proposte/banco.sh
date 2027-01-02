@@ -35,6 +35,8 @@ echo "create table if not exists public.bgl_pubblico (user_id uuid);" | P
 P < "$(ls "$M"/*_condivisi_inviti.sql)"   # la mail d'invito: la 0168 ne ridefinisce una funzione
 G=$(ls "$M"/*_proposte.sql); [ "$(echo "$G" | wc -l | tr -d " ")" = 1 ] || { echo "migrazione proposte non unica"; exit 1; }
 P < "$G"; P < "$G"      # due volte = idempotente
+# un altro banco montato su questo: SOPRA=<script> (es. supabase/tests/invito-link/banco.sh), che ha P, M e la cartella di qui
+if [ -n "${SOPRA:-}" ]; then . "$SOPRA"; exit 0; fi
 # un lotto sopra le proposte: DOPO=<migrazione> PIU=<cartella con tests.sql e prova.ts> (es. supabase/tests/pasti/banco.sh)
 for x in ${DOPO:-}; do P < "$M/$x.sql"; P < "$M/$x.sql"; done
 P < tests.sql
