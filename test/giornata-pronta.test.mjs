@@ -284,7 +284,7 @@ test("ospiti riconosciuti per nome, o tutti da «Arrivo ospiti»", () => {
   assert.deepEqual(copre("Arrivo di Nico Valeri", "", nomi), ["arrivo_ospite:nico valeri"]);
   assert.deepEqual(copre("Arrivo", "Nico Valeri", nomi), ["arrivo_ospite:nico valeri"]);
   assert.deepEqual(copre("Nico Valeri", "", nomi), ["arrivo_ospite:nico valeri"]);
-  assert.deepEqual(copre("Prova con Nico Valeri", "", nomi).sort(), ["band_leggio", "orchestra_leggio", "prova"]);
+  assert.deepEqual(copre("Prova con Nico Valeri", "", nomi), ["prova"]);
   assert.deepEqual(copre("Arrivo ospiti", "", nomi).sort(), ["arrivo_ospite:ada esempi", "arrivo_ospite:nico valeri"]);
   assert.deepEqual(copre("Arrival of Ada Esempi", "", nomi), ["arrivo_ospite:ada esempi"]);
   assert.deepEqual(copre("Arrivo ospiti", ""), ["arrivo_ospite"]);
@@ -624,4 +624,21 @@ test("riga veloce: con due ospiti dallo stesso nome si chiede quale", () => {
   const r = riempi(prepara("", { ospiti }).testo, "17:30 arrivo Nico", { ospiti });
   assert.equal(r.tipo, "ambiguo");
   assert.deepEqual(r.candidati.map((c) => c.cosa), ["Arrivo di Nico Valeri", "Arrivo di Nico Esempi"]);
+});
+
+/* ── il caso rimasto dopo la #768: una prova di qualcuno non è la convocazione di tutti ── */
+test("una prova con un nome vale solo «Prova»; i due «a leggio» li copre la prova senza nomi o con «Tutti»", () => {
+  const nomi = ["Stef Burns", "Nico Valeri"], TRE = ["band_leggio", "orchestra_leggio", "prova"];
+  const casi = [
+    ["Soundcheck Stef Burns", "", ["prova"]], ["Prova con Stef", "", ["prova"]], ["Prova", "Stef Burns", ["prova"]], ["Soundcheck", "Stef", ["prova"]],
+    ["Prova con Mario", "", ["prova"]], ["Soundcheck DJ", "", ["prova"]],
+    ["Soundcheck Nico e band", "", ["band_leggio", "prova"]], ["Soundcheck voci", "", ["prova"]], ["Soundcheck vocalist", "", ["prova"]], ["Prova cantanti", "", ["prova"]],
+    ["Soundcheck orchestra e vocalist", "", ["orchestra_leggio", "prova"]], ["Soundcheck", "Vocalist", ["prova"]], ["Prova archi", "", ["orchestra_leggio", "prova"]], ["Prova coro", "", ["prova"]],
+    ["Prova", "", TRE], ["Soundcheck", "Tutti", TRE], ["Prova generale", "", TRE], ["Prova con tutti", "", TRE], ["Dress rehearsal", "", TRE],
+    ["Prove sul palco", "", TRE], ["Sound check ore 15", "", TRE],
+    ["Soundcheck in teatro", "", TRE], ["Rehearsal on stage", "", TRE], ["Line check", "", TRE], ["Soundcheck Stef Burns", "Tutti", TRE],
+    ["Prova microfoni", "", ["prova"]], ["Prova luci", "Tutti", ["prova"]],
+  ];
+  for (const [cosa, chi, atteso] of casi) assert.deepEqual(copre(cosa, chi, nomi).filter((k) => !/ospite/.test(k)).sort(), [...atteso].sort(), cosa + " / " + chi);
+  assert.deepEqual(chiavi(tab("| 15:00 | Soundcheck Stef Burns | | | |"), { ospiti: ["Stef Burns"] }).filter((k) => /leggio/.test(k)), ["band_leggio", "orchestra_leggio"]);
 });
