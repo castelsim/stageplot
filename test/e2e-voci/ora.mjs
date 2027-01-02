@@ -114,6 +114,33 @@ for (const [nome, vista] of [["computer", [1440, 800, false]], ["telefono", [390
     await ctx.close();
   }
 }
+/* Ora dalla Giornata e Pasti a due colonne, nei due versi (#756 con #758) */
+const colonne = async (p) => { await p.evaluate(() => window.schedaModifica("pasti")); await p.waitForTimeout(300); return p.evaluate(() => [...document.querySelectorAll("#schedaOv .vc-r")].map((r) => r.querySelector(".vc-v").value + "|" + r.querySelector(".vc-t").value)); };
+const salvaColonne = async (p) => { await p.click('#schedaOv [data-sc="salva"]'); await p.waitForTimeout(600); };
+for (const [nome, vista] of [["computer", [1440, 800, false]], ["telefono", [390, 844, true]]]) {
+  for (const acceso of [true, false]) {
+    console.log("— " + MOTORE + " · " + nome + " · due colonne, righe " + (acceso ? "accese" : "spente"));
+    let { ctx, p } = await apri(b, vista, acceso);
+    await tocca(p, "cena"); await bottone(p, '[data-v="15"][data-sc="pg-quarto"]'); await bottone(p, '[data-sc="pp-salva"]'); await p.waitForTimeout(600);
+    let r = await colonne(p);
+    ok(r.join(" / ") === "cena|19:45 al foyer / pranzo|in trattoria", "ora cambiata dalla Giornata, le due colonne la mostrano: " + r.join(" / "));
+    const prima = await p.evaluate(() => window.__finta.ops.length);
+    await salvaColonne(p);
+    ok((await p.evaluate(() => window.__finta.ops.length)) === prima && (await sezione(p, "pasti")) === "cena: 19:45 al foyer\npranzo: in trattoria", "salvare le colonne senza toccare non riscrive l'ora vecchia");
+    await ctx.close();
+
+    ({ ctx, p } = await apri(b, vista, acceso));
+    await colonne(p); await p.locator("#schedaOv .vc-v").first().fill("cena tecnici"); await salvaColonne(p);
+    ok((await sezione(p, "pasti")) === "cena tecnici: 19:30 al foyer\npranzo: in trattoria", "Voce corretta: " + JSON.stringify(await sezione(p, "pasti")));
+    await tocca(p, "tecnici");
+    const f = await foglio(p);
+    ok(f && f.ora === "19:30", "dalla Giornata il foglio si riapre con la sua ora: " + JSON.stringify(f));
+    await bottone(p, '[data-v="15"][data-sc="pg-quarto"]'); await bottone(p, '[data-sc="pp-salva"]'); await p.waitForTimeout(600);
+    ok((await sezione(p, "pasti")) === "cena tecnici: 19:45 al foyer\npranzo: in trattoria", "l'ora cambia e la Voce corretta resta: " + JSON.stringify(await sezione(p, "pasti")));
+    ok(p.__err.filter((e) => !/Failed to load resource|ERR_FAILED|net::/.test(e)).length === 0, "nessun errore in pagina: " + p.__err.slice(0, 3).join(" | "));
+    await ctx.close();
+  }
+}
 await b.close();
 console.log("\n" + MOTORE + ": " + (n - ko) + " ok, " + ko + " KO");
 process.exit(ko ? 1 : 0);
