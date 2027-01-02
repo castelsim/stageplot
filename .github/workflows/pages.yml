@@ -80,6 +80,7 @@ jobs:
           supabase/functions/condiviso-invita/index.ts
           supabase/functions/app-leggi/index.ts
           supabase/functions/app-scrivi/index.ts
+          supabase/functions/proposte/index.ts
           supabase/functions/process-consultation-notifications/index.ts
           supabase/functions/save-shared-project/index.ts
           supabase/functions/setup-request/index.ts

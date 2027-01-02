@@ -1,0 +1,68 @@
+// Rotture provocate: ognuna guasta una protezione in una COPIA di `supabase/` e il banco deve diventare rosso. Prima si controlla che la copia intatta sia verde.
+// Uso: node supabase/tests/proposte/mutazioni.mjs   (serve Docker e Deno)   ·   PARTE=0/4 fa solo un quarto delle rotture (in CI vanno in parallelo)
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const base = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const SQL = "migrations/0167_proposte.sql", PURE = "functions/_shared/proposte.ts", PORTA = "functions/_shared/proposte-porta.ts";
+/* [nome, file, testo com'è, testo guasto] — il testo «com'è» deve esserci, altrimenti la rottura non prova niente ed è rossa lei */
+const ROTTURE = [
+  ["prp_applica aperta a chiunque sia entrato", SQL, "if f.proname in ('prp_elenco',", "if f.proname in ('prp_applica', 'prp_elenco',"],
+  ["un guardiano propone", SQL, "if c.livello <> 'propone' then", "if false then", true],   // il controllo sta in due funzioni: via tutti e due
+  ["interruttore generale ignorato", SQL, "then 'spento' end", "then null end"],
+  ["parte spenta: le proposte restano aperte", SQL, "and not x.parti <@ new.parti", "and false"],
+  ["tolto: resta acceso «accetta da sole»", SQL, "if v_motivo is not null or new.livello = 'guarda' then new.auto_accetta := false; end if;", ""],
+  ["«mie» mostra anche le parti spente", SQL, "case when m.parti <@ m.ora_vede", "case when true"],
+  ["«Annulla» senza confronto", SQL, "where not exists (select 1 from jsonb_array_elements(c -> 'voci') z(x) where z.x = f.voce)", "where false"],
+  ["«Accetta» sul concerto di un altro", SQL, "where x.id = p_id and p.user_id = v_uid and p.deleted_at is null for update of x;\n  if r.id is null then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;\n  if not public.prp_attivo_per(v_uid) then return jsonb_build_object('ok', false, 'errore', 'spento'); end if;\n  if r.stato <> 'in_attesa'", "where x.id = p_id and p.deleted_at is null for update of x;\n  if r.id is null then return jsonb_build_object('ok', false, 'errore', 'non_trovato'); end if;\n  if r.stato <> 'in_attesa'"],
+  ["per conto del proprietario senza diventarlo", SQL, "perform set_config('request.jwt.claim.sub', r.titolare::text, true);\n  perform set_config('request.jwt.claims', json_build_object('sub', r.titolare, 'role', 'authenticated')::text, true);\n  v_orari", "v_orari"],
+  ["ciò che vedeva non si controlla", PURE, "if (!uguali(q.prima, adesso, k))", "if (false)"],
+  ["la riga coperta si propone", PURE, "|| mia.coperta", ""],
+  ["cambiato nel frattempo: scrive lo stesso", PURE, "if ((dubbia || !uguali(adesso, p.base, guardati)) && !(confermo && uguali(confermo, adesso, k)))", "if (false)"],
+  ["si scrive sulla riga del codice, chiunque sia", PURE, "const trovata = ritrova(t, pasto, p.base, p.riga_titolare);", "const rr = (pasto ? t.vista.pasti : t.vista.orari).find((r) => r.id === p.riga_titolare); const trovata = rr ? { riga: rr, dubbia: false } : null;"],
+  ["il giorno non conta", PURE, "const tutte = omonime(t, pasto, base), identiche", "const tutte = (pasto ? t.vista.pasti : t.vista.orari).filter((r) => r[pasto ? \"nome\" : \"titolo\"] === base[pasto ? \"nome\" : \"titolo\"]), identiche"],
+  ["passano i segni che girano la riga", PURE, "\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}", "\\p{Cc}"],
+  ["la nuova richiesta ritira quella che si sta accettando", SQL, "where x.condiviso_id = c.id and x.stato = 'in_attesa' and (x.presa_il is null or x.presa_il < now() - interval '30 seconds')", "where x.condiviso_id = c.id and x.stato = 'in_attesa'"],
+  ["tolto mentre si accetta: risulta non scritta", SQL, "or r.stato in ('ritirata', 'chiusa') and r.presa_il is not null", ""],
+  ["accettata una, via anche il campo che non c'entra", SQL, "if x.condiviso_id = v.condiviso_id and x.creata_il > v.creata_il then", "v_resto := '{}';\n    if x.condiviso_id = v.condiviso_id and x.creata_il > v.creata_il then"],
+  ["la riga senza collegamento blocca l'elenco", SQL, "v_base := nullif(v -> 'base', 'null'::jsonb);", "v_base := v -> 'base';"],
+  ["sostituisce senza guardare quale riga è", SQL, "and x.riga_titolare = v ->> 'riga_titolare'\n                         and public.prp_chi_riga(x.base) = public.prp_chi_riga(v_base));", "and x.nome = v ->> 'nome');"],
+  ["la parte decisa sparisce", SQL, "if cardinality(v_comuni) > 0 then", "if false then"],
+  ["entra da sola senza il modo di rimettere com'era", SQL, "or jsonb_typeof(p_annulla) is distinct from 'array'", ""],
+  ["account cancellato: spariscono anche le modifiche entrate nel concerto", SQL, "c.user_id = p_uid\n     and x.stato not in ('accettata', 'entrata', 'annullata') and", "c.user_id = p_uid\n     and"],
+  ["account cancellato: il passo tocca le proposte di tutti", SQL, "where c.id = x.condiviso_id and c.user_id = p_uid\n     and x.stato", "where c.id = x.condiviso_id\n     and x.stato"],
+  ["account cancellato: i messaggi restano", SQL, "and c.user_id = p_uid and x.messaggio is not null", "and c.user_id = p_uid and false"],
+  ["account cancellato: toglie quella che si sta accettando", SQL, "c.user_id = p_uid\n     and x.stato not in ('accettata', 'entrata', 'annullata') and (x.presa_il is null or x.presa_il < now() - interval '30 seconds');", "c.user_id = p_uid\n     and x.stato not in ('accettata', 'entrata', 'annullata');"],
+  ["account cancellato: resta la proposta mandata all'ultimo", SQL, "delete from public.stageplot_proposte x where x.condiviso_id = old.id and x.stato", "delete from public.stageplot_proposte x where false and x.condiviso_id = old.id and x.stato"],
+  ["account cancellato: il trigger toglie le modifiche entrate", SQL, "where x.condiviso_id = old.id and x.stato not in ('accettata', 'entrata', 'annullata') and", "where x.condiviso_id = old.id and"],
+  ["lo scarico prende le proposte di tutti", SQL, "where c.user_id = p_uid\n  ), viste", "where true\n  ), viste"],
+  ["lo scarico dà il nome di una riga che non si vede più", SQL, "'voluto', m.voluto, 'messaggio', m.messaggio)) || coalesce(v.v", "'voluto', m.voluto, 'nome', m.nome, 'messaggio', m.messaggio)) || coalesce(v.v"],
+  ["i pezzi della cancellazione li chiama chiunque", SQL, "p.proname in ('account_cancella_passo_proposte', 'account_cancella_scarico_proposte')", "false"],
+];
+function banco(dir) {
+  return spawnSync("sh", [join(dir, "tests/proposte/banco.sh")], { encoding: "utf8", timeout: 300_000, env: { ...process.env, AL_PRIMO_ROSSO: "1" } });
+}
+function copia() {
+  const t = mkdtempSync(join(tmpdir(), "prp-"));
+  cpSync(base, join(t, "supabase"), { recursive: true });
+  return t;
+}
+const intatta = copia(), v = banco(join(intatta, "supabase"));
+rmSync(intatta, { recursive: true, force: true });
+if (v.status !== 0) { console.error("la copia intatta è rossa: le rotture non direbbero niente\n" + v.stdout.slice(-4000) + v.stderr.slice(-4000)); process.exit(1); }
+let vive = 0;
+const [parte, parti] = (process.env.PARTE ?? "0/1").split("/").map(Number);
+const MIE = ROTTURE.filter((_, i) => i % parti === parte);
+for (const [nome, file, com, guasto, tutti] of MIE) {
+  const t = copia(), f = join(t, "supabase", file), s = readFileSync(f, "utf8");
+  if (s.split(com).length !== (tutti ? 3 : 2)) { console.error(`✗ ${nome}: il testo da guastare c'è ${s.split(com).length - 1} volte`); vive++; rmSync(t, { recursive: true, force: true }); continue; }
+  writeFileSync(f, tutti ? s.replaceAll(com, () => guasto) : s.replace(com, () => guasto));
+  const r = banco(join(t, "supabase"));
+  rmSync(t, { recursive: true, force: true });
+  if (r.status === 0) { console.error(`✗ ${nome}: il banco resta verde`); vive++; } else console.log(`✓ ${nome}`);
+}
+if (vive) process.exit(1);
+console.log(`PROPOSTE_MUTAZIONI_OK ${MIE.length} di ${ROTTURE.length}`);
