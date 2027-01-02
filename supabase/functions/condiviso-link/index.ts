@@ -17,8 +17,7 @@ Deno.serve((req) => {
       return error ? null : data.user?.id ?? null;
     },
     rpc: async (fn, args) => { const { data, error } = await supabase.rpc(fn, args); return { data, error: error ? { message: error.message } : null }; },
-    // la prima crea i codici nuovi; le altre servono solo a ricopiare quelli nati prima di un cambio di chiave
-    chiavi: [...new Set([chiave, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), Deno.env.get("SERVICE_ROLE_LEGACY")].map((k) => (k ?? "").trim()).filter(Boolean))],
+    chiave,
     ip: clientIp(req.headers),
     salt: Deno.env.get("LANDING_IP_SALT") || Deno.env.get("FEEDBACK_IP_SALT") || "",
   });

@@ -28,8 +28,8 @@ const rpc = async (fn: string, args: Rec) => {
   return { data: r.out ? JSON.parse(r.out) : null, error: null };
 };
 const chiedi = (uid: string | null, corpo: Rec) => new Request("https://x.test/f", { method: "POST", headers: uid ? { Authorization: "Bearer " + jwt({ sub: uid }) } : {}, body: JSON.stringify(corpo) });
-const link = async (uid: string | null, corpo: Rec, chiavi = ["chiave-del-banco"]) => {
-  const r = await gestisciLink(chiedi(uid, corpo), { utente: () => Promise.resolve(uid), rpc, chiavi, ip: "203.0.113.9", salt: "sale", log: (m) => console.log(m) });
+const link = async (uid: string | null, corpo: Rec, chiave = "chiave-del-banco") => {
+  const r = await gestisciLink(chiedi(uid, corpo), { utente: () => Promise.resolve(uid), rpc, chiave, ip: "203.0.113.9", salt: "sale", log: (m) => console.log(m) });
   return [r.status, await r.json()] as [number, Rec];
 };
 const leggi = async (uid: string, corpo: Rec) => {
@@ -47,7 +47,8 @@ Deno.test("il giro intero sopra il database vero: crea, copia, guarda, accetta, 
   const codice = String(creato.link).split("#")[1];
   assertMatch(codice, /^[A-Za-z0-9_-]{22}$/);
   assertEquals(await sql(`select count(*) from public.stageplot_condivisi where to_jsonb(stageplot_condivisi)::text like '%${codice}%'`), "0", "il codice non è da nessuna parte nel database");
-  const [, copiato] = await link(A, { azione: "copia", invito: creato.id }, ["chiave-nuova", "chiave-del-banco"]);
+  assertEquals((await link(A, { azione: "copia", invito: creato.id }, "chiave-nuova"))[1], { ok: false, errore: "da_rifare" }, "chiave cambiata: si rifà l'invito");
+  const [, copiato] = await link(A, { azione: "copia", invito: creato.id });
   assertEquals([copiato.link, copiato.nome, copiato.parti], [creato.link, "Nina", ["orari"]]);
   assertEquals((await link(null, { azione: "guarda", codice }))[1], { ok: true, stato: "aperto", parti: ["orari"] });
   assertEquals((await leggi(X, { progetto: P }))[0], 404, "prima di accettare non si legge");

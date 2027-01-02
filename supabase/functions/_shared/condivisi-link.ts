@@ -19,8 +19,8 @@ export type LinkDeps = {
   utente: (jwt: string) => Promise<string | null>;
   /** chiamata al database con la chiave di servizio */
   rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
-  /** chiavi da cui si ricava il codice: la prima per gli inviti nuovi, le altre solo per ritrovare quelli vecchi */
-  chiavi: string[];
+  /** chiave del servizio da cui si ricava il codice (quella di `serviceRoleKey()`) */
+  chiave: string;
   /** indirizzo del chiamante e sale per l'impronta: senza, il limite per indirizzo è spento (resta quello per account) */
   ip: string;
   salt: string;
@@ -136,18 +136,15 @@ export async function gestisciLink(req: Request, deps: LinkDeps): Promise<Respon
         const d = await chiama("cnd_link_copia", { p_uid: uid, p_id: q.invito });
         if (!d) return riprova();
         if (!d.ok) return errore(d);
-        for (const chiave of deps.chiavi) {
-          const codice = await codiceInvito(chiave, q.invito);
-          if (await improntaCodice(codice) === d.impronta) return link(q.invito, codice, d);
-        }
-        return no("da_rifare");
+        const codice = await codiceInvito(deps.chiave, q.invito);
+        return await improntaCodice(codice) === d.impronta ? link(q.invito, codice, d) : no("da_rifare");
       }
 
       const parti = q.parti;
       if (typeof q.concerto !== "string" || !UUID.test(q.concerto) || !Array.isArray(parti) || !parti.length || parti.length > PARTI.length ||
         !parti.every((p) => typeof p === "string" && PARTI.includes(p)) || !parti.some((p) => PRINCIPALI.includes(p))) return no("dati_non_validi");
       const id = (deps.nuovoId ?? (() => crypto.randomUUID()))();
-      const codice = await codiceInvito(deps.chiavi[0], id);
+      const codice = await codiceInvito(deps.chiave, id);
       const d = await chiama("cnd_link_crea", { p_uid: uid, p_progetto: q.concerto, p_id: id, p_parti: parti, p_nome: etichetta(q.nome), p_impronta: await improntaCodice(codice) });
       if (!d) return riprova();
       return d.ok ? link(id, codice, d) : errore(d);

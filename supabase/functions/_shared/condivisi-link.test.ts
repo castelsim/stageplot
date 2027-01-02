@@ -13,7 +13,7 @@ const SCADE = "2027-01-09T12:00:00Z";
 
 type Chiamata = { fn: string; args: Record<string, unknown> };
 type Finto = { chiamate: Chiamata[]; log: string[]; deps: LinkDeps };
-function finto(o: { uid?: string | null; dati?: Record<string, unknown>; colpi?: number; colpiPer?: (h: string) => number; rotto?: string; chiavi?: string[]; ip?: string; salt?: string } = {}): Finto {
+function finto(o: { uid?: string | null; dati?: Record<string, unknown>; colpi?: number; colpiPer?: (h: string) => number; rotto?: string; chiave?: string; ip?: string; salt?: string } = {}): Finto {
   const f: Finto = { chiamate: [], log: [], deps: null as unknown as LinkDeps };
   f.deps = {
     utente: (j) => Promise.resolve(j === PUBBLICA ? null : o.uid === undefined ? UID : o.uid),
@@ -23,7 +23,7 @@ function finto(o: { uid?: string | null; dati?: Record<string, unknown>; colpi?:
       if (fn === "landing_throttle_hit") return Promise.resolve({ data: o.colpiPer ? o.colpiPer(String(args.p_ip_hash)) : o.colpi ?? 1, error: null });
       return Promise.resolve({ data: o.dati && fn in o.dati ? o.dati[fn] : null, error: null });
     },
-    chiavi: o.chiavi ?? [CHIAVE],
+    chiave: o.chiave ?? CHIAVE,
     ip: o.ip ?? "203.0.113.9",
     salt: o.salt ?? "sale",
     nuovoId: () => INV,
@@ -90,13 +90,13 @@ Deno.test("crea: i rifiuti del database escono col loro nome, senza link", async
   }
 });
 
-Deno.test("copia: ridà lo stesso link di prima, anche se la chiave è quella di riserva; se nessuna chiave torna, da_rifare", async () => {
-  const codice = await codiceInvito(CHIAVE2, INV), riga = { ok: true, impronta: await improntaCodice(codice), scade_il: SCADE, parti: ["orari"], nome: null };
-  const f = finto({ chiavi: [CHIAVE, CHIAVE2], dati: { cnd_link_copia: riga } }), [stato, j] = await vai(f, { azione: "copia", invito: INV });
+Deno.test("copia: ridà lo stesso link di prima; se la chiave del servizio è cambiata, da_rifare", async () => {
+  const codice = await codiceInvito(CHIAVE, INV), riga = { ok: true, impronta: await improntaCodice(codice), scade_il: SCADE, parti: ["orari"], nome: null };
+  const f = finto({ dati: { cnd_link_copia: riga } }), [stato, j] = await vai(f, { azione: "copia", invito: INV });
   assertEquals([stato, j.ok, j.link, j.parti, j.nome], [200, true, "https://stageplot.it/invito/#" + codice, ["orari"], null]);
   assertEquals(rpc(f), [{ fn: "cnd_link_copia", args: { p_uid: UID, p_id: INV } }]);
   assert(!("impronta" in j), "l'impronta non esce");
-  const [, k] = await vai(finto({ chiavi: [CHIAVE], dati: { cnd_link_copia: riga } }), { azione: "copia", invito: INV });
+  const [, k] = await vai(finto({ chiave: CHIAVE2, dati: { cnd_link_copia: riga } }), { azione: "copia", invito: INV });
   assertEquals(k, { ok: false, errore: "da_rifare" });
   for (const errore of ["non_trovato", "scaduto"]) {
     const [, e] = await vai(finto({ dati: { cnd_link_copia: { ok: false, errore } } }), { azione: "copia", invito: INV });
