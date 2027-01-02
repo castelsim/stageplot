@@ -122,3 +122,18 @@ export function generaGestiScheda(appjs) {
     "   Da un campo cambiato alle operazioni sugli orari a righe, come nel foglio dell'editor: lo usa `app-scrivi` (app-scrittura.ts). */\n" +
     corpo + "\nexport { usaScheda, " + RADICI_GESTI.join(", ") + " };\n";
 }
+
+/* la giornata pronta (02/01/2027): le stesse regole del sito per il connettore (preparare la giornata, riempire le voci, mancanti). Stesso metodo, quinto file. */
+export const FILE_PRONTA_SCHEDA = "supabase/functions/_shared/scheda-pronta.js";
+const RADICI_PRONTA = ["PRONTA_VOCI", "prontaVoci", "prontaCopre", "prontaDaAggiungere", "prontaInserisci", "prontaPrepara", "prontaRiempi", "prontaRiempiRiga", "prontaDaTogliere", "prontaAttori"];
+export function generaProntaScheda(appjs) {
+  const corpo = "function uiT(k){ return k; }\nfunction uiNome(k){ return k; }\n" + raccogli(appjs, RADICI_PRONTA, ["uiT", "uiNome", "load"], 160);
+  senzaBrowser(corpo);
+  const ctx = {}; vm.createContext(ctx);
+  const G = vm.runInContext(corpo + `\n;var r=prontaPrepara({convocazioni:"",info:"Data: 17/04/2027"},{inizio:"21:00",attori:{band:true,service:true},oggi:"2027-04-11"});
+    prontaRiempi(r.testo,"19 cena",{}).riga+prontaAttori([{type:"batteria"},{type:"bassstand"}],"").conta.band`, ctx, { timeout: 1000 });
+  if (G !== "| 19:00 | Cena dei tecnici | Service | dove da chiarire | |2") throw new Error("scheda-pronta: la prova a vuoto dà " + G);
+  return "// deno-lint-ignore-file\n// @ts-nocheck\n/* GENERATO da `node build.mjs` (scripts/scheda-filtro.mjs) dai sorgenti dell'app: NON modificare questo file.\n" +
+    "   Le regole della giornata pronta (src/scheda-pronta.js, catalogo src/giornata-voci.json), identiche a quelle del sito. */\n" +
+    corpo + "\nexport { " + RADICI_PRONTA.join(", ") + " };\n";
+}
