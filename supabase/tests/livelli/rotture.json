@@ -108,5 +108,25 @@
   "il ritorno lascia il trigger",
   "--   RITORNO: drop trigger prp_livelli on public.stageplot_condivisi;\n--   RITORNO: drop function public.prp_livelli();\n",
   ""
+ ],
+ [
+  "lavorato: anche chi ha detto «non scrivermi»",
+  "and not exists (select 1 from public.stageplot_mail_no n where n.impronta = public.cnd_impronta_mail(u.email) and (n.titolare is null or n.titolare = p_uid))",
+  ""
+ ],
+ [
+  "diretto: indirizzo non confermato",
+  "where u.id = x.utente and u.email_confirmed_at is not null;",
+  "where u.id = x.utente;"
+ ],
+ [
+  "diretto: il tetto dei 20 salta",
+  "c.stato in ('invitato', 'attivo')) >= 20",
+  "c.stato in ('invitato', 'attivo')) >= 200"
+ ],
+ [
+  "un altro account eredita Modifica",
+  "new.auto_accetta := false; new.destinatario := null;\n  end if;",
+  "null;\n  end if;"
  ]
 ]

@@ -43,7 +43,7 @@ update public.mcp_impostazioni set valore = 2 where chiave = 'condivisi_proposte
 insert into public.stageplot_projects (id, user_id, title, data)
   select t.pr(n), t.p(u), 'Serata di prova ' || n,
          '{"_doc":1,"active":"V1","variants":[{"id":"V1","name":"Versione 1","state":{"versione":2,"evDate":"2027-05-10","evTime":"21:00","luogo":"Teatro Prova","items":[]}}]}'::jsonb
-    from (values ('01','11'), ('02','11'), ('03','11'), ('04','11'), ('05','11'), ('06','11'), ('07','11'), ('08','55')) x(n, u);
+    from (values ('01','11'), ('02','11'), ('03','11'), ('04','11'), ('05','11'), ('06','11'), ('07','11'), ('10','11'), ('08','55')) x(n, u);
 
 -- 1. chi chiama che cosa
 do $$ begin
@@ -199,3 +199,26 @@ do $$ begin
   perform t.ok(t.u(t.p('11'), format('select public.cnd_togli(%L)', t.i('0a'))), 'via Bruno');
 end $$;
 
+-- 6. «non scrivermi più», indirizzo non confermato, tetto dei 20, e l'invito diretto accettato da un altro account con lo stesso indirizzo
+do $$ declare id uuid; r jsonb; begin
+  id := (select (x ->> 'id')::uuid from jsonb_array_elements(t.lavorato(t.pr('10')) -> 'persone') x where x ->> 'email' = 'bruno@esempio.test');
+  assert id is not null, 'Bruno manca nel concerto 10';
+  insert into public.stageplot_mail_no (impronta, titolare, perche) values (public.cnd_impronta_mail('bruno@esempio.test'), t.p('11'), 'basta');
+  assert not exists (select 1 from jsonb_array_elements(t.lavorato(t.pr('10')) -> 'persone') x where x ->> 'email' = 'bruno@esempio.test'), 'ha detto «non scrivermi», riproposto';
+  perform t.err(t.diretto(t.pr('10'), id, 'guarda'), 'non_trovato', 'invito a chi ha detto «non scrivermi»');
+  delete from public.stageplot_mail_no;
+  update auth.users set email_confirmed_at = null where auth.users.id = t.p('33');
+  perform t.err(t.diretto(t.pr('10'), id, 'guarda'), 'non_trovato', 'indirizzo non confermato');
+  update auth.users set email_confirmed_at = now() where auth.users.id = t.p('33');
+  insert into public.stageplot_condivisi (project_id, email, livello, parti, ancora_gruppo)
+    select t.pr('10'), 'pieno' || n || '@esempio.test', 'guarda', '{orari}', '' from generate_series(1, 20) n;
+  perform t.err(t.diretto(t.pr('10'), id, 'guarda'), 'troppi', 'tetto dei 20');
+  delete from public.stageplot_condivisi where project_id = t.pr('10');
+  r := t.ok(t.diretto(t.pr('10'), id, 'modifica'), 'diretto a Bruno');
+  -- l'indirizzo passa a un account nuovo: può accettare (è in prova), ma non parte da «Modifica»
+  update auth.users set email = 'vecchio@esempio.test' where auth.users.id = t.p('33');
+  insert into auth.users (id, email, email_confirmed_at) values (t.p('66'), 'bruno@esempio.test', now());
+  insert into public.stageplot_condivisi_prova (user_id) values (t.p('66'));
+  perform t.ok(t.u(t.p('66'), format('select public.cnd_rispondi(%L, true)', r ->> 'id')), 'il nuovo account accetta');
+  assert not (t.riga((r ->> 'id')::uuid)).auto_accetta and (t.riga((r ->> 'id')::uuid)).destinatario is null, 'un altro account eredita «Modifica»';
+end $$;
