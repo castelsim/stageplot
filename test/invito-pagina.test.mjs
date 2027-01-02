@@ -16,6 +16,8 @@ test("il codice si legge dal cancelletto; se c'è ed è scritto male non si ripi
   assert.equal(codiceDa("", C), C, "dopo il giro da Google o una ricarica");
   assert.equal(codiceDa("#", C), C);
   for (const brutto of ["#" + C.slice(1), "#" + C + "x", "#" + C.slice(0, 21) + "!", "#access_token=abc"]) assert.equal(codiceDa(brutto, C), "", brutto);
+  assert.equal(codiceDa("#error=access_denied&error_code=x", C), C, "il ritorno andato male dal login di riserva non è un link nuovo");
+  assert.equal(codiceDa("#error_description=x&error=y", C), C);
   assert.equal(codiceDa("", "corto"), "");
   assert.equal(codiceDa("", null), "");
 });

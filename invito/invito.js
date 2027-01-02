@@ -11,6 +11,7 @@
   /* un link aperto adesso vince su quello di prima; se è scritto male non si ripiega: sarebbe un altro invito */
   function codiceDa(hash, salvato) {
     var h = String(hash || "").replace(/^#/, "");
+    if (/^error(_code|_description)?=/.test(h)) h = "";   // il login di riserva tornato male: non è un link nuovo, l'invito resta
     if (h) return CODICE.test(h) ? h : "";
     return CODICE.test(salvato || "") ? salvato : "";
   }
@@ -134,6 +135,36 @@
   };
   function mostra(quale, x) { (Object.prototype.hasOwnProperty.call(VISTE, quale) ? VISTE[quale] : VISTE.rete)(x); }
 
+  /* L'accesso si rilegge prima di ogni chiamata: la pagina può restare aperta più del token (supabase-js lo rinnova da sé) e un'altra scheda può cambiarlo.
+     La libreria si scarica solo se in questo browser c'è un accesso, o se si sta tornando dal login di riserva (?code=, che sa scambiare solo lei). */
+  var tornato = /[?&]code=/.test(loc.search);
+  function leggiAccesso() {
+    var salvata = false; try { salvata = A.sessioneSalvata(root.localStorage, cfg.api); } catch (e) { salvata = false; }
+    if (!salvata && !tornato) { pulisciBarra(); return Promise.resolve({ sessione: null }); }
+    return A.sessione(cfg).then(function (s) {
+      if (A.statoAccesso(s) !== "senza_rete") { tornato = false; pulisciBarra(); }
+      return s;
+    });
+  }
+  /* via i parametri del ritorno, dopo che la libreria li ha letti; resta solo la lingua */
+  function pulisciBarra() {
+    if (!/[?&](code|error|error_code|error_description)=/.test(loc.search)) return;
+    try { root.history.replaceState(null, "", loc.pathname + (lg === "en" ? "?lang=en" : "")); } catch (e) { /* resta nella barra */ }
+  }
+  function utenteDa(v) { return v && v.access_token ? { token: v.access_token, id: v.user && v.user.id, email: v.user && v.user.email } : null; }
+  /* il 401 con un token che pareva buono: lo si rinnova una volta e si riprova. Mai `esci` da soli: la sessione è la stessa dell'editor. */
+  function chiamaComeUtente(azione) {
+    return chiama(azione).then(function (x) {
+      if (x.st !== 401 || !utente) return x;
+      return A.cliente(cfg).then(function (c) { return A.conLimite(c.auth.refreshSession(), A.ATTESA_MS, null); }).then(function (r) {
+        var s = { sessione: r && r.data && r.data.session, errore: r ? r.error : { name: "AuthRetryableFetchError" } };
+        if (A.statoAccesso(s) === "senza_rete") return { st: 0, d: {} };
+        if (!s.sessione) return x;
+        utente = utenteDa(s.sessione); return chiama(azione);
+      }, function () { return x; });
+    });
+  }
+
   function chiama(azione) {
     var h = { "Content-Type": "application/json", apikey: cfg.anon };
     if (utente) h.Authorization = "Bearer " + utente.token;
@@ -153,22 +184,33 @@
   function guarda() {
     if (!codice) { mostra("non_valido"); return; }
     mostra("attesa");
-    chiama("guarda").then(function (x) {
-      if (x.st === 401 && utente) { utente = null; A.esci(cfg).then(guarda); return; }   // accesso scaduto: si guarda da fuori
-      var d = x.d;
-      if (x.st !== 200 || d.ok !== true) { negato(x); return; }
-      if (d.stato === "dentro") { vaiAlConcerto(d.progetto); return; }
-      if (d.stato === "tuo") { mostra("tuo", d.progetto); return; }
-      if (d.stato === "aperto") { parti = Array.isArray(d.parti) ? d.parti : []; mostra(utente ? "accetta" : "entra"); return; }
-      mostra(d.stato);
+    leggiAccesso().then(function (r) {
+      if (A.statoAccesso(r) === "senza_rete") { mostra("rete"); return; }   // da fuori, chi è già dentro leggerebbe «già stato usato»
+      utente = utenteDa(r.sessione);
+      chiamaComeUtente("guarda").then(function (x) {
+        if (x.st === 401) { utente = null; mostra("entra"); return; }
+        var d = x.d;
+        if (x.st !== 200 || d.ok !== true) { negato(x); return; }
+        if (d.stato === "dentro") { vaiAlConcerto(d.progetto); return; }
+        if (d.stato === "tuo") { mostra("tuo", d.progetto); return; }
+        if (d.stato === "aperto") { parti = Array.isArray(d.parti) ? d.parti : []; mostra(utente ? "accetta" : "entra"); return; }
+        mostra(d.stato);
+      });
     });
   }
   function accetta(b) {
     b.disabled = true;
-    chiama("accetta").then(function (x) {
-      if (x.st === 401) { utente = null; A.esci(cfg).then(guarda); return; }
-      if (x.st === 200 && x.d.ok === true) { vaiAlConcerto(x.d.progetto); return; }
-      negato(x);
+    var visto = utente && utente.id;
+    leggiAccesso().then(function (r) {
+      if (A.statoAccesso(r) === "senza_rete") { mostra("rete"); return; }
+      utente = utenteDa(r.sessione);
+      if (!utente) { mostra("entra"); return; }
+      if (utente.id !== visto) { mostra("accetta"); return; }   // si accetta solo con l'indirizzo che si è letto
+      chiamaComeUtente("accetta").then(function (x) {
+        if (x.st === 401) { utente = null; mostra("entra"); return; }
+        if (x.st === 200 && x.d.ok === true) { vaiAlConcerto(x.d.progetto); return; }
+        negato(x);
+      });
     });
   }
   function entra(b) {
@@ -186,13 +228,5 @@
   root.addEventListener("hashchange", function () { if (loc.hash) loc.reload(); });
   root.addEventListener("pageshow", function (e) { if (e.persisted) loc.reload(); });
 
-  if (!codice) { mostra("non_valido"); return; }
-  mostra("attesa");
-  /* la libreria dell'accesso si scarica solo se in questo browser c'è già un accesso */
-  var salvata = false; try { salvata = A.sessioneSalvata(root.localStorage, cfg.api); } catch (e) { salvata = false; }
-  (salvata ? A.sessione(cfg) : Promise.resolve({ sessione: null })).then(function (s) {
-    var v = s.sessione;
-    utente = v && v.access_token ? { token: v.access_token, email: v.user && v.user.email } : null;
-    guarda();
-  });
+  guarda();
 })(typeof window !== "undefined" ? window : globalThis);

@@ -16,11 +16,12 @@ const prova = (n, c, extra) => { if (c) bene++; else { male.push(n); console.log
 const SB = "https://vsodplqkuvnsdiikvmjb.supabase.co", CODICE = "Ab3-_6789012345678901x", PID = "10000000-0000-4000-8000-0000000000a1";
 const ANNA = { id: "22222222-2222-4222-8222-222222222222", email: "anna.prova@example.com" };
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
-const sessione = (u) => { const exp = Math.floor(Date.now() / 1000) + 3600; return { access_token: b64({ alg: "HS256" }) + "." + b64({ sub: u.id, email: u.email, exp }) + ".x", token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: "finto", user: { id: u.id, aud: "authenticated", email: u.email, user_metadata: {}, app_metadata: { provider: "google" } } }; };
+let emessi = 0;   // ogni token emesso è diverso da quelli di prima
+const sessione = (u) => { const exp = Math.floor(Date.now() / 1000) + 3600; return { access_token: b64({ alg: "HS256" }) + "." + b64({ sub: u.id, email: u.email, exp, jti: ++emessi }) + ".x", token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: "finto", user: { id: u.id, aud: "authenticated", email: u.email, user_metadata: {}, app_metadata: { provider: "google" } } }; };
 
 /* che cosa risponde la porta finta: si cambia caso per caso */
-let G, richieste, indirizzi, errori;
-function nuovoCaso(extra) { G = { guarda: [200, { ok: true, stato: "aperto", parti: ["palco", "orari", "scaletta"] }], accetta: [200, { ok: true, progetto: PID }], utente: ANNA, ...extra }; richieste = []; indirizzi = []; errori = []; }
+let G, richieste, indirizzi, errori, accessi;
+function nuovoCaso(extra) { G = { guarda: [200, { ok: true, stato: "aperto", parti: ["palco", "orari", "scaletta"] }], accetta: [200, { ok: true, progetto: PID }], utente: ANNA, ...extra }; richieste = []; indirizzi = []; errori = []; accessi = []; }
 
 const browser = await pw[process.env.PW_BROWSER || "chromium"].launch();
 async function apri({ telefono = true, ua, dentro, url = "https://stageplot.it/invito/#" + CODICE } = {}) {
@@ -36,11 +37,13 @@ async function apri({ telefono = true, ua, dentro, url = "https://stageplot.it/i
       if (u.pathname === "/functions/v1/condiviso-link") {
         const q = JSON.parse(req.postData() || "{}"), tok = (req.headers().authorization || "").replace(/^Bearer /, "");
         richieste.push({ ...q, token: tok, apikey: !!req.headers().apikey });
-        const [st, corpo] = G[q.azione] || [400, { ok: false, errore: "richiesta_non_valida" }];
+        const risposta = typeof G[q.azione] === "function" ? G[q.azione](q, tok) : G[q.azione];
+        const [st, corpo] = risposta || [400, { ok: false, errore: "richiesta_non_valida" }];
         return json(st, corpo);
       }
       if (u.pathname === "/functions/v1/submit-feedback") { richieste.push({ segnalazione: req.postData() || "" }); return json(200, { ok: true }); }
-      if (u.pathname === "/auth/v1/token") return json(200, sessione(G.utente));
+      if (u.pathname.startsWith("/auth/v1/")) accessi.push(u.pathname.slice(9) + (u.searchParams.get("grant_type") ? ":" + u.searchParams.get("grant_type") : ""));
+      if (u.pathname === "/auth/v1/token") return G.authGiu ? route.abort() : json(200, sessione(G.utente));
       if (u.pathname === "/auth/v1/user") return json(200, sessione(G.utente).user);
       if (u.pathname === "/auth/v1/logout") return json(204, {});
       return json(404, {});
@@ -64,7 +67,7 @@ async function apri({ telefono = true, ua, dentro, url = "https://stageplot.it/i
   await page.goto(url);
   return { ctx, page };
 }
-const testo = (page) => page.evaluate(() => document.querySelector("main").innerText.replace(/\s+/g, " ").trim());
+const testo = (page) => page.evaluate(() => (document.querySelector("main")?.innerText || "(fuori dalla pagina: " + location.href + ")").replace(/\s+/g, " ").trim());
 const aspetta = async (page, re) => { try { await page.waitForFunction((s) => new RegExp(s).test(document.querySelector("main")?.innerText.replace(/\s+/g, " ") || ""), re.source, { timeout: 8000 }); return true; } catch { return false; } };
 const foto = async (page, nome) => { if (FOTO) { await page.evaluate(() => document.fonts.ready); await page.screenshot({ path: join(FOTO, nome + ".png") }); } };
 const nonEsce = (nome) => {
@@ -244,6 +247,90 @@ const nonEsce = (nome) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await aspetta(page, /Ti hanno invitato/);
   await foto(page, "pagina-5-scuro-telefono");
+  await ctx.close();
+}
+
+/* 8. la pagina lasciata aperta (la rilettura della #767): l'accesso si rilegge a ogni chiamata, al 401 si rinnova una volta, e nessuno viene buttato fuori */
+const CHIAVE_AUTH = "sb-vsodplqkuvnsdiikvmjb-auth-token", BEA = { id: "33333333-3333-4333-8333-333333333333", email: "bea@example.com" };
+const salva = (page, x) => page.evaluate(([k, v]) => localStorage.setItem(k, v), [CHIAVE_AUTH, JSON.stringify(x)]);
+const salvato = (page) => page.evaluate((k) => localStorage.getItem(k), CHIAVE_AUTH);
+const premiAccetta = (page) => page.getByRole("button", { name: "Accetta", exact: true }).click({ timeout: 5000 }).catch(() => {});
+const alConcerto = (page, ms = 8000) => page.waitForURL(/\/app\/\?condiviso=/, { timeout: ms }).then(() => true, () => false);
+const accettate = () => richieste.filter((r) => r.azione === "accetta");
+{
+  nuovoCaso();
+  const { ctx, page } = await apri({ dentro: ANNA });
+  await aspetta(page, /Sei entrato come/);
+  const vecchio = sessione(ANNA); vecchio.expires_at = Math.floor(Date.now() / 1000) - 60; await salva(page, vecchio);
+  await premiAccetta(page);
+  prova("token scaduto a pagina aperta: si rinnova prima di accettare", await alConcerto(page) && accettate().length === 1 && accettate()[0].token !== vecchio.access_token && accettate()[0].token !== richieste[0].token && accessi.includes("token:refresh_token"), JSON.stringify({ accessi, n: accettate().length }));
+  prova("nessuna uscita", !accessi.includes("logout"), accessi.join());
+  await ctx.close();
+}
+{
+  let n = 0;
+  nuovoCaso({ accetta: () => (++n === 1 ? [401, { ok: false, errore: "non_autenticato" }] : [200, { ok: true, progetto: PID }]) });
+  const { ctx, page } = await apri({ dentro: ANNA });
+  await aspetta(page, /Sei entrato come/);
+  await premiAccetta(page);
+  prova("401: una seconda prova col token rinnovato, e si entra", await alConcerto(page) && accettate().length === 2 && accettate()[0].token !== accettate()[1].token && !accessi.includes("logout"), JSON.stringify({ accessi, t: accettate().map((r) => r.token.slice(-20)) }));
+  await ctx.close();
+}
+{
+  nuovoCaso({ accetta: [401, { ok: false, errore: "non_autenticato" }] });
+  const { ctx, page } = await apri({ dentro: ANNA });
+  await aspetta(page, /Sei entrato come/);
+  await premiAccetta(page);
+  prova("401 anche dopo: si chiede di entrare", await aspetta(page, /Entra con Google/) && accettate().length === 2, await testo(page) + " " + accettate().length);
+  prova("senza uscire: l'accesso dell'editor resta", !accessi.includes("logout") && !!(await salvato(page)), accessi.join());
+  await ctx.close();
+}
+{
+  nuovoCaso();
+  const { ctx, page } = await apri({ dentro: ANNA });
+  await aspetta(page, /Sei entrato come/);
+  G.utente = BEA; await salva(page, sessione(BEA));
+  await premiAccetta(page);
+  prova("account cambiato in un'altra scheda: non si accetta, si mostra quello nuovo", await aspetta(page, /Sei entrato come bea@example\.com/) && !accettate().length, await testo(page) + " " + accettate().length);
+  await premiAccetta(page);
+  prova("e poi si accetta con quello che si legge", await alConcerto(page) && accettate().length === 1, JSON.stringify(accettate().length));
+  await ctx.close();
+}
+/* 9. rete lenta o giù con un accesso salvato: chi è già dentro non deve leggere «già stato usato» */
+{
+  nuovoCaso({ authGiu: true, guarda: (q, tok) => [200, tok ? { ok: true, stato: "dentro", progetto: PID } : { ok: true, stato: "usato" }] });
+  const vecchia = sessione(ANNA); vecchia.expires_at = Math.floor(Date.now() / 1000) - 60;
+  const { ctx, page } = await apri({ url: "https://stageplot.it/invito/" });
+  await salva(page, vecchia);
+  await page.goto("https://stageplot.it/invito/#" + CODICE);
+  const giu = await page.waitForFunction(() => /Non riesco a collegarmi\./.test(document.querySelector("main")?.innerText || ""), null, { timeout: 20000 }).then(() => true, () => false);
+  prova("accesso salvato e rete giù: «Non riesco a collegarmi», non «già usato»", giu && !richieste.length, await testo(page) + " " + JSON.stringify(richieste));
+  G.authGiu = false;
+  if (giu) await page.getByRole("button", { name: "Riprova" }).click();
+  prova("tornata la rete si va al concerto", await alConcerto(page, 45000), page.url());
+  await ctx.close();
+}
+/* 10. il ritorno dal login di riserva di Supabase (?code=, senza una sessione già salvata) */
+async function ritorno(url) {
+  const { ctx, page } = await apri({ url: "https://stageplot.it/invito/nulla-prima" });
+  await page.evaluate(([c]) => { sessionStorage.setItem("sp_invito", c); localStorage.setItem("sb-vsodplqkuvnsdiikvmjb-auth-token-code-verifier", JSON.stringify("verificatore-di-prova-abbastanza-lungo")); }, [CODICE]);
+  await page.goto(url);
+  return { ctx, page };
+}
+for (const [lg, url, dopo, chi] of [["it", "https://stageplot.it/invito/?code=codice-di-prova", "https://stageplot.it/invito/", /Sei entrato come anna\.prova@example\.com/],
+  ["en", "https://stageplot.it/invito/?lang=en&code=codice-di-prova", "https://stageplot.it/invito/?lang=en", /You are signed in as anna\.prova@example\.com/]]) {
+  nuovoCaso();
+  const { ctx, page } = await ritorno(url);
+  prova(lg + ", ritorno con ?code=: si è dentro, non di nuovo «Entra con Google»", await aspetta(page, chi), await testo(page) + " " + accessi.join());
+  prova(lg + ": il codice è stato scambiato", accessi.includes("token:pkce"), accessi.join());
+  prova(lg + ": la barra è pulita", page.url() === dopo, page.url());
+  await ctx.close();
+}
+{
+  nuovoCaso();
+  const { ctx, page } = await ritorno("https://stageplot.it/invito/?error=access_denied&error_description=x#error=access_denied&error_description=x");
+  prova("ritorno con un errore: l'invito è ancora lì, non «link non valido»", await aspetta(page, /Ti hanno invitato a un concerto/), await testo(page));
+  prova("e la barra è pulita", page.url() === "https://stageplot.it/invito/", page.url());
   await ctx.close();
 }
 
