@@ -8444,13 +8444,14 @@ function versioneNumeroNuovo(alt){
 /*__SCHEDA_GIORNATA__*/
 /*__SCHEDA_ORARI__*/
 /*__SCHEDA_PRONTA__*/
+/*__SCHEDA_PRONTA_VISTA__*/
 /*__SCHEDA_TENDE__*/
 /*__SCHEDA_DOMANDE__*/
 /*__SCHEDA_FOGLI__*/
 /*__ESPORTA_PRODUZIONE__*/
 /*__MIXERINI_SPAZIO__*/
 /*__MIXERINI_STRISCE__*/
-var CAMPI_DOCUMENTO=["etichette","docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito","funzioniAutore"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · funzioniAutore (23/12/2026): la scelta dell'AUTORE sulle funzioni avanzate (solo i true, assente = tutte chiuse), la segue il link (PDF e liste); si scrive a ogni salvataggio, mai da chi guarda · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
+var CAMPI_DOCUMENTO=["etichette","docLang","docUnits","allegatiRichiesti","dotazioni","misureStile","pedMisure","pdfOrganico","quoteDaTerra","coloreFamiglie","organicoOrdine","titolo","luogo","evDate","evTime","tipoEvento","techContact","contacts","pdfHeader","pdfPesi","statoDoc","latiTeatro","zonaGap","sonorizzazione","orari","scaletta","customModels","sicurezzaSito","funzioniAutore","giornataPronta"];   /* pdfPesi (06/10/2026): i kg nel PDF valgono per tutto il documento · scaletta (10/10): i brani sono della serata, non della scena · customModels (13/10): i modelli dell'elemento personalizzato sono del progetto, uguali in ogni scena (assente se vuoto) · funzioniAutore (23/12/2026): la scelta dell'AUTORE sulle funzioni avanzate (solo i true, assente = tutte chiuse), la segue il link (PDF e liste); si scrive a ogni salvataggio, mai da chi guarda · `versione` NON c'è più (24/11/2026, Versioni L1): ogni versione ha il suo numero e il suo stato */
 function propagaCampiDocumento(v){
   var src=v&&v.state; if(!src) return;
   VARIANTS.forEach(function(o){
@@ -14815,6 +14816,7 @@ function normalizeState(s){
   if(s.sicurezzaSito!==true) delete s.sicurezzaSito;   /* foglio «Sicurezza del sito» (12/12/2026): spento di serie, solo un true esplicito lo accende */
   if(s.pdfPesi!==true) delete s.pdfPesi;   /* kg nel PDF: solo un true esplicito li accende (06/10/2026) */
   if(s.funzioniAutore!==undefined){ var _fa=funzioniAutorePulite(s.funzioniAutore); if(_fa) s.funzioniAutore=_fa; else delete s.funzioniAutore; }   /* scelta dell'autore (23/12/2026): solo i true; un valore strano non apre niente */
+  if(s.giornataPronta!==undefined){ var _gp=prontaRicordoPulito(s.giornataPronta); if(_gp) s.giornataPronta=_gp; else delete s.giornataPronta; }   /* giornata pronta (02/01/2027): chi c'è e cosa è già stato offerto */
   var _vers=(typeof s.versione==="number"||typeof s.versione==="string") ? +s.versione : NaN;   /* versione del documento (12/11): intero 1-999, altrimenti assente */
   if(_vers%1===0 && _vers>=1 && _vers<=999) s.versione=_vers; else delete s.versione;
   if(s.statoDoc!=="provvisorio" && s.statoDoc!=="definitivo") delete s.statoDoc;   /* stato del documento (15/11, S22): solo i due valori, assente = nessuno */
@@ -48031,6 +48033,7 @@ function schedaGuscio(){
   document.body.appendChild(ov);
   premutaAscolta(ov);
   ov.addEventListener("change", function(e){
+    if(e.target&&e.target.classList&&e.target.classList.contains("gp-ora")){ prontaOraScritta(e.target, true); return; }
     var x=e.target; if(!SC||!SC.foglio||!x) return;
     var che=x.getAttribute("data-fg");
     if(che==="tel") SC.foglio.tel=x.value||null;
@@ -48046,6 +48049,7 @@ function schedaGuscio(){
     var a=b.getAttribute("data-sc"), sez=b.getAttribute("data-s")||"";
     if(inviiClic(a, b)) return;
     if(vociClic(a, b)) return;
+    if(prontaClic(a, b)) return;
     if(schedaPianoClic(a, b)) return;
     if(schedaDomandaClic(a, b)) return;
     if(a==="chiudi") schedaChiudi(false);
@@ -48094,6 +48098,7 @@ function schedaGuscio(){
     if(!SC||!e.target) return;
     if(e.target.classList && e.target.classList.contains("vc-in")){ vociScrive(e.target); return; }
     if(e.target.classList && e.target.classList.contains("mx-in")){ mxDigita(e.target.value); return; }
+    if(e.target.classList && e.target.classList.contains("gp-ora")){ prontaOraScritta(e.target); return; }
     if(e.target.classList && e.target.classList.contains("pp-riga")){ schedaRigaInput(e.target.value); return; }
     if(e.target.classList && e.target.classList.contains("pp-dom-in")){ schedaDomandaTesto(e.target.value); return; }
     if(e.target.classList && e.target.classList.contains("pp-in")){ schedaVoceCampo(e.target.getAttribute("data-k"), e.target.value); return; }
@@ -49418,7 +49423,7 @@ function docVersioneSola(varId, titolo){
   var v=null; VARIANTS.forEach(function(x){ if(x.id===varId) v=x; }); if(!v || !v.state) return null;
   var st=motoriSpegniNellaCopia(JSON.parse(JSON.stringify(v.state))); reattachVenueImg(st, v.id);   /* copia come progetto nuovo: motori spenti se la preferenza lo è (18/12) */
   var tt=String(titolo==null?"":titolo).trim().slice(0,120);
-  st.titolo=tt; st.versione=1; st.status="bozza"; delete st.statusAt; delete st.variante; delete st.nataDa; delete st.cosaCambiato; delete st.pdfEsportato; delete st.storico; st.approval={by:"",at:""};
+  st.titolo=tt; st.versione=1; st.status="bozza"; delete st.statusAt; delete st.variante; delete st.nataDa; delete st.cosaCambiato; delete st.pdfEsportato; delete st.storico; delete st.giornataPronta; st.approval={by:"",at:""};
   if(st.venue && st.venue._sameAs!==undefined) delete st.venue._sameAs;
   st._v=SCHEMA_VERSION;
   var extra=togliChiaviCondivisione(JSON.parse(JSON.stringify(DOC_EXTRA||{})));   /* niente chiavi del link: il nuovo progetto non ha link */

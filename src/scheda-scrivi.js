@@ -23,7 +23,13 @@ function schedaRigaVisibile(){
 }
 /* «più giorni» come lo intende la Giornata (scheda-giornata.js): anche una riga senza data accanto a una datata */
 function schedaPiuGiorni(){ var g=pianoGiornata(schedaTestoSez("convocazioni"), {prudente:true}); return g.some(function(r){ return r.giorno!==g[0].giorno; }); }
-function schedaRigaDove(){ var s=SC; if(!s) return ""; var m=pianoSmista(s.riga.testo, schedaPiuGiorni()); return m ? (s.riga.dest||m.sez) : ""; }
+/* «19 cena» riempie la voce pronta che aspetta l'ora (prontaRiempi), prima di decidere dove va una riga nuova. Vale se non si è scelta un'altra destinazione */
+function schedaRiempi(){
+  var s=SC; if(!s || (s.riga.dest && s.riga.dest!=="convocazioni")) return null;
+  var info=schedaTestoSez("info"), ev=(typeof state!=="undefined"&&state)?state.evDate:"";
+  return prontaRiempi(schedaTestoSez("convocazioni"), s.riga.testo, {info:info, evDate:ev});
+}
+function schedaRigaDove(){ var s=SC; if(!s) return ""; var m=pianoSmista(s.riga.testo, schedaPiuGiorni()); return m ? (s.riga.dest||(schedaRiempi()?"convocazioni":m.sez)) : ""; }
 function schedaDoveNome(sez){
   return sez==="convocazioni"?uiT("scheda.piano.dest.convocazioni"):sez==="pasti"?uiT("scheda.piano.dest.pasti"):sez==="logistica"?uiT("scheda.piano.dest.logistica"):uiT("scheda.piano.dest.note");
 }
@@ -33,13 +39,13 @@ function schedaNo(x){
     x==="nascosti"?uiT("scheda.piano.no.nascosti"):x==="vuota"?uiT("scheda.piano.no.vuota"):uiT("scheda.piano.no.sparita");
 }
 function schedaRigaErrore(){
-  var s=SC, sez=schedaRigaDove(); if(!sez) return "";
+  var s=SC, sez=schedaRigaDove(); if(!sez || schedaRiempi()) return "";
   var r=pianoRigaNuova(sez, schedaTestoSez(sez), pianoScritta(s.riga.testo, sez));
   return r.errore ? schedaNo(r.errore) : "";
 }
 function schedaRigaInput(t){
   var s=SC; if(!s) return;
-  s.riga.testo=String(t); s.riga.msg="";
+  s.riga.testo=String(t); s.riga.msg=""; s.riga.quale=null;
   if(!s.riga.testo.trim()) s.riga.dest="";
   schedaBozzaSalva(s); schedaPiede();
 }
@@ -77,10 +83,32 @@ function schedaRigaSalva(){
   var svuota=function(){ s.riga={testo:"", dest:"", tentato:"", tentatoDi:"", msg:""}; schedaBozzaSalva(s); s.elim=null; s.cambio=null; schedaAvviso(uiT("scheda.piano.aggiunto",{dove:schedaDoveNome(sez)})); };
   /* la risposta di prima si era persa ma la riga era arrivata: non si aggiunge due volte */
   if(s.riga.tentato && s.riga.tentatoDi===s.riga.testo && schedaTestoSez(sez)===s.riga.tentato){ svuota(); schedaDisegna(); return; }
+  var f=schedaRiempi();
+  if(f){
+    if(f.tipo==="presente"){ s.riga.msg=uiT("scheda.pronta.presente",{cosa:f.cosa}); schedaPiede(); return; }
+    if(f.tipo==="ambiguo"){ s.riga.quale=f.candidati; s.riga.msg=uiT("scheda.pronta.quale"); schedaPiede(); return; }
+    schedaRiempiScrivi(f, svuota); return;
+  }
   var r=pianoRigaNuova(sez, schedaTestoSez(sez), pianoScritta(s.riga.testo, sez));
   if(r.errore){ schedaPiede(); return; }
   s.riga.tentato=r.testo; s.riga.tentatoDi=s.riga.testo; s.riga.msg=""; schedaBozzaSalva(s);
   schedaScrivi(sez, r.testo, function(no){ if(no){ s.riga.msg=no; return; } svuota(); });
+}
+/* la riga riempita: il piede ha «Annulla», come dopo ogni correzione */
+function schedaRiempiScrivi(f, svuota){
+  var s=SC, cosa=(pianoCampi("convocazioni", f.riga, pianoColonne(f.testo)).campi.cosa)||"";
+  schedaScrivi("convocazioni", f.testo, function(no, davanti){
+    if(no){ s.riga.msg=no; return; }
+    s.riga={testo:"", dest:"", tentato:"", tentatoDi:"", msg:""}; schedaBozzaSalva(s); s.elim=null;
+    s.cambio={sez:"convocazioni", n:-1, prima:davanti, dopo:f.testo, frase:uiT("scheda.pronta.riempita",{cosa:cosa}), msg:""};
+  });
+}
+/* la scelta fra due voci («19 cena»: dell'orchestra o dei tecnici) */
+function schedaRigaScegli(idx){
+  var s=SC; if(!s||s.salvando||s.offline||!schedaRigaVisibile()) return;
+  var f=prontaRiempiRiga(schedaTestoSez("convocazioni"), idx, s.riga.testo, {info:schedaTestoSez("info"), evDate:(typeof state!=="undefined"&&state)?state.evDate:""});
+  if(!f){ s.riga.quale=null; s.riga.msg=uiT("scheda.piano.cambiata"); schedaPiede(); return; }
+  schedaRiempiScrivi(f);
 }
 function schedaVoceSporca(){
   var e=SC&&SC.ed; if(!e) return false;
@@ -220,8 +248,9 @@ function schedaPiede(){
   d.innerHTML=dove?["convocazioni","pasti","logistica","note"].map(function(k){
     return '<button type="button" role="radio" data-sc="pp-dest" data-v="'+k+'" aria-checked="'+(k===dove)+'"'+(k===dove?' class="on"':'')+'>'+schedaEsc(schedaDoveNome(k))+(k===dove&&ora?'<small>'+schedaEsc(ora)+'</small>':'')+'</button>';
   }).join(""):"";
-  var msg=f.querySelector(".pp-msg"), testo=errore||s.riga.msg||(s.offline&&dove?uiT("scheda.serveRete"):"");
-  if(msg.textContent!==testo) msg.textContent=testo;
+  var msg=f.querySelector(".pp-msg"), testo=errore||s.riga.msg||(s.offline&&dove?uiT("scheda.serveRete"):""), quale=s.riga.quale;
+  var html=schedaEsc(testo)+(quale ? '<span class="gp-quale">'+quale.map(function(c){ return '<button type="button" data-sc="gp-scegli" data-v="'+c.idx+'">'+schedaEsc(c.cosa)+'</button>'; }).join("")+'</span>' : "");
+  if(msg.getAttribute("data-h")!==html){ msg.setAttribute("data-h", html); msg.innerHTML=html; }
   var b=f.querySelector(".pp-invia"); b.textContent=uiT(s.salvando?"scheda.salvando":"scheda.salva"); b.disabled=!!(s.salvando||s.offline||errore||!dove);
 }
 var SCHEDA_PIEDE_HTML='<div class="sc-foot" hidden><div class="pp-elim" role="status" hidden></div><div class="pp-dest" role="radiogroup" hidden></div><div class="pp-msg" role="alert"></div><div class="pp-scrivi"><input type="text" class="pp-riga" autocomplete="off" enterkeyhint="done"><button type="button" class="sc-b sc-pri pp-invia" data-sc="pp-invia" disabled></button></div></div>';

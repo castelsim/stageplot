@@ -295,7 +295,9 @@ function tendePaginaHtml(s, sola, opz, computer){
   var dx='<div class="pu-dx">'+tende.filter(function(t){ return !t.vuota; }).concat(tende.filter(function(t){ return t.vuota; })).map(function(t){ return t.html; }).join("")+'</div>';
   /* la Giornata: è la sezione «Convocazioni e orari», con la sua matita e la sua cronologia */
   var nConv=(per.convocazioni||[]).length, nomeG=nomeSez("convocazioni");
-  var righe=solo ? giornataFiltrata(per.convocazioni) : m.vuoto ? '<p class="sc-vuota pp-inv">'+schedaEsc(uiT("scheda.piano.vuoto"))+(sola?"":' <button type="button" class="sc-b sc-pri" data-sc="mod" data-s="convocazioni">'+schedaEsc(uiT("scheda.piano.apriOrari"))+'</button>')+'</p>' : R.html;
+  /* giornata pronta (02/01): al posto di «Apri orari» sul vuoto, e le voci che mancano fra le righe */
+  var gp=solo ? null : prontaGiornata(s);
+  var righe=solo ? giornataFiltrata(per.convocazioni) : gp.invito ? gp.sopra+(m.vuoto?"":R.html)+gp.invito : m.vuoto ? '<p class="sc-vuota pp-inv">'+schedaEsc(uiT("scheda.piano.vuoto"))+(sola?"":' <button type="button" class="sc-b sc-pri" data-sc="mod" data-s="convocazioni">'+schedaEsc(uiT("scheda.piano.apriOrari"))+'</button>')+'</p>' : gp.sopra+prontaInnesta(R.html, R.per, testo("convocazioni"), gp.offerta)+gp.sotto;
   var giornata=(solo && !nConv) ? "" : '<div class="pg-bl pu-g"><div class="pg-h"><h3>'+schedaEsc(uiT("scheda.piano.giornata"))+'</h3><span class="pu-hz">'+tendeConto("convocazioni", nConv)+tendeIcone("convocazioni", sez.convocazioni, sola, nomeG)+'</span></div>'+(computer||solo?righe:'<div class="pg-giornata">'+righe+'</div>')+'</div>';
   /* scheda vuota: le domande stanno sotto la Giornata (al telefono solo nel filtro, di solito le mostra il riquadro in cima) */
   var sotto=(extra && extraSotto && (computer || solo) ? '<div class="pg-bl pg-lista"><div class="pg-h">'+schedaEsc(uiT("scheda.piano.daChiudere"))+'</div>'+extra+'</div>' : "")+(solo ? "" : opz.invii||"");

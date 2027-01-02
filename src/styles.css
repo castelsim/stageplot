@@ -2153,6 +2153,36 @@ svg.names-hidden .orc-name{display:none}
   .sc-pan textarea.pg-tit{border:0;border-radius:0;background:none;padding:7px 0;min-height:40px;line-height:26px;resize:none;overflow:hidden;color:var(--text);font-family:var(--font-ui);font-size:19px!important}
   .sc-pan .pg-x{flex:0 0 40px;height:40px;border:0;background:none;color:var(--text);font-size:24px;cursor:pointer}
   .sc-pan .pg-piuora{align-self:flex-start;justify-self:start;margin:4px 0 6px}
+  /* la giornata pronta (02/01/2027): pannello, voce offerta, scelta della riga veloce */
+  .gp-pan{display:flex;flex-direction:column;gap:10px;padding:8px 0 4px;text-align:left}
+  .gp-pan h4{margin:0;font:700 18px/24px var(--font-ui);color:var(--text)}
+  .gp-pan p{margin:0;font:13px/18px var(--font-ui);color:var(--text-2)}
+  .gp-l{font:700 13px/18px var(--font-ui);color:var(--text)}
+  .sc-pan .gp-ora{box-sizing:border-box;width:100%;min-width:0;height:44px;margin:0;border:1px solid var(--accent-strong);border-radius:var(--r);background:var(--surface);color:var(--text);font:700 22px var(--font-ui);text-align:center}
+  .gp-chi-l{display:flex;flex-direction:column}
+  .sc-pan .gp-chi{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;margin:0;padding:6px 0;border:0;border-bottom:1px solid var(--border);border-radius:0;background:none;color:var(--text);font:14px var(--font-ui);text-align:left;cursor:pointer}
+  .gp-chi i{flex:0 0 auto;width:16px;height:16px;box-sizing:border-box;border:1.5px solid var(--text-muted);border-radius:4px}
+  .gp-chi[aria-checked="true"] i{border-color:var(--accent-strong);background:var(--accent-strong);box-shadow:inset 0 0 0 3px var(--surface)}
+  .gp-chi span{flex:1 1 auto}
+  .gp-chi small{min-width:0;color:var(--text-muted);font-size:12px;overflow-wrap:anywhere}
+  .gp-voci{display:flex;flex-wrap:wrap;gap:6px}
+  .sc-pan .gp-voce{min-height:32px;max-width:100%;margin:0;padding:4px 10px;border:1px solid var(--border);border-radius:var(--r-md);background:none;color:var(--text-muted);font:12px var(--font-ui);text-decoration:line-through;overflow-wrap:anywhere;cursor:pointer}
+  .sc-pan .gp-voce[aria-pressed="true"]{border-color:var(--accent-strong);background:var(--accent-tint);color:var(--accent-strong);text-decoration:none}
+  .gp-msg{font:12px/16px var(--font-ui);color:var(--text-2)}
+  .gp-msg:empty{display:none}
+  .sc-pan .gp-vai{width:100%;height:44px;min-height:44px;margin:0}
+  .sc-pan .gp-lnk{align-self:center;min-height:36px;margin:0;padding:0 6px;border:0;background:none;color:var(--accent-strong);font:600 13px var(--font-ui);cursor:pointer}
+  .gp-chice,.gp-manca{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;padding:4px 0;border-bottom:1px solid var(--border);font:12px/16px var(--font-ui);color:var(--text-2)}
+  .gp-manca{border-bottom:0}
+  .gp-chice span,.gp-manca span{min-width:0;overflow-wrap:anywhere}
+  .gp-offerta{padding:8px 0 10px;border-bottom:1px solid var(--border);background:var(--accent-tint);box-shadow:0 0 0 100vmax var(--accent-tint);clip-path:inset(0 -16px);text-align:left}
+  .gp-offerta>b{display:block;margin-bottom:6px;font:700 12px/16px var(--font-ui);color:var(--accent-strong)}
+  .gp-o-r{display:flex;align-items:flex-start;gap:12px}
+  .gp-o-r .pp-c{flex:1 1 auto;min-width:0}
+  .gp-o-az{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .sc-pan .gp-o-az .sc-b{height:36px;min-height:36px;margin:0}
+  .gp-quale{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+  .sc-pan .gp-quale button{min-height:36px;margin:0;padding:0 10px;border:1px solid var(--accent-strong);border-radius:var(--r-md);background:none;color:var(--accent-strong);font:600 12px var(--font-ui);cursor:pointer}
   .pg-orario{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;align-items:center;gap:12px}
   @media (max-width:340px){ .pg-orario{grid-template-columns:56px minmax(0,1fr) 56px;gap:8px} }
   .sc-pan .pg-orario button{width:100%;min-width:0;height:44px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--text);font-weight:700;font-size:15px;cursor:pointer}
