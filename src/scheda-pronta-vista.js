@@ -1,9 +1,10 @@
 /* LA GIORNATA PRONTA, lotto 2 (02/01/2027): la parte che si vede. Le regole (voci, doppioni, posto delle righe, riga veloce) stanno in scheda-pronta.js:
    qui ci sono il pannello «Prepara la giornata», la voce offerta quando entra un attore nuovo e i comandi. Nessuna ora inventata: l'unica è quella
    d'inizio, se la persona la scrive o l'evento l'ha già.
-   «Non serve» e «chi c'è» si ricordano nel documento del progetto (state.giornataPronta, in CAMPI_DOCUMENTO): nessuna migrazione. I nomi degli ospiti
-   non ci finiscono in chiaro (il documento si legge anche dal link): solo un'impronta. */
+   «Non serve» e «chi c'è» si ricordano nel documento del progetto, fuori dalle scene (DOC_EXTRA.giornataPronta, come l'aggancio): nessuna migrazione,
+   non entra nell'Annulla del palco. I nomi degli ospiti non ci finiscono in chiaro (il documento si legge anche dal link): solo un'impronta. */
 var PRONTA_CHI=["band","orchestra","coro","ospiti","service"];
+function prontaChiNome(k){ return k==="band" ? uiT("scheda.pronta.chi.band") : k==="orchestra" ? uiT("scheda.pronta.chi.orchestra") : k==="coro" ? uiT("scheda.pronta.chi.coro") : k==="ospiti" ? uiT("scheda.pronta.chi.ospiti") : uiT("scheda.pronta.chi.service"); }
 
 /* l'impronta di una chiave di ospite: le altre chiavi sono codici del catalogo e restano come sono */
 function prontaImpronta(k){
@@ -22,10 +23,11 @@ function prontaRicordoPulito(x){
   if(x.no===true) out.no=true;
   return Object.keys(out).length ? out : null;
 }
-function prontaRicordo(){ return (typeof state!=="undefined" && state && prontaRicordoPulito(state.giornataPronta)) || {}; }
+function prontaRicordo(){ return (typeof DOC_EXTRA!=="undefined" && DOC_EXTRA && prontaRicordoPulito(DOC_EXTRA.giornataPronta)) || {}; }
 function prontaRicorda(cambio){
   var nuovo=prontaRicordoPulito(Object.assign({}, prontaRicordo(), cambio));
-  if(nuovo) state.giornataPronta=nuovo; else delete state.giornataPronta;
+  DOC_EXTRA=DOC_EXTRA||{};
+  if(nuovo) DOC_EXTRA.giornataPronta=nuovo; else delete DOC_EXTRA.giornataPronta;
   saveSoon();
 }
 
@@ -73,7 +75,7 @@ function prontaPannelloHtml(s, vuota){
   var scelte=voci.filter(function(v){ return !p.via[v.chiave]; });
   var chiHtml=PRONTA_CHI.map(function(k){
     var n=k==="ospiti" ? "" : p.conta[k];
-    return '<button type="button" role="checkbox" class="gp-chi" data-sc="gp-chi" data-v="'+k+'" aria-checked="'+(!!p.chi[k])+'"'+fermo+'><i aria-hidden="true"></i><span>'+schedaEsc(uiT("scheda.pronta.chi."+k))+'</span>'+
+    return '<button type="button" role="checkbox" class="gp-chi" data-sc="gp-chi" data-v="'+k+'" aria-checked="'+(!!p.chi[k])+'"'+fermo+'><i aria-hidden="true"></i><span>'+schedaEsc(prontaChiNome(k))+'</span>'+
       (n ? '<small>'+schedaEsc(uiT("scheda.pronta.sulPalco",{n:n}))+'</small>' : (k==="ospiti" && p.nomi.length ? '<small>'+schedaEsc(p.nomi.join(", "))+'</small>' : ""))+'</button>';
   }).join("");
   var vociHtml=voci.map(function(v){
@@ -81,15 +83,15 @@ function prontaPannelloHtml(s, vuota){
     return '<button type="button" class="gp-voce" data-sc="gp-voce" data-v="'+schedaEsc(v.chiave)+'" aria-pressed="'+si+'"'+fermo+'>'+schedaEsc(v.celle.cosa)+'</button>';
   }).join("");
   var no=d.errore ? uiT("scheda.pronta.no") : "";
-  var passo=function(delta, testo){ return '<button type="button" data-sc="gp-quarto" data-v="'+delta+'" aria-label="'+schedaEsc(uiT(delta<0?"scheda.giornata.meno":"scheda.giornata.piu"))+'"'+(ora&&!s.salvando?"":" disabled")+'>'+testo+'</button>'; };
-  return '<div class="gp-pan"><h4>'+schedaEsc(uiT(vuota?"scheda.pronta.titolo":"scheda.pronta.mancano"))+'</h4><p>'+schedaEsc(uiT("scheda.pronta.intro"))+'</p>'+
+  var passo=function(delta, testo){ return '<button type="button" data-sc="gp-quarto" data-v="'+delta+'" aria-label="'+schedaEsc(delta<0?uiT("scheda.giornata.meno"):uiT("scheda.giornata.piu"))+'"'+(ora&&!s.salvando?"":" disabled")+'>'+testo+'</button>'; };
+  return '<div class="gp-pan"><h4>'+schedaEsc(vuota?uiT("scheda.pronta.titolo"):uiT("scheda.pronta.mancano"))+'</h4><p>'+schedaEsc(uiT("scheda.pronta.intro"))+'</p>'+
     '<label class="gp-l" for="gpOra">'+schedaEsc(uiT("scheda.pronta.inizio"))+'</label>'+
     '<div class="pg-orario">'+passo(-15,"−15")+'<input type="text" id="gpOra" class="gp-ora pg-grande" value="'+schedaEsc(p.ora)+'" placeholder="--:--" inputmode="numeric" autocomplete="off"'+(s.salvando?" readonly":"")+'>'+passo(15,"+15")+'</div>'+
     '<span class="gp-l">'+schedaEsc(uiT("scheda.pronta.chiCe"))+'</span><div class="gp-chi-l">'+chiHtml+'</div>'+
     (voci.length ? '<span class="gp-l">'+schedaEsc(uiT("scheda.pronta.voci"))+'</span><div class="gp-voci">'+vociHtml+'</div>' : "")+
     '<div class="gp-msg" role="alert">'+schedaEsc(p.msg||no||(voci.length?"":uiT("scheda.pronta.nienteDaAggiungere")))+'</div>'+
-    prontaBtn("gp-prepara", uiT(s.salvando?"scheda.salvando":vuota?"scheda.pronta.prepara":"scheda.pronta.aggiungi"), "sc-b sc-pri gp-vai", (s.salvando||!scelte.length)?" disabled":"")+
-    prontaBtn("gp-no", uiT(vuota?"scheda.pronta.nonAdesso":"scheda.chiudi"), "gp-lnk", fermo)+'</div>';
+    prontaBtn("gp-prepara", s.salvando?uiT("scheda.salvando"):vuota?uiT("scheda.pronta.prepara"):uiT("scheda.pronta.aggiungi"), "sc-b sc-pri gp-vai", (s.salvando||!scelte.length)?" disabled":"")+
+    prontaBtn("gp-no", vuota?uiT("scheda.pronta.nonAdesso"):uiT("scheda.chiudi"), "gp-lnk", fermo)+'</div>';
 }
 
 /* ── che cosa si mostra nella Giornata ──
@@ -101,7 +103,7 @@ function prontaGiornata(s){
   var chi=prontaUnione(c.scelti, c.palco), d=prontaDaAggiungere(prontaTesti(), prontaOpz(chi, c.nomi));
   if(d.errore) return niente;
   var aperta=!!(s.pronta && s.pronta.aperta);
-  var sopra=r.chi ? '<div class="gp-chice"><span>'+schedaEsc(uiT("scheda.pronta.chiCeRiga",{chi:PRONTA_CHI.filter(function(k){ return r.chi[k]; }).map(function(k){ return k==="ospiti" && c.nomi.length ? c.nomi.join(", ") : uiT("scheda.pronta.chi."+k); }).join(", ")}))+'</span>'+prontaBtn("gp-apri", uiT("scheda.pronta.cambia"), "gp-lnk")+'</div>' : "";
+  var sopra=r.chi ? '<div class="gp-chice"><span>'+schedaEsc(uiT("scheda.pronta.chiCeRiga",{chi:PRONTA_CHI.filter(function(k){ return r.chi[k]; }).map(function(k){ return k==="ospiti" && c.nomi.length ? c.nomi.join(", ") : prontaChiNome(k); }).join(", ")}))+'</span>'+prontaBtn("gp-apri", uiT("scheda.pronta.cambia"), "gp-lnk")+'</div>' : "";
   if(vuota){
     if(!d.mancanti.length) return niente;
     var presto=!r.offerte && !r.no && !!pianoData(schedaTestoSez("info"), state.evDate);
@@ -111,12 +113,12 @@ function prontaGiornata(s){
   if(aperta) return {invito:"", sopra:sopra, sotto:prontaPannelloHtml(s, false), offerta:null};
   if(!d.mancanti.length) return {invito:"", sopra:sopra, sotto:"", offerta:null};
   if(!r.offerte){
-    return {invito:"", sopra:sopra, sotto:'<p class="gp-manca"><span>'+schedaEsc(uiT(d.mancanti.length===1?"scheda.pronta.mancaUna":"scheda.pronta.mancaN",{n:d.mancanti.length}))+'</span>'+prontaBtn("gp-apri", uiT("scheda.pronta.prepara"), "gp-lnk")+'</p>', offerta:null};
+    return {invito:"", sopra:sopra, sotto:'<p class="gp-manca"><span>'+schedaEsc(d.mancanti.length===1?uiT("scheda.pronta.mancaUna"):uiT("scheda.pronta.mancaN",{n:d.mancanti.length}))+'</span>'+prontaBtn("gp-apri", uiT("scheda.pronta.prepara"), "gp-lnk")+'</p>', offerta:null};
   }
   var v=prontaNuove(d.mancanti, r.offerte)[0];
   if(!v) return {invito:"", sopra:sopra, sotto:"", offerta:null};
   var ospite=v.cod==="arrivo_ospite";
-  var html='<div class="gp-offerta" role="group"><b>'+schedaEsc(uiT(ospite?"scheda.pronta.offriOspite":"scheda.pronta.offri"))+'</b><div class="gp-o-r"><span class="pg-ora'+(/^\d/.test(v.celle.ora)?"":" dub")+'">'+schedaEsc(/^\d/.test(v.celle.ora)?v.celle.ora:uiT("scheda.giornata.oraQ"))+'</span><span class="pp-c"><span class="pg-t">'+schedaEsc(v.celle.cosa)+'</span><span class="pg-s">'+schedaEsc([v.celle.chi, v.celle.dove].filter(Boolean).join(" · "))+'</span>'+
+  var html='<div class="gp-offerta" role="group"><b>'+schedaEsc(ospite?uiT("scheda.pronta.offriOspite"):uiT("scheda.pronta.offri"))+'</b><div class="gp-o-r"><span class="pg-ora'+(/^\d/.test(v.celle.ora)?"":" dub")+'">'+schedaEsc(/^\d/.test(v.celle.ora)?v.celle.ora:uiT("scheda.giornata.oraQ"))+'</span><span class="pp-c"><span class="pg-t">'+schedaEsc(v.celle.cosa)+'</span><span class="pg-s">'+schedaEsc([v.celle.chi, v.celle.dove].filter(Boolean).join(" · "))+'</span>'+
     '<span class="gp-o-az">'+prontaBtn("gp-offri", uiT("scheda.pronta.aggiungiUna"), "sc-b sc-pri", ' data-v="'+schedaEsc(v.chiave)+'"'+(s.salvando?" disabled":""))+
     prontaBtn("gp-rifiuta", uiT("scheda.pronta.nonServe"), "sc-b sc-ghost", ' data-v="'+schedaEsc(v.chiave)+'"'+(s.salvando?" disabled":""))+'</span></span></div></div>';
   return {invito:"", sopra:sopra, sotto:"", offerta:{html:html, dopo:v.dopo}};
@@ -156,7 +158,7 @@ function prontaPreparaTocco(){
   /* tutto ciò che si è visto (anche ciò che si è tolto, e le voci di chi è sul palco ma non è stato spuntato) non si offre più da solo */
   var palco=prontaChiSono().palco, viste=prontaVoci(opz).concat(prontaVoci(prontaOpz(prontaUnione(p.chi, palco), p.nomi, ora))).map(function(v){ return prontaImpronta(v.chiave); });
   var chi=Object.assign({}, p.chi);
-  prontaSalva(r, uiT(r.aggiunte.length===1?"scheda.pronta.fattoUna":"scheda.pronta.fattoN",{n:r.aggiunte.length}), function(){
+  prontaSalva(r, r.aggiunte.length===1?uiT("scheda.pronta.fattoUna"):uiT("scheda.pronta.fattoN",{n:r.aggiunte.length}), function(){
     if(ora && ora!==state.evTime){ state.evTime=ora; setEventInputs(); }
     prontaRicorda({chi:chi, offerte:(prontaRicordo().offerte||[]).concat(viste), no:false});
     s.pronta=null;
