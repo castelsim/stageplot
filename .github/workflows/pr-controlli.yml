@@ -59,7 +59,7 @@ jobs:
       - name: Veste del sito (blocchi allineati ai sorgenti, testo identico, niente da altri siti)
         run: node --test test/veste-sito.test.mjs
       - name: Test piccoli (pagine dei professionisti, menu della home, slider dei pareri)
-        run: node --test test/professionisti.test.mjs test/professionisti-dati.test.mjs test/menu-home.test.mjs test/slider-pareri.test.mjs test/scrivici-pagine.test.mjs test/scheda-voci.test.mjs
+        run: node --test test/professionisti.test.mjs test/professionisti-dati.test.mjs test/menu-home.test.mjs test/slider-pareri.test.mjs test/scrivici-pagine.test.mjs test/scheda-voci.test.mjs test/giornata-pronta.test.mjs
       - name: Cancella account (pagina /account/cancella/)
         run: node --test test/cancella-account.test.mjs
       - name: Test funzioni condivise Supabase

@@ -11,6 +11,8 @@
  *   supabase/functions/_shared/mcp-compositore-tabelle.json → tabelle del compositore MCP (archi KB, orchestra, preset), dai motori veri (scripts/mcp-compositore.mjs)
  *   supabase/functions/_shared/mcp-controlli-tabelle.json → tabelle dei controlli MCP («davanti» dei tipi, ruoli), dai motori veri (scripts/mcp-controlli.mjs)
  *   supabase/functions/_shared/scheda-filtro.js → il filtro dei dati riservati (`fogliGiudica` e ciò che usa), preso da app.js per il server (scripts/scheda-filtro.mjs)
+ *   supabase/functions/_shared/scheda-pronta.js → le regole della «giornata pronta» (catalogo, doppioni, posto delle righe, riga veloce), prese da app.js
+ *                    per il connettore (scripts/scheda-filtro.mjs)
  *   supabase/functions/_shared/condivisi-catalogo.json → nomi e valori ammessi per il palco condiviso con i collaboratori (scripts/condivisi-catalogo.mjs)
  *   (icons.js e' un asset statico a se', non generato qui: libreria icone; la chiede app.js, src/icone-base.js)
  *
@@ -33,7 +35,7 @@ import vm from "node:vm";
 import { applicaMarcatori, chiaviJs, sottoinsiemeJs, jsonSicuro, scriptApp } from "./scripts/i18n-build.mjs";
 import { generaTipiMcp, FILE_TIPI_MCP } from "./scripts/mcp-tipi.mjs";
 import { generaSezioniScheda, FILE_SEZIONI_SCHEDA } from "./scripts/scheda-sezioni.mjs";
-import { generaFiltroScheda, FILE_FILTRO_SCHEDA, generaContoScheda, FILE_CONTO_SCHEDA, generaAppScheda, FILE_APP_SCHEDA, generaGestiScheda, FILE_GESTI_SCHEDA } from "./scripts/scheda-filtro.mjs";
+import { generaFiltroScheda, FILE_FILTRO_SCHEDA, generaContoScheda, FILE_CONTO_SCHEDA, generaAppScheda, FILE_APP_SCHEDA, generaGestiScheda, FILE_GESTI_SCHEDA, generaProntaScheda, FILE_PRONTA_SCHEDA } from "./scripts/scheda-filtro.mjs";
 import { generaCatalogoCondivisi, FILE_CATALOGO_CONDIVISI } from "./scripts/condivisi-catalogo.mjs";
 import { generaTabelleControlli, FILE_CONTROLLI_MCP } from "./scripts/mcp-controlli.mjs";
 import { generaTabelleCompositore, FILE_COMPOSITORE_MCP } from "./scripts/mcp-compositore.mjs";
@@ -71,6 +73,9 @@ const INJECTIONS = [
   { marker: "/*__SCHEDA_GIORNATA__*/", file: "src/scheda-giornata.js" },
   /* gli orari a righe (29/12/2026): li accende il server */
   { marker: "/*__SCHEDA_ORARI__*/", file: "src/scheda-orari.js" },
+  /* la giornata pronta (02/01/2027): catalogo delle voci e regole pure, dopo scheda-giornata.js e scheda-orari.js; poi il catalogo nel suo marcatore */
+  { marker: "/*__SCHEDA_PRONTA__*/", file: "src/scheda-pronta.js" },
+  { marker: "/*__GIORNATA_VOCI__*/null", file: "src/giornata-voci.json" },
   /* la Produzione in una pagina (30/12): dopo scheda-giornata.js, di cui usa le righe */
   { marker: "/*__SCHEDA_TENDE__*/", file: "src/scheda-tende.js" },
   /* chiedi a chi lo sa (29/12/2026): il modulo, poi il catalogo dentro il suo marcatore */
@@ -200,6 +205,7 @@ const filtroScheda = generaFiltroScheda(appjs);
 const contoScheda = generaContoScheda(appjs);
 const appScheda = generaAppScheda(appjs, JSON.parse(readFileSync(r("i18n/it.json"), "utf8")));
 const gestiScheda = generaGestiScheda(appjs);
+const prontaScheda = generaProntaScheda(appjs);
 const catalogoCondivisi = generaCatalogoCondivisi(appjs);
 /* le domande del piano per `controlla_evento` (29/12/2026): stesso catalogo dell'app, solo i campi che servono al connettore */
 const FILE_DOMANDE_MCP = "supabase/functions/_shared/piano-voci.json";
@@ -264,6 +270,12 @@ if (check) {
     console.error("✗ " + FILE_GESTI_SCHEDA + " NON allineato al foglio degli orari (src/scheda-orari.js e ciò che usa). Esegui: node build.mjs");
     process.exit(1);
   }
+  let curPronta = "__MISSING__";
+  try { curPronta = readFileSync(r(FILE_PRONTA_SCHEDA), "utf8"); } catch (e) { /* mancante → disallineato */ }
+  if (curPronta !== prontaScheda) {
+    console.error("✗ " + FILE_PRONTA_SCHEDA + " NON allineato alle regole della giornata pronta (src/scheda-pronta.js e ciò che usa). Esegui: node build.mjs");
+    process.exit(1);
+  }
   let curCatCond = "__MISSING__";
   try { curCatCond = readFileSync(r(FILE_CATALOGO_CONDIVISI), "utf8"); } catch (e) { /* mancante → disallineato */ }
   if (curCatCond !== catalogoCondivisi) {
@@ -315,6 +327,7 @@ if (check) {
   writeFileSync(r(FILE_CONTO_SCHEDA), contoScheda);
   writeFileSync(r(FILE_APP_SCHEDA), appScheda);
   writeFileSync(r(FILE_GESTI_SCHEDA), gestiScheda);
+  writeFileSync(r(FILE_PRONTA_SCHEDA), prontaScheda);
   writeFileSync(r(FILE_CATALOGO_CONDIVISI), catalogoCondivisi);
   writeFileSync(r(FILE_DOMANDE_MCP), domandeMcp);
   console.log("✓ app/index.html + app.js + biglietteria/pianta-posti.js generati dai sorgenti" + (idx1 !== idx0 ? " · fascia della landing aggiornata al " + iso : "") + ".");

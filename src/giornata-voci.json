@@ -1,0 +1,13 @@
+[
+ {"cod":"arrivo_scarico","ordine":10,"quando":"sempre","argomento":"arrivo_scarico","chi_da_service":true,"it":{"cosa":"Arrivo e scarico","chi":"Service","dove":"Palco"},"en":{"cosa":"Arrival and load-in","chi":"Crew","dove":"Stage"}},
+ {"cod":"palco_pronto","ordine":20,"quando":"service","argomento":"montaggio","it":{"cosa":"Palco pronto","chi":"Service","dove":"Palco"},"en":{"cosa":"Stage ready","chi":"Crew","dove":"Stage"}},
+ {"cod":"arrivo_coro","ordine":30,"quando":"coro","argomento":"convocazioni","it":{"cosa":"Arrivo del coro","chi":"Coro","dove":"Palco"},"en":{"cosa":"Choir arrival","chi":"Choir","dove":"Stage"}},
+ {"cod":"band_leggio","ordine":40,"quando":"band","argomento":"convocazioni","it":{"cosa":"Band a leggio","chi":"Band","dove":"Palco"},"en":{"cosa":"Band on the stand","chi":"Band","dove":"Stage"}},
+ {"cod":"orchestra_leggio","ordine":50,"quando":"orchestra","argomento":"convocazioni","it":{"cosa":"Orchestra a leggio","chi":"Orchestra","dove":"Palco"},"en":{"cosa":"Orchestra on the stand","chi":"Orchestra","dove":"Stage"}},
+ {"cod":"prova","ordine":55,"quando":"prova","argomento":"prova","it":{"cosa":"Prova","chi":"Tutti","dove":"Palco"},"en":{"cosa":"Rehearsal","chi":"Everyone","dove":"Stage"}},
+ {"cod":"arrivo_ospite","ordine":60,"quando":"ospite","argomento":"convocazioni","it":{"cosa":"Arrivo di {nome}","chi":"{nome}","dove":"Palco","cosa_senza":"Arrivo degli ospiti","chi_senza":"Ospiti"},"en":{"cosa":"Arrival of {nome}","chi":"{nome}","dove":"Stage","cosa_senza":"Guests' arrival","chi_senza":"Guests"}},
+ {"cod":"cena_orchestra","ordine":70,"quando":"cena_orchestra","argomento":"pasto_musicisti","it":{"cosa":"Cena dell'orchestra","chi":"Orchestra","dove":"dove da chiarire","prima_o_dopo":"prima o dopo, da chiarire","se_ce":"da chiarire se c'è"},"en":{"cosa":"Orchestra dinner","chi":"Orchestra","dove":"place to be confirmed","prima_o_dopo":"before or after, to be confirmed","se_ce":"to be confirmed if there is one"}},
+ {"cod":"cena_tecnici","ordine":80,"quando":"cena_tecnici","argomento":"pasto_tecnici","it":{"cosa":"Cena dei tecnici","chi":"Service","dove":"dove da chiarire"},"en":{"cosa":"Crew dinner","chi":"Crew","dove":"place to be confirmed"}},
+ {"cod":"concerto","ordine":90,"quando":"sempre","argomento":"inizio","it":{"cosa":"Concerto","chi":"Tutti","dove":""},"en":{"cosa":"Concert","chi":"Everyone","dove":""}},
+ {"cod":"smontaggio","ordine":100,"quando":"sempre","argomento":"smontaggio","chi_da_service":true,"it":{"cosa":"Smontaggio","chi":"Service","dove":"Palco"},"en":{"cosa":"Load-out","chi":"Crew","dove":"Stage"}}
+]
