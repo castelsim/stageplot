@@ -258,6 +258,7 @@ test("più giorni senza sapere quale è del concerto: non si propone", () => {
 /* ── doppioni, italiano e inglese ── */
 const copre = (cosa, chi = "", ospiti) => p(A.prontaCopre(cosa, chi, ospiti));
 test("riconoscimento delle voci scritte a mano", () => {
+  const TRE = ["prova", "band_leggio", "orchestra_leggio"];
   const casi = [
     ["Scarico", "", ["arrivo_scarico"]], ["Carico e scarico", "", ["arrivo_scarico"]], ["Load-in", "", ["arrivo_scarico"]], ["Get in", "", ["arrivo_scarico"]],
     ["Arrivo", "", ["arrivo_scarico"]], ["Arrivo tecnici", "", ["arrivo_scarico"]], ["Convocazione service", "", ["arrivo_scarico"]], ["Arrivo del fonico", "", ["arrivo_scarico"]], ["Crew call", "", ["arrivo_scarico"]],
@@ -267,7 +268,7 @@ test("riconoscimento delle voci scritte a mano", () => {
     ["Soundcheck", "Band", ["band_leggio", "prova"]], ["Prove orchestra", "", ["orchestra_leggio", "prova"]], ["Orchestra a leggio", "", ["orchestra_leggio"]], ["Arrivo archi", "", ["orchestra_leggio"]],
     ["Convocazione vocalist", "", ["orchestra_leggio"]], ["A leggio", "", ["band_leggio", "orchestra_leggio"]], ["Convocazione musicisti", "", ["band_leggio", "orchestra_leggio"]],
     ["Tutti a leggio", "", ["arrivo_coro", "band_leggio", "orchestra_leggio"]], ["Arrivo del coro", "", ["arrivo_coro"]], ["Choir arrival", "", ["arrivo_coro"]], ["Prova coro", "", ["prova"]],
-    ["Prove", "", ["prova"]], ["Prova generale", "Tutti", ["prova"]], ["Soundcheck", "", ["prova"]], ["Sound check", "", ["prova"]], ["Rehearsal", "", ["prova"]], ["Prova concerto", "", ["prova"]],
+    ["Prove", "", TRE], ["Prova generale", "Tutti", TRE], ["Soundcheck", "", TRE], ["Sound check", "", TRE], ["Rehearsal", "", TRE], ["Prova concerto", "", TRE],
     ["Cena", "", ["cena_orchestra", "cena_tecnici"]], ["Dinner", "", ["cena_orchestra", "cena_tecnici"]], ["Cena", "Tutti", ["cena_orchestra", "cena_tecnici"]],
     ["Cena orchestra", "", ["cena_orchestra"]], ["Cena dell’orchestra", "", ["cena_orchestra"]], ["Cena musicisti", "", ["cena_orchestra"]], ["Cena", "Orchestra", ["cena_orchestra"]],
     ["Cena tecnici", "", ["cena_tecnici"]], ["Crew dinner", "", ["cena_tecnici"]], ["Cena orchestra e tecnici", "", ["cena_orchestra", "cena_tecnici"]], ["Cena dopo il concerto", "", ["cena_orchestra", "cena_tecnici"]],
@@ -283,7 +284,7 @@ test("ospiti riconosciuti per nome, o tutti da «Arrivo ospiti»", () => {
   assert.deepEqual(copre("Arrivo di Nico Valeri", "", nomi), ["arrivo_ospite:nico valeri"]);
   assert.deepEqual(copre("Arrivo", "Nico Valeri", nomi), ["arrivo_ospite:nico valeri"]);
   assert.deepEqual(copre("Nico Valeri", "", nomi), ["arrivo_ospite:nico valeri"]);
-  assert.deepEqual(copre("Prova con Nico Valeri", "", nomi), ["prova"]);
+  assert.deepEqual(copre("Prova con Nico Valeri", "", nomi).sort(), ["band_leggio", "orchestra_leggio", "prova"]);
   assert.deepEqual(copre("Arrivo ospiti", "", nomi).sort(), ["arrivo_ospite:ada esempi", "arrivo_ospite:nico valeri"]);
   assert.deepEqual(copre("Arrival of Ada Esempi", "", nomi), ["arrivo_ospite:ada esempi"]);
   assert.deepEqual(copre("Arrivo ospiti", ""), ["arrivo_ospite"]);
@@ -461,8 +462,7 @@ test("capo windows: anche le righe nuove lo portano", () => {
 });
 test("«Arrivo di Nico» è l'arrivo di una persona, non lo scarico", () => {
   assert.deepEqual(copre("Arrivo di Nico"), []);
-  assert.deepEqual(copre("Arrivo del furgone"), []);
-  assert.deepEqual(copre("Arrival of the truck"), []);
+  assert.deepEqual(copre("Arrivo del pullman"), []);
 });
 test("un ospite convocato per le prove è già convocato", () => {
   assert.deepEqual(copre("Convocazione prove", "Nico Valeri", ["Nico Valeri"]).sort(), ["arrivo_ospite:nico valeri", "prova"]);
@@ -480,4 +480,148 @@ test("le righe nuove sono «aperte»: nessuna domanda del piano si spegne, in it
   for (const lang of ["it", "en"]) {
     assert.deepEqual(domande(prepara("", { lang, attori: { band: true, orchestra: true, coro: true, service: true }, ospiti: ["Nico Valeri"] }).testo), vuote, lang);
   }
+});
+
+/* ── la rilettura indipendente della #768 (02/01/2027): otto punti ── */
+const ordineDi = (conv, o) => { const r = prepara(conv, o); intatte(conv, r.testo); return colonna(r.testo, 1); };
+
+test("rilettura 1 · «Arrivo» vale lo scarico solo da solo o con tecnici, service, furgone, materiale", () => {
+  for (const x of ["Arrivo Mario", "Arrivo pubblico", "Arrivo in hotel", "Arrivo sindaco", "Arrivo a teatro"]) assert.deepEqual(copre(x), [], x);
+  for (const x of ["Arrivo", "Arrivo tecnici", "Arrivo service", "Arrivo furgone", "Arrivo del camion", "Arrivo materiale", "Arrivo del furgone", "Arrival of the truck", "Gear arrival"]) assert.deepEqual(copre(x), ["arrivo_scarico"], x);
+  for (const x of ["18:30 arrivo Mario", "19:30 arrivo pubblico", "18:00 arrivo in hotel", "17:00 arrivo sindaco"]) assert.equal(riempi(PRONTA, x), null, x);
+});
+test("rilettura 1 · l'ospite si riconosce anche da una parte del nome, se è di uno solo", () => {
+  const nomi = ["Stef Burns", "Nico Valeri"];
+  for (const [cosa, chi] of [["Arrivo Stef", ""], ["Arrivo Burns", ""], ["Stef", ""], ["Arrivo", "Stef"], ["Stef sul palco", ""]]) assert.deepEqual(copre(cosa, chi, nomi), ["arrivo_ospite:stef burns"], cosa + " / " + chi);
+  assert.deepEqual(copre("Arrivo Nico", "", ["Nico Valeri", "Nico Esempi"]), []);
+  assert.deepEqual(copre("Arrivo Nicola", "", ["Nico"]), []);
+  assert.deepEqual(copre("Arrivo Nico Bianchi", "", nomi), []);
+  assert.deepEqual(copre("Arrivo band", "", ["The Band"]), ["band_leggio"]);
+  assert.deepEqual(ordineDi(tab("| 17:30 | Arrivo Stef | | | |"), { attori: {}, ospiti: nomi }).filter((c) => /Stef|Nico|scarico/.test(c)), ["Arrivo e scarico", "Arrivo Stef", "Arrivo di Nico Valeri"]);
+  const conv = prepara("", { ospiti: ["The Band"] }).testo;
+  assert.match(riempi(conv, "17:00 arrivo band", { ospiti: ["The Band"] }).riga, /Band a leggio/);
+  assert.match(riempi(conv, "17:00 The Band", { ospiti: ["The Band"] }).riga, /Arrivo di The Band/);
+});
+
+test("rilettura 2 · il pranzo e le porte hanno il loro posto", () => {
+  assert.deepEqual(ordineDi(tab("| 10:00 | Scarico | | | |", "| 13:00 | Pranzo | | | |", "| 20:00 | Porte | | | |", "| 21:00 | Concerto | | | |")),
+    ["Scarico", "Palco pronto", "Pranzo", "Band a leggio", "Orchestra a leggio", "Cena dell'orchestra", "Cena dei tecnici", "Porte", "Concerto", "Smontaggio"]);
+  assert.deepEqual(ordineDi(tab("| 13:00 | Pranzo | | | |", "| 20:30 | Porte | | | |")),
+    ["Arrivo e scarico", "Palco pronto", "Pranzo", "Band a leggio", "Orchestra a leggio", "Cena dell'orchestra", "Cena dei tecnici", "Porte", "Concerto", "Smontaggio"]);
+});
+test("rilettura 2 · una cena con l'ora dopo l'inizio è dopo il concerto, e il concerto va al suo orario", () => {
+  assert.deepEqual(ordineDi(tab("| 16:00 | Orchestra a leggio | | | |", "| 23:30 | Cena tecnici | | | |")),
+    ["Arrivo e scarico", "Palco pronto", "Band a leggio", "Orchestra a leggio", "Cena dell'orchestra", "Concerto", "Cena tecnici", "Smontaggio"]);
+  assert.deepEqual(ordineDi(tab("| 18:00 | Intervista radio | | | |", "| 22:30 | Rientro | | | |"), { attori: {} }),
+    ["Intervista radio", "Arrivo e scarico", "Prova", "Concerto", "Smontaggio", "Rientro"]);
+});
+
+test("rilettura 3 · intestazione inglese: le righe vanno dopo il separatore, nella lingua di chi prepara", () => {
+  const testa = "| Time | What | Who | Where | Notes |\n|---|---|---|---|---|";
+  const r = prepara(testa, { lang: "en" });
+  assert.ok(r.testo.startsWith(testa + "\n| to be confirmed | Arrival and load-in | Crew | Stage | |"), r.testo);
+});
+test("rilettura 3 · si rispetta l'ordine delle colonne dell'intestazione", () => {
+  const righe = (conv, o) => prepara(conv, o).testo.split("\n").slice(2).map((x) => p(A.schedaCelle(x)));
+  assert.deepEqual(righe("| Time | Who | What |\n|---|---|---|", { lang: "en" })[0], ["to be confirmed", "Crew", "Arrival and load-in"]);
+  assert.deepEqual(righe("| Cosa | Ora |\n|---|---|")[0], ["Arrivo e scarico", "da chiarire"]);
+  assert.deepEqual(righe("| Orario | Attività | Chi |\n|---|---|---|")[0], ["da chiarire", "Arrivo e scarico", "Service"]);
+  const conv = "| Cosa | Ora |\n|---|---|\n| Band a leggio | da chiarire |\n| Concerto | 21:00 |";
+  assert.ok(!mancanti(conv).mancanti.some((v) => v.cod === "band_leggio" || v.cod === "concerto"));
+  assert.equal(riempi(conv, "15:00 band a leggio").riga, "| Band a leggio | 15:00 |");
+});
+test("rilettura 3 · intestazione che non si riconosce: errore, senza scrivere", () => {
+  for (const conv of ["| Ora | Chi |\n|---|---|", "| Quando | Programma |\n|---|---|\n| 21:00 | Concerto |"]) {
+    assert.deepEqual(mancanti(conv), { errore: "intestazione" }, conv);
+    assert.deepEqual(prepara(conv), { errore: "intestazione" }, conv);
+    assert.equal(riempi(conv, "19 cena"), null);
+  }
+});
+test("rilettura 3 · una tabella senza intestazione resta com'era", () => {
+  assert.ok(!chiavi("| 21:00 | Concerto | | | |").includes("concerto"));
+});
+
+test("rilettura 4 · «Inizio» e «Showtime» sono il concerto, «Get-out» lo smontaggio", () => {
+  for (const x of ["Inizio", "Inizio ore 21", "Showtime", "Show time"]) assert.deepEqual(copre(x), ["concerto"], x);
+  for (const x of ["Get-out", "Get out"]) assert.deepEqual(copre(x), ["smontaggio"], x);
+  assert.ok(!copre("Inizio montaggio").includes("concerto"));
+});
+test("rilettura 4 · ciò che è già scritto a quell'ora: esito «presente», non una riga in più", () => {
+  const conv = tab("| 21:00 | Concerto | | | |");
+  assert.deepEqual(riempi(conv, "21:00 concerto"), { tipo: "presente", idx: 2, riga: "| 21:00 | Concerto | | | |", cosa: "Concerto" });
+  assert.equal(riempi(conv, "21:00 inizio").tipo, "presente");
+  assert.equal(riempi(PRONTA, "21:00 concerto").tipo, "presente");
+  assert.equal(riempi(conv, "22:00 concerto"), null);
+  assert.equal(riempi(conv, "21:00 concerto in piazza"), null);       /* c'è di più: non si perde */
+  assert.match(riempi(prepara("", { inizio: "" }).testo, "21 inizio").riga, /^\| 21:00 \| Concerto \|/);
+});
+
+test("rilettura 5 · «Cena» vale le due cene solo se è per tutti: Chi vuoto o «Tutti» e nessun altro destinatario", () => {
+  const due = ["cena_orchestra", "cena_tecnici"];
+  for (const [cosa, chi] of [["Cena", "Diego"], ["Cena sponsor", ""], ["Cena con il sindaco", ""], ["Cena per la stampa", ""], ["Dinner with the mayor", ""]]) assert.deepEqual(copre(cosa, chi), [], cosa + " / " + chi);
+  for (const [cosa, chi] of [["Cena", ""], ["Cena", "Tutti"], ["Cena", "da chiarire"], ["Cena per tutti", ""], ["Cena in pizzeria Alfa", ""], ["Cena per 30 persone", ""]]) assert.deepEqual(copre(cosa, chi), due, cosa + " / " + chi);
+  assert.deepEqual(copre("Cena sponsor e tecnici"), ["cena_tecnici"]);
+});
+
+test("rilettura 6 · le righe del giorno dopo prima delle 05:00 sono del giorno del concerto", () => {
+  const manca = (riga, o) => chiavi(tab("| 13/02 21:00 | Concerto | | | |", riga), o).includes("smontaggio");
+  assert.equal(manca("| 14/02 00:30 | Smontaggio | | | |"), false);
+  assert.equal(manca("| 14/02 04:59 | Smontaggio | | | |"), false);
+  assert.equal(manca("| 14/02 05:00 | Smontaggio | | | |"), true);
+  assert.equal(manca("| 12/02 00:30 | Smontaggio | | | |"), true);
+  for (const [evDate, oggi, dopo] of [["2027-12-31", "2027-12-01", "01/01"], ["2027-02-28", "2027-02-01", "01/03"]]) {
+    const g = evDate.slice(8) + "/" + evDate.slice(5, 7);
+    assert.ok(!chiavi(tab("| " + g + " 21:00 | Concerto | | | |", "| " + dopo + " 00:30 | Smontaggio | | | |"), { evDate, oggi }).includes("smontaggio"), evDate);
+  }
+});
+
+test("rilettura 7 · concerto dopo mezzanotte: l'ordine segue la serata e le cene ci sono", () => {
+  assert.deepEqual(cene("00:30"), ["Cena dell'orchestra", "Cena dei tecnici", "Concerto"]);
+  assert.deepEqual(ordineDi(tab("| 22:00 | Soundcheck | DJ | | |", "| 23:00 | Porte | | | |"), { inizio: "00:30" }),
+    ["Arrivo e scarico", "Palco pronto", "Band a leggio", "Orchestra a leggio", "Soundcheck", "Cena dell'orchestra", "Cena dei tecnici", "Porte", "Concerto", "Smontaggio"]);
+  assert.deepEqual(ordineDi(tab("| 23:00 | Porte | | | |", "| 00:30 | Concerto | | | |", "| 02:00 | Smontaggio | | | |"), { inizio: "00:30", attori: {} }),
+    ["Arrivo e scarico", "Prova", "Porte", "Concerto", "Smontaggio"]);
+});
+
+test("rilettura 8 · evento e riga con ore vicine: l'ora non diventa ignota se la fascia della cena è la stessa", () => {
+  const con = (ora, inizio) => mancanti(tab("| " + ora + " | Concerto | | | |"), { inizio });
+  assert.equal(con("20:45", "21:00").inizio, "20:45");
+  assert.equal(con("20:45", "21:00").mancanti.find((v) => v.cod === "cena_orchestra").celle.nota, "");
+  assert.equal(con("20:00", "18:30").mancanti.find((v) => v.cod === "cena_orchestra").celle.nota, "prima o dopo, da chiarire");
+  assert.equal(con("18:00", "21:00").mancanti.find((v) => v.cod === "cena_orchestra").celle.nota, "da chiarire se c'è");
+  assert.equal(mancanti(tab("| 17:00 | Concerto | | | |", "| 21:00 | Concerto | | | |"), { inizio: "" }).inizio, "");
+});
+
+test("decisione · «Prova» o «Soundcheck» per tutti coprono i due «a leggio»; di altri no", () => {
+  assert.deepEqual(chiavi(tab("| 15:00 | Soundcheck | | | |")).filter((k) => /leggio/.test(k)), []);
+  assert.deepEqual(chiavi(tab("| 15:00 | Prova | Orchestra | | |")).filter((k) => /leggio/.test(k)), ["band_leggio"]);
+  assert.deepEqual(copre("Prova luci"), ["prova"]);
+  assert.deepEqual(copre("Prova microfoni", "Service"), ["prova"]);
+  assert.equal(riempi(PRONTA, "16 prove"), null);       /* la riga veloce non scrive l'ora di una prova in «a leggio» */
+  assert.equal(riempi(PRONTA, "16 soundcheck"), null);
+});
+test("rilettura 5 · una cena di altri non copre le nostre, ma tiene il posto di una cena nell'ordine", () => {
+  for (const chi of ["Diego", ""]) {
+    const cosa = chi ? "Cena" : "Cena sponsor";
+    assert.deepEqual(ordineDi(tab("| 19:00 | " + cosa + " | " + chi + " | | |")),
+      ["Arrivo e scarico", "Palco pronto", "Band a leggio", "Orchestra a leggio", cosa, "Cena dell'orchestra", "Cena dei tecnici", "Concerto", "Smontaggio"], cosa);
+  }
+});
+test("rilettura 2 · la cena che manca va prima del concerto anche se l'altra è scritta dopo", () => {
+  assert.deepEqual(ordineDi(tab("| 16:00 | Orchestra a leggio | | | |", "| 23:30 | Cena orchestra | | | |")),
+    ["Arrivo e scarico", "Palco pronto", "Band a leggio", "Orchestra a leggio", "Cena dei tecnici", "Concerto", "Cena orchestra", "Smontaggio"]);
+});
+test("rilettura 2 · il concerto va dopo tutto ciò che ha un'ora precedente, anche non riconosciuto", () => {
+  const c = ordineDi(tab("| 15:00 | Soundcheck | | | |", "| 18:00 | Intervista radio | | | |"), { attori: {} });
+  assert.ok(c.indexOf("Concerto") > c.indexOf("Intervista radio"), c.join(" > "));
+});
+test("la voce nuova sta subito dopo la precedente, non subito prima della successiva", () => {
+  const c = ordineDi(tab("| 15:00 | Band a leggio | | | |", "| da chiarire | Intervista radio | | | |", "| 21:00 | Concerto | | | |"));
+  assert.equal(c.indexOf("Orchestra a leggio"), c.indexOf("Band a leggio") + 1, c.join(" > "));
+});
+test("riga veloce: con due ospiti dallo stesso nome si chiede quale", () => {
+  const ospiti = ["Nico Valeri", "Nico Esempi"];
+  const r = riempi(prepara("", { ospiti }).testo, "17:30 arrivo Nico", { ospiti });
+  assert.equal(r.tipo, "ambiguo");
+  assert.deepEqual(r.candidati.map((c) => c.cosa), ["Arrivo di Nico Valeri", "Arrivo di Nico Esempi"]);
 });
