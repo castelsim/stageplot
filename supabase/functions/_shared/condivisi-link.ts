@@ -53,7 +53,7 @@ async function impronta(s: string): Promise<string> {
 }
 export const improntaCodice = (codice: string): Promise<string> => impronta(codice);
 
-/* ── il messaggio da inoltrare: il testo approvato, senza il titolo del concerto ── */
+/* ── il messaggio da inoltrare: il testo approvato, senza il titolo del concerto. In inglese il link dice anche in che lingua aprire la pagina ── */
 const NOMI_IT: Record<string, [string, "m" | "f" | "p"]> = { palco: ["stage plot", "m"], orari: ["orari", "p"], scaletta: ["scaletta", "f"], pasti: ["pasti", "p"], logistica: ["logistica", "f"] };
 const NOMI_EN: Record<string, string> = { palco: "stage plot", orari: "schedule", scaletta: "set list", pasti: "meals", logistica: "logistics" };
 const elenco = (v: string[], e: string) => v.length < 2 ? v.join("") : v.slice(0, -1).join(", ") + " " + e + " " + v[v.length - 1];
@@ -65,7 +65,7 @@ export function messaggiInvito(parti: string[], link: string): { it: string; en:
   const it = elenco(scelte.map((p) => NOMI_IT[p][0]), "e"), en = "the " + elenco(scelte.map((p) => NOMI_EN[p]), "and");
   return {
     it: `Ciao, ti ho dato accesso a un mio concerto su stageplot.it: vedi ${it}, sempre ${sempre}.\n\nApri questo link ed entra con il tuo account Google:\n${link}\n\nÈ gratuito. Il link è personale e vale 7 giorni.`,
-    en: `Hi, I've given you access to one of my concerts on stageplot.it: you can see ${en}, always up to date.\n\nOpen this link and sign in with your Google account:\n${link}\n\nIt's free. The link is personal and valid for 7 days.`,
+    en: `Hi, I've given you access to one of my concerts on stageplot.it: you can see ${en}, always up to date.\n\nOpen this link and sign in with your Google account:\n${link.replace("/invito/#", "/invito/?lang=en#")}\n\nIt's free. The link is personal and valid for 7 days.`,
   };
 }
 

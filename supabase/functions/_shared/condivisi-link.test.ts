@@ -243,8 +243,9 @@ Deno.test("metodo, corpo e azione: 405, 400, e le intestazioni di sempre (niente
 
 Deno.test("il messaggio: il testo approvato, il link, le parti scelte, mai il titolo; italiano e inglese", () => {
   const L = "https://stageplot.it/invito/#abc", m = messaggiInvito(["palco", "nomi", "orari", "scaletta", "note"], L);
+  const LEN = "https://stageplot.it/invito/?lang=en#abc";   // chi riceve il messaggio inglese apre la pagina in inglese
   assertEquals(m.it, "Ciao, ti ho dato accesso a un mio concerto su stageplot.it: vedi stage plot, orari e scaletta, sempre aggiornati.\n\nApri questo link ed entra con il tuo account Google:\n" + L + "\n\nÈ gratuito. Il link è personale e vale 7 giorni.");
-  assertEquals(m.en, "Hi, I've given you access to one of my concerts on stageplot.it: you can see the stage plot, schedule and set list, always up to date.\n\nOpen this link and sign in with your Google account:\n" + L + "\n\nIt's free. The link is personal and valid for 7 days.");
+  assertEquals(m.en, "Hi, I've given you access to one of my concerts on stageplot.it: you can see the stage plot, schedule and set list, always up to date.\n\nOpen this link and sign in with your Google account:\n" + LEN + "\n\nIt's free. The link is personal and valid for 7 days.");
   const parte = (p: string[]) => [messaggiInvito(p, L).it.split("vedi ")[1].split(".\n")[0], messaggiInvito(p, L).en.split("you can see ")[1].split(", always")[0]];
   assertEquals(parte(["orari", "logistica"]), ["orari e logistica, sempre aggiornati", "the schedule and logistics"]);
   assertEquals(parte(["scaletta"]), ["scaletta, sempre aggiornata", "the set list"]);
