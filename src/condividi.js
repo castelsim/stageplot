@@ -318,11 +318,12 @@ function cndMieiCarica(){
   });
 }
 /* L'invito di chi ha le proposte accese (`finestra`): si apre da sé con che cosa si vede e che cosa si può fare. «Non ora» non rifiuta: resta in «Condivisi con me» */
-function cndFinestra(v){
+function cndFinestra(v){ cndEl("cndFinestra","cnd-velo").innerHTML=cndFinestraHtml(v); }
+function cndFinestraHtml(v){
   var t=v.titolare||{}, chi=cndPrimoNome(t.nome||t.email||""), fare=v.puo==="modifica" ? uiT("cnd.fareModifica") : v.livello==="propone" ? uiT("cnd.fareProponi",{chi:chi}) : uiT("cnd.fareGuarda");
-  cndEl("cndFinestra","cnd-velo").innerHTML='<div class="cnd-win cnd-fin2" role="dialog" aria-modal="true" aria-labelledby="cndFinT"><div class="cnd-c"><p class="cnd-no">'+esc(uiT("cnd.tiHaInvitato",{chi:t.nome||t.email||""}))+'</p><h1 id="cndFinT">'+esc(v.titolo||"")+'</h1><p class="cnd-lead g">'+esc([cndMaiusc(cndQuando(v)),v.luogo||""].filter(Boolean).join(" · "))+'</p>'+
+  return '<div class="cnd-win cnd-fin2" role="dialog" aria-modal="true" aria-labelledby="cndFinT"><div class="cnd-c"><p class="cnd-no">'+esc(uiT("cnd.tiHaInvitato",{chi:t.nome||t.email||""}))+'</p><h1 id="cndFinT">'+esc(v.titolo||"")+'</h1><p class="cnd-lead g">'+esc([cndMaiusc(cndQuando(v)),v.luogo||""].filter(Boolean).join(" · "))+'</p>'+
     '<h2 class="cnd-h">'+esc(uiT("cnd.vedi"))+'</h2><p>'+esc(cndMaiusc(cndPartiFrase(v.parti)))+'</p><h2 class="cnd-h">'+esc(uiT("cnd.cosaPuoi"))+'</h2><p>'+esc(fare)+'</p>'+
-    '<p class="cnd-no">'+esc(uiT("cnd.cosaVedeDiTe",{chi:chi}))+": "+esc(uiT("cnd.nomeEmail"))+'.</p>'+(CND.finErr?'<p class="cnd-err" role="alert">'+esc(CND.finErr)+'</p>':"")+
+    '<p class="cnd-no">'+esc(uiT("cnd.cosaVedeDiTe",{chi:chi}))+": "+esc(uiT("cnd.nomeEmail").toLowerCase())+'.</p>'+(CND.finErr?'<p class="cnd-err" role="alert">'+esc(CND.finErr)+'</p>':"")+
     '<div class="cnd-due"><button type="button" class="cnd-bt n" data-cnd="nonOraAvviso">'+esc(uiT("cnd.nonOra"))+'</button><button type="button" class="cnd-bt p" data-cnd="accettaFinestra" data-id="'+esc(v.id)+'"'+(CND.finBusy?" disabled":"")+'>'+esc(uiT("cnd.accetta"))+'</button></div></div></div>';
 }
 function cndAccettaFinestra(id){

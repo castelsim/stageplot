@@ -65491,6 +65491,51 @@ t("INVITO CON LINK · errori detti in chiaro, il nome dell'invito resta testo, e
   ok(/functions\/v1\/condiviso-link"/.test(appjs) && /link:condivisoLink/.test(appjs), "la porta condiviso-link");
   ok(!/localStorage\.setItem\([^)]*(cndLink|foglio|invito\/#)/i.test(appjs), "il link dell'invito non si salva nel browser");
 });
+t("TRE LIVELLI · spento il pannello è quello di prima; acceso: tre scelte, «Hai già lavorato con», «Pasti» semplice nel foglio dell'invito", () => {
+  const era = [A.CND.proposte, A.CND.pasti, A.CND.P, A.PRP];
+  const P = (o) => Object.assign({ link: true, id: "p", lista: [], parti: ["palco", "orari", "pasti"], foglio: { passo: "cosa" }, nomeInvito: "Anna", msg: "", email: "", livello: "guarda", persona: null, lavorato: [{ id: "r1", nome: "Anna Finta", email: "anna@esempio.test" }] }, o);
+  try {
+    A.PRP = null; A.CND.proposte = false; A.CND.pasti = false;
+    const spento = A.cndFoglioHtml(P()); ok(!/prp-liv|Che cosa può fare|Hai già lavorato/.test(spento), spento);
+    eq(A.cndFoglioHtml(P({ livello: "modifica", persona: { id: "r1", nome: "Anna Finta" } })), spento, "a spento la persona scelta e il livello non contano");
+    A.CND.proposte = true; A.CND.pasti = true;
+    const h = A.cndFoglioHtml(P());
+    eq([...h.matchAll(/data-cnd="prpLivello" data-dove="nuovo" data-v="(\w+)" aria-checked="(\w+)"/g)].map((m) => m[1] + ":" + m[2]), ["guarda:true", "propone:false", "modifica:false"]);
+    ok(/Solo guardare/.test(h) && /Propone, decido io/.test(h) && /orari e pasti; il resto si guarda/.test(h)); ok(/data-cnd="crea">/.test(h) && /id="cndChiE"/.test(h));
+    ok(/data-dove="invito" value="pasti"/.test(h) && !/cndPasti|data-v="segnati"/.test(h), "il «solo dove è segnato» non viaggia col link: la casella resta semplice");
+    ok(/Quando accetta ti chiediamo/.test(A.cndFoglioHtml(P({ livello: "modifica" }))) && !/Quando accetta/.test(h));
+    const d = A.cndFoglioHtml(P({ persona: { id: "r1", nome: "Anna Finta" }, livello: "modifica" }));
+    ok(/data-cnd="diretto">Invita</.test(d) && !/data-cnd="crea"|id="cndChiE"|Quando accetta/.test(d), "invito diretto: un tocco, senza messaggio"); ok(/Anna Finta/.test(d));
+    const X = '"><img src=x onerror=a()>', chi = A.cndFoglioHtml(P({ foglio: { passo: "chi" }, lavorato: [{ id: X, nome: X, email: X }] }));
+    ok(/Hai già lavorato con/.test(chi) && /data-cnd="altra">Un’altra persona</.test(chi) && /data-cnd="persona"/.test(chi)); ok(!/<img/.test(chi) && !/"a\(\)"/.test(chi), "resta testo");
+    const manda = A.cndFoglioHtml({ link: true, foglio: { passo: "manda", nome: "Anna", parti: ["orari"], messaggio: { it: "Ciao", en: "Hi" }, lingua: "it", link: "https://stageplot.it/invito/#x" } });
+    ok(/data-cnd="copiaMsg"/.test(manda) && /wa\.me/.test(manda)); ok(/data-cnd="lingua" data-v="en">English</.test(manda) && !/aria-pressed/.test(manda), "la lingua in piccolo");
+  } finally { [A.CND.proposte, A.CND.pasti, A.CND.P, A.PRP] = era; }
+});
+t("TRE LIVELLI · nell'elenco il livello di ciascuno; «È entrata …: può modificare?» con l'indirizzo vero, e conta sul pulsante", () => {
+  const era = [A.CND.proposte, A.CND.pasti, A.CND.P, A.PRP];
+  eq([{ livello: "guarda" }, { livello: "propone" }, { livello: "propone", auto: true }, { livello: "propone", chiede_modifica: true }, { livello: "guarda", auto: true }].map((c) => A.prpLivelloDi(c)), ["guarda", "propone", "modifica", "modifica", "guarda"]);
+  const x = (o) => Object.assign({ id: "a", stato: "attivo", link: true, etichetta: "Anna", email: "anna@esempio.test", parti: ["orari"], livello: "propone", auto: false, chiede_modifica: true }, o);
+  const P = (o) => Object.assign({ link: true, lista: [x()], parti: ["orari"], aperta: null, msg: "", foglio: null, persona: null, lavorato: [] }, o);
+  try {
+    A.PRP = null; A.CND.pasti = false; A.CND.proposte = false; const spento = A.cndPanHtml(P()); ok(!/prp-conf|prp-liv|Propone|Modifica, da/.test(spento), spento);
+    A.CND.proposte = true; const h = A.cndPanHtml(P());
+    ok(/Ora c’è anche anna@esempio\.test: può modificare\?/.test(h), h); ok(/data-cnd="prpSi" data-id="a"/.test(h) && /data-cnd="prpNo" data-id="a"/.test(h));
+    ok(!/prp-conf/.test(A.cndPanHtml(P({ lista: [x({ stato: "invitato" })] }))) && /Modifica, da confermare quando entra/.test(A.cndPanHtml(P({ lista: [x({ stato: "invitato" })] }))), "finché non entra non si conferma");
+    const su = A.cndPanHtml(P({ aperta: "a", lista: [x({ chiede_modifica: false, auto: true })] }));
+    ok(/data-dove="a" data-v="modifica" aria-checked="true"/.test(su), "lo stesso interruttore a tre voci per cambiare dopo");
+    A.PRP = { id: "p", lista: [], auto: [], conf: [{ condiviso: "a", email: "anna@esempio.test" }] }; ok(/1 da confermare/.test(A.prpQuante()), A.prpQuante());
+    const B = '<img src=x onerror="a()">'; ok(!/<img/.test(A.prpConfermeHtml([{ condiviso: B, email: B, nome: B }])), "resta testo"); eq(A.prpConfermeHtml([]), "");
+    A.CND.proposte = false; eq(A.prpLivelliHtml("modifica", "nuovo", ["orari"]), "");
+  } finally { [A.CND.proposte, A.CND.pasti, A.CND.P, A.PRP] = era; }
+});
+t("TRE LIVELLI · chi riceve: la finestra solo se chi invita ha le proposte, con che cosa vede e che cosa può fare; «Non ora» non rifiuta", () => {
+  const v = (o) => Object.assign({ id: "i1", titolo: "Serata di prova", data: "2027-05-10", luogo: "Teatro Prova", parti: ["palco", "orari"], livello: "guarda", titolare: { nome: "Marta Prova" } }, o);
+  for (const [o, atteso] of [[{}, /Solo guardare\./], [{ livello: "propone" }, /Proporre orari e pasti: decide Marta\./], [{ livello: "propone", puo: "modifica" }, /Modificare orari e pasti: entra subito\./]]) ok(atteso.test(A.cndFinestraHtml(v(o))), A.cndFinestraHtml(v(o)));
+  const h = A.cndFinestraHtml(v()); ok(/Marta Prova/.test(h) && /Serata di prova/.test(h) && /Teatro Prova/.test(h) && /Stage plot/i.test(h), "dati: " + h); ok(/data-cnd="nonOraAvviso">Non ora</.test(h) && /data-cnd="accettaFinestra" data-id="i1">Accetta l’invito</.test(h), "pulsanti: " + h); ok(!/rifiuta/i.test(h), "rifiuta: " + h);
+  const X = '"><img src=x onerror=a()>', cattivo = A.cndFinestraHtml(v({ id: X, titolo: X, luogo: X, titolare: { nome: X } })); ok(!/<img/.test(cattivo) && !/"a\(\)"/.test(cattivo), "resta testo");
+  ok(/v\.finestra\)\{/.test(appjs) && !/cnd_rispondi",\{p_id:v\.id, p_si:false/.test(appjs), "senza `finestra` resta l'avviso piccolo di prima");
+});
 t("I TUOI PROGETTI 31/12 · «I miei» e «Condivisi con me» hanno le stesse righe: stesso «Apri» alto quanto «Esci», ruolo come testo, «Senza data» discreto", () => {
   const h = A.cndElencoHtml({ inviti: [{ id: "i", titolo: "Invito", titolare: { nome: "Marta" } }], concerti: [{ id: "c", titolo: "Prova", data: "2027-01-16", luogo: "Teatro", titolare: { nome: "Ada" } }] });
   eq((h.match(/class="cloudRiga /g) || []).length, 2, "le righe di «I miei»"); eq((h.match(/class="cloudTitolo"/g) || []).length, 2); eq((h.match(/class="cloudApri"/g) || []).length, 2);
