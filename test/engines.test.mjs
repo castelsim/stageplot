@@ -65370,6 +65370,20 @@ const _esCtx = (extra) => Object.assign({ ev: { titolo: "Concerto di prova", luo
 const _esTesto = (c) => c.documento ? JSON.stringify([c.sc.info, c.sc.convocazioni, c.sc.logistica, c.sc.pasti, c.sc.scaletta, c.opz.ev])
   : JSON.stringify(Object.assign({}, c.M, { fuori: null, numeri: null, rileggere: null, diversi: null }));
 const _esCalc = (preset, scelte, sc, ctx) => A.esportaCalcola(preset, sc || _ES(), ctx || _esCtx(), scelte);
+t("Esporta: la casella di una sezione prende tutte le righe, private escluse; ripremuta le toglie (Simone 2/1/2027)", () => {
+  const sc = Object.assign(_ES(), { pasti: "", convocazioni: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 13/01 sera | Prova con l'orchestra | Diego | Teatro | da chiarire |\n| 14/01 da chiarire | Orari prove e concerto | tutti | Teatro | |\n| 14/01 10:00 | Chiamare Ugo 347 000 1122 | Ugo | Teatro | |" });
+  const parte = (c, id) => c.parti.find((p) => p.id === id);
+  let scelte = { parti: {}, righe: {} }, c = _esCalc("teatro", scelte, sc), p = parte(c, "orari");
+  ok(p.on && p.righe.length === 3, "premessa: sezione di serie, tre righe"); ok(p.righe.every((r) => !r.on), "premessa: nessuna nasce spuntata");
+  eq(A.esportaStatoParte(p), "vuota", "nessuna riga: la casella non mente");
+  scelte = A.esportaPremiParte(p, scelte); c = _esCalc("teatro", scelte, sc); p = parte(c, "orari");
+  eq(p.righe.map((r) => r.on), [true, true, false], "tutte, tranne quella col telefono"); eq(A.esportaStatoParte(p), "piena");
+  ok(!_esTesto(c).includes("347"), "il telefono non esce da solo");
+  const una = _esCalc("teatro", { parti: scelte.parti, righe: { ...scelte.righe, [p.righe[0].key]: false } }, sc);
+  eq(A.esportaStatoParte(parte(una, "orari")), "mista", "tolta una riga"); eq(parte(una, "orari").righe.map((r) => r.on), [false, true, false]);
+  scelte = A.esportaPremiParte(p, scelte); p = parte(_esCalc("teatro", scelte, sc), "orari");
+  ok(p.righe.every((r) => !r.on), "ripremuta: fuori tutte"); eq(A.esportaStatoParte(p), "vuota");
+});
 /* le sezioni che la cartellina e il foglio fonico non stampano mai restano nella copia: si guardano solo quelle che stampano */
 t("ESPORTA · di serie nessun preset porta fuori un dato delicato (la cartellina tiene solo i numeri dei contatti e i «da chiarire»)", () => {
   for (const p of ["teatro", "service", "musicisti"]) {
@@ -65481,7 +65495,7 @@ t("ESPORTA · di serie i due blocchi di PDF non ci sono; con la vecchia tornano 
 });
 
 t("ESPORTA · senza rete la finestra dice che nel foglio c'è solo il palco; a scheda letta non lo dice", () => {
-  const veroSC = A.SC, doc = A.document, ov = { hidden: true, innerHTML: "", contains: () => false, querySelector: () => null, addEventListener: () => {} };
+  const veroSC = A.SC, doc = A.document, ov = { hidden: true, innerHTML: "", contains: () => false, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} };
   A.document = new Proxy(doc, { get: (x, k) => k === "getElementById" ? (id) => id === "espOv" ? ov : doc.getElementById(id) : doc[k] });
   const detto = () => ov.innerHTML.includes("La scheda non si è caricata");
   try {

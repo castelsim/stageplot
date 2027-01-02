@@ -82,7 +82,7 @@
      due release nello stesso giorno restano distinguibili in telemetria e supporto. In locale/dev
      resta il placeholder. La sentinella del VALORE è distinta dall'identificatore window.__BUILD_ID__
      così il sed della CI non tocca il nome della variabile. -->
-<script>window.__APP_VERSION__="2027.01.01";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
+<script>window.__APP_VERSION__="2027.01.02";window.__BUILD_ID__="__BUILD_SHA_PLACEHOLDER__";try{console.info("StagePlot "+window.__APP_VERSION__+" · build "+(window.__BUILD_ID__.indexOf("PLACEHOLDER")>=0?"dev":window.__BUILD_ID__));}catch(e){}</script>
 <script>/* Handler globale errori (audit R1): un'eccezione non gestita non deve lasciare l'UI muta.
   Log in console + un avviso discreto (throttled), rassicurando che il lavoro non è andato perso.
   Ignora il rumore: "Script error." cross-origin ed errori di caricamento risorse (img/script/link). */
@@ -6464,6 +6464,7 @@ body.dark #espOv .esp-segno{color:#fbbf24}
 #espOv .esp-poi{font:12px var(--font-ui);color:var(--text-2);min-width:0}
 #espOv .esp-poi.ko{color:var(--danger,#b91c1c)}
 #espOv .esp-scarica{flex:0 0 auto;border:0;border-radius:var(--r-md);background:var(--text);color:var(--surface);font:700 13px var(--font-ui);padding:9px 16px;min-height:34px;cursor:pointer}
+#espOv .esp-solo{flex:0 0 auto;margin-left:auto;border:0;background:none;color:var(--text-2);font:600 13px var(--font-ui);text-decoration:underline;padding:9px 4px;min-height:44px;cursor:pointer}
 #espOv .esp-scarica:disabled{opacity:.55;cursor:default}
 /* l'anteprima è un foglio di carta: resta chiara anche col tema scuro */
 #espOv .esp-foglio{background:var(--lt-bianco);color:var(--lt-inchiostro-pieno);box-shadow:0 2px 10px rgba(0,0,0,.15);padding:18px 16px;font:10px/1.45 var(--font-ui);min-height:420px;overflow-wrap:anywhere}
@@ -6483,6 +6484,7 @@ body.dark #espOv .esp-segno{color:#fbbf24}
   #espOv .esp-ante{display:none}
   #espOv .esp-testa,#espOv .esp-piede{padding-left:14px;padding-right:14px}
   #espOv .esp-r{padding:6px 0}
+  #espOv .esp-scarica{min-height:44px}
   #espOv .esp-in{font-size:16px}
 }
 /* «Da un altro concerto» (29/12/2026): scaletta e mixerini, stessa lista */
