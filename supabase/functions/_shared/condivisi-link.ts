@@ -143,9 +143,12 @@ export async function gestisciLink(req: Request, deps: LinkDeps): Promise<Respon
       const parti = q.parti;
       if (typeof q.concerto !== "string" || !UUID.test(q.concerto) || !Array.isArray(parti) || !parti.length || parti.length > PARTI.length ||
         !parti.every((p) => typeof p === "string" && PARTI.includes(p)) || !parti.some((p) => PRINCIPALI.includes(p))) return no("dati_non_validi");
+      /* che cosa potrà fare (0172): «modifica» da un link resta «propone» finché il titolare non conferma. Senza, la chiamata di prima */
+      const livello = q.livello ?? "guarda";
+      if (livello !== "guarda" && livello !== "propone" && livello !== "modifica") return no("dati_non_validi");
       const id = (deps.nuovoId ?? (() => crypto.randomUUID()))();
       const codice = await codiceInvito(deps.chiave, id);
-      const d = await chiama("cnd_link_crea", { p_uid: uid, p_progetto: q.concerto, p_id: id, p_parti: parti, p_nome: etichetta(q.nome), p_impronta: await improntaCodice(codice) });
+      const d = await chiama("cnd_link_crea", { p_uid: uid, p_progetto: q.concerto, p_id: id, p_parti: parti, p_nome: etichetta(q.nome), p_impronta: await improntaCodice(codice), ...(livello === "guarda" ? {} : { p_livello: livello }) });
       if (!d) return riprova();
       return d.ok ? link(id, codice, d) : errore(d);
     }
@@ -159,7 +162,7 @@ export async function gestisciLink(req: Request, deps: LinkDeps): Promise<Respon
     if (!d.ok) return no(String(d.errore));
     if (azione === "accetta") return json({ ok: true, progetto: d.progetto });
     const stato = String(d.stato);
-    return json({ ok: true, stato, ...(stato === "aperto" ? { parti: d.parti } : {}), ...(uid && (stato === "dentro" || stato === "tuo") ? { progetto: d.progetto } : {}) });
+    return json({ ok: true, stato, ...(stato === "aperto" ? { parti: d.parti, ...(d.livello === "propone" ? { livello: "propone" } : {}) } : {}), ...(uid && (stato === "dentro" || stato === "tuo") ? { progetto: d.progetto } : {}) });
   } catch (e) {
     dire("condiviso-link: " + (e instanceof Error ? e.name : "errore"));   // mai il messaggio: può contenere il codice
     return riprova();

@@ -1,14 +1,15 @@
 // supabase/functions/_shared/proposte-porta.ts
 //
 // La porta di `proposte` (31/12/2026), senza rete né database propri, così si prova.
-//   collaboratore  {azione: "manda", concerto, messaggio?, voci} · {azione: "mie", concerto} · {azione: "ritira", proposta}
-//   proprietario   {azione: "elenco", concerto} · {azione: "accetta", proposta, confermo?} · {azione: "rifiuta"|"annulla", proposta}
-//                  {azione: "altra_ora", proposta, ora} · {azione: "interruttore", condiviso, acceso}
+//   collaboratore  {azione: "manda", concerto, messaggio?, voci} · {azione: "mie", concerto, righe?} · {azione: "ritira", proposta}
+//   proprietario   {azione: "elenco", concerto} · {azione: "accetta", proposta, confermo?} · {azione: "rifiuta"|"annulla"|"vista", proposta}
+//                  {azione: "altra_ora", proposta, ora, confermo?} · {azione: "interruttore", condiviso, acceso}
 // Il collaboratore passa da funzioni per la chiave di servizio, che controllano appartenenza, ruolo e interruttore; il proprietario da funzioni e da
 // `spazio_modifica` col PROPRIO token. Mai 404: per le app vuol dire «togli la copia».
 import { leggiCorpoLimitato } from "./corpo-limitato.ts";
 import { conCodici, operazioniContrarie, type Piano, type Scheda } from "./app-scrittura.ts";
-import { decidiAccetta, leggiInvio, type Proposta, traduci, vistaCollaboratore, vistaTitolare, type Voce } from "./proposte.ts";
+import { CORS_CONDIVISO } from "./condivisi-porta.ts";
+import { decidiAccetta, leggiInvio, type Proposta, righeProponibili, traduci, vistaCollaboratore, vistaTitolare, type Voce } from "./proposte.ts";
 import { rifiutaTokenOAuth } from "./rifiuta-token-oauth.ts";
 
 type Rec = Record<string, unknown>;
@@ -30,7 +31,7 @@ const SCADUTO = ["PGRST301", "PGRST302", "PGRST303", "PT401", "PT403"];
 /* un codice del database o di PostgREST: ha risposto e la scrittura non è passata. Senza codice (rete, tempo scaduto) non si sa */
 const RISPOSTO = /^([0-9A-Z]{5}|PGRST\d{3})$/;
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store, max-age=0", "X-Content-Type-Options": "nosniff" } });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS_CONDIVISO, "Content-Type": "application/json", "Cache-Control": "private, no-store, max-age=0", "X-Content-Type-Options": "nosniff" } });
 const errore = (error: string, status: number) => json({ error }, status);
 const eRec = (x: unknown): x is Rec => typeof x === "object" && x !== null && !Array.isArray(x);
 const lista = (x: unknown): Rec[] => (Array.isArray(x) ? x : []).filter(eRec);
@@ -70,10 +71,11 @@ export async function gestisciProposte(req: Request, deps: ProposteDeps): Promis
     log("proposte, " + dove + ": " + (e ? e.code || "senza codice" : "risposta inattesa"));
     return errore("riprova", 503);
   };
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS_CONDIVISO });
   if (req.method !== "POST") return errore("metodo_non_ammesso", 405);
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\b\s*/i, "").trim();
   if (!jwt) return errore("non_autenticato", 401);   // esplicito: il guard qui sotto lascia passare chi non ha token
-  const oauth = rifiutaTokenOAuth(jwt);
+  const oauth = rifiutaTokenOAuth(jwt, CORS_CONDIVISO);
   if (oauth) return oauth;
   let scrivendo = false;   // da qui in poi un guasto non vuol più dire «non salvato»
   try {
@@ -161,30 +163,54 @@ export async function gestisciProposte(req: Request, deps: ProposteDeps): Promis
       }
       return json({ ok: true, voci });
     }
-    if (q.azione === "mie") return json({ ok: true, proposte: (await dati(servizio, "prp_mie", { p_uid: uid, p_progetto: codice("concerto") })).proposte });
+    if (q.azione === "mie") {
+      const concerto = codice("concerto"), args = { p_uid: uid, p_progetto: concerto };
+      if (q.righe !== true) return json({ ok: true, proposte: (await dati(servizio, "prp_mie", args)).proposte });
+      const [m, c] = await Promise.all([dati(servizio, "prp_mie", args), dati(servizio, "prp_contesto", args)]);
+      return json({ ok: true, proposte: m.proposte, righe: righeProponibili(concerto, c.dati as Rec), ...(m.subito === true ? { subito: true } : {}) });
+    }
     if (q.azione === "ritira") { await dati(servizio, "prp_ritira", { p_uid: uid, p_id: codice("proposta") }); return json({ ok: true }); }
 
     // ───────── il proprietario
-    if (q.azione === "elenco") { const r = await dati(mio, "prp_elenco", { p_progetto: codice("concerto") }); return json({ ok: true, proposte: r.proposte, auto: r.auto }); }
-    if (q.azione === "rifiuta") { await dati(mio, "prp_segna", { p_id: codice("proposta"), p_stato: "rifiutata" }); return json({ ok: true }); }
-    if (q.azione === "altra_ora") {
-      if (typeof q.ora !== "string" || !ORA.test(q.ora)) return errore("richiesta", 400);
-      await dati(mio, "prp_segna", { p_id: codice("proposta"), p_stato: "altra_ora", p_altra_ora: q.ora });
-      return json({ ok: true });
+    /** orari e testo della stessa versione: se non tornano, in mezzo ha scritto qualcuno. Si rilegge una volta */
+    const schedaMia = async (concerto: unknown): Promise<Scheda | null> => {
+      for (let giro = 0; giro < 2; giro++) {
+        const [t, v] = await Promise.all([dati(mio, "scheda_leggi", { p_id: concerto }), dati(mio, "spazio_leggi", { p_id: concerto, p_spazio: "orari" })]);
+        const s = scheda(sezioniDi(t.sezioni), v);
+        if (s) return s;
+      }
+      return null;
+    };
+    if (q.azione === "elenco") {
+      const concerto = codice("concerto"), r = await dati(mio, "prp_elenco", { p_progetto: concerto }), tutte = lista(r.proposte);
+      /* che cosa direbbe «Accetta» adesso: lo si sa prima del tocco. Se la scheda non si legge l'elenco esce lo stesso, e lo dirà «Accetta» */
+      let s: Scheda | null = null;
+      if (tutte.some((p) => eRec(p.interno))) try { s = await schedaMia(concerto); } catch (e) { if (!(e instanceof Fine)) throw e; }
+      const proposte = tutte.map(({ interno, ...p }) => {
+        if (!eRec(interno)) return p;
+        const d = s && decidiAccetta({ ...interno, concerto, campi: p.campi, voluto: p.voluto } as unknown as Proposta, s), riga = interno.riga_titolare ?? undefined;
+        return d?.tipo === "risposta" ? { ...p, riga, ostacolo: d.corpo.error, adesso: d.corpo.adesso } : { ...p, riga };
+      });
+      return json({ ok: true, proposte, auto: r.auto, ...(lista(r.da_confermare).length ? { da_confermare: r.da_confermare } : {}) });
     }
+    if (q.azione === "vista") { await dati(mio, "prp_vista", { p_id: codice("proposta") }); return json({ ok: true }); }
+    if (q.azione === "rifiuta") { await dati(mio, "prp_segna", { p_id: codice("proposta"), p_stato: "rifiutata" }); return json({ ok: true }); }
     if (q.azione === "annulla") { scrivendo = true; await dati(mio, "prp_annulla", { p_id: codice("proposta") }); return json({ ok: true }); }
     if (q.azione === "interruttore") {
       if (typeof q.acceso !== "boolean") return errore("richiesta", 400);
       await dati(mio, "prp_interruttore", { p_condiviso: codice("condiviso"), p_acceso: q.acceso });
       return json({ ok: true });
     }
-    if (q.azione !== "accetta" || q.confermo !== undefined && !eRec(q.confermo)) return errore("richiesta", 400);
+    /* «Metti un'altra ora»: la stessa strada di «Accetta», con l'ora del proprietario al posto di quella chiesta. Prima si scrive, poi si risponde */
+    const altraOra = q.azione === "altra_ora" ? q.ora : null;
+    if (altraOra !== null && (typeof altraOra !== "string" || !ORA.test(altraOra))) return errore("richiesta", 400);
+    if (q.azione !== "accetta" && altraOra === null || q.confermo !== undefined && !eRec(q.confermo)) return errore("richiesta", 400);
     const id = codice("proposta");
     const presa = await mio("prp_prendi", { p_id: id });
     if (presa.error || !eRec(presa.data)) return riprova("prp_prendi", presa.error);
     const p = presa.data;
     if (p.ok !== true) {
-      if (p.errore === "gia_decisa" && p.stato === "accettata") return json({ ok: true, esito: "gia_cosi" });
+      if (p.errore === "gia_decisa" && p.stato === "accettata" && altraOra === null) return json({ ok: true, esito: "gia_cosi" });
       const s = STATI[String(p.errore)];
       return s ? errore(...s) : riprova("prp_prendi");
     }
@@ -192,18 +218,15 @@ export async function gestisciProposte(req: Request, deps: ProposteDeps): Promis
     const rilascia = async () => { await mio("prp_segna", { p_id: id, p_stato: "in_attesa" }).catch(() => null); };
     /* dopo che il testo è scritto la risposta è «salvato», qualunque cosa succeda al segno: ripremendo «Accetta» risponde «era già così» e chiude */
     const accettata = async () => {
-      const r = await mio("prp_segna", { p_id: id, p_stato: "accettata" }).catch(() => null);
+      const segna = () => mio("prp_segna", altraOra !== null ? { p_id: id, p_stato: "altra_ora", p_altra_ora: altraOra } : { p_id: id, p_stato: "accettata" }).catch(() => null);
+      let r = await segna();
+      if (r && eRec(r.data) && r.data.errore === "in_corso") { await rilascia(); r = await segna(); }   // prima della 0171 «altra ora» non si segna finché è presa
       if (!r || r.error || !eRec(r.data) || r.data.ok !== true) log("proposte, scritta ma non segnata: " + (r?.error?.code ?? "risposta inattesa"));
     };
     try {
-      /* orari e testo della stessa versione: se non tornano, in mezzo ha scritto qualcuno. Si rilegge una volta */
-      let s: Scheda | null = null;
-      for (let giro = 0; giro < 2 && !s; giro++) {
-        const [t, v] = await Promise.all([dati(mio, "scheda_leggi", { p_id: p.concerto }), dati(mio, "spazio_leggi", { p_id: p.concerto, p_spazio: "orari" })]);
-        s = scheda(sezioniDi(t.sezioni), v);
-      }
+      const s = await schedaMia(p.concerto);
       if (!s) { await rilascia(); return errore("cambiato", 409); }
-      const d = decidiAccetta(p as unknown as Proposta, s, q.confermo as Rec | undefined);
+      const d = decidiAccetta((altraOra === null ? p : { ...p, campi: ["ora"], voluto: { ora: altraOra } }) as unknown as Proposta, s, q.confermo as Rec | undefined);
       if (d.tipo === "gia") { await accettata(); return json({ ok: true, esito: "gia_cosi" }); }
       if (d.tipo === "risposta") { await rilascia(); return json(d.corpo, d.stato); }
       const versione = s.versione;

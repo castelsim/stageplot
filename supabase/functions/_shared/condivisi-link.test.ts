@@ -253,3 +253,25 @@ Deno.test("il messaggio: il testo approvato, il link, le parti scelte, mai il ti
   assertEquals(parte(["scaletta", "logistica"]), ["scaletta e logistica, sempre aggiornate", "the set list and logistics"]);
   assertEquals(parte(["pasti", "orari"]), ["orari e pasti, sempre aggiornati", "the schedule and meals"]);
 });
+
+Deno.test("crea con un livello (0172): «guarda» è la chiamata di prima; gli altri vanno alla funzione col livello; un livello inventato non tocca il database", async () => {
+  for (const livello of [undefined, "guarda", "propone", "modifica"]) {
+    const f = finto({ dati: { cnd_link_crea: CREATO } }), [, j] = await vai(f, { ...CREA, livello });
+    assertEquals(j.ok, true, String(livello));
+    assertEquals(rpc(f)[0].args.p_livello, livello === "propone" || livello === "modifica" ? livello : undefined, String(livello));
+    assertEquals("p_livello" in rpc(f)[0].args, livello === "propone" || livello === "modifica", String(livello));
+  }
+  for (const livello of ["padrone", "", 7, {}]) {
+    const f = finto({ dati: { cnd_link_crea: CREATO } }), [, j] = await vai(f, { ...CREA, livello });
+    assertEquals(j, { ok: false, errore: "dati_non_validi" }, JSON.stringify(livello));
+    assertEquals(rpc(f), []);
+  }
+});
+
+Deno.test("guarda (0172): «propone» si dice a chi apre il link; qualunque altro valore no", async () => {
+  for (const [dato, atteso] of [["propone", "propone"], ["modifica", undefined], [undefined, undefined]] as const) {
+    const f = finto({ dati: { cnd_link_guarda: { ok: true, stato: "aperto", parti: ["orari"], ...(dato ? { livello: dato } : {}) } } });
+    const [, j] = await vai(f, { azione: "guarda", codice: await codiceInvito(CHIAVE, INV) }, null);
+    assertEquals(j.livello, atteso, String(dato));
+  }
+});

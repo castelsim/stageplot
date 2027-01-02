@@ -43,7 +43,9 @@ P < tests.sql
 [ -n "${SOLO_SQL:-}${SENZA_BASE:-}" ] || deno test --no-lock --allow-read="$(cd ../../.. && pwd)" --allow-run=docker --allow-env=N ${AL_PRIMO_ROSSO:+--fail-fast} prova.ts
 if [ -n "${PIU:-}" ]; then
   P < "$PIU/tests.sql"
-  [ -n "${SOLO_SQL:-}" ] || deno test --no-lock --allow-read="$(cd ../../.. && pwd)" --allow-run=docker --allow-env=N ${AL_PRIMO_ROSSO:+--fail-fast} "$PIU/prova.ts"
+  [ -n "${SOLO_SQL:-}" ] || [ ! -f "$PIU/prova.ts" ] || deno test --no-lock --allow-read="$(cd ../../.. && pwd)" --allow-run=docker --allow-env=N ${AL_PRIMO_ROSSO:+--fail-fast} "$PIU/prova.ts"
+  # il ritorno che chiede di rilanciare prima le migrazioni di sotto: dopo, tutto dev'essere com'era
+  if [ -n "${RILANCIA:-}" ]; then for x in $RILANCIA; do P < "$M/$x.sql"; done; P < "$PIU/rilancio.sql"; fi
   for x in $DOPO; do sed -n 's/^--   RITORNO: \(.*;\)$/\1/p' "$M/$x.sql" | P; done
   if [ -f "$PIU/dopo.sql" ]; then P < "$PIU/dopo.sql"; fi
 fi

@@ -84,7 +84,9 @@ export async function gestisciCondiviso(req: Request, deps: PortaDeps): Promise<
     /* «Prova come» prima dell'invito (1b): le parti scelte, senza nessun invito. Se è il titolare lo decide il database; mai insieme a un segno. Con l'invito (parti nuove a chi c'è già) la versione è la sua. */
     if (q.prova !== undefined && q.prova !== null) {
       if (segno || !Array.isArray(q.prova) || !q.prova.length || q.prova.length > PARTI.length || !q.prova.every((x) => typeof x === "string" && PARTI.includes(x))) return nonTrovato();
-      return completa(await deps.rpc("cnd_anteprima", { p_uid: uid, p_progetto: q.progetto, p_parti: q.prova, p_come: come }), come, true);
+      /* la posizione di «Pasti» che si sta provando (0170): si passa solo se c'è, così senza resta la chiamata di prima */
+      if (q.solo !== undefined && typeof q.solo !== "boolean") return nonTrovato();
+      return completa(await deps.rpc("cnd_anteprima", { p_uid: uid, p_progetto: q.progetto, p_parti: q.prova, p_come: come, ...(q.solo === undefined ? {} : { p_solo: q.solo }) }), come, true);
     }
     const args = { p_uid: uid, p_progetto: q.progetto, p_come: come };
 

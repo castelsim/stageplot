@@ -430,7 +430,7 @@ function giornataFoglio(ed, salva, scarta, piuGiorni){
   return '<div class="pg-velo" data-sc="pg-velo"></div><div class="pp-ed pg-foglio'+(ed.voce?" pg-righe":"")+'" role="group" tabindex="-1"><div class="pg-testa">'+testa+
     '<button type="button" class="pg-x" data-sc="pp-annulla" aria-label="'+schedaEsc(uiT("scheda.chiudi"))+'">×</button></div>'+corpo+
     '<button type="button" class="pg-int" role="switch" aria-checked="'+dc+'" data-sc="pp-stato" data-v="'+(dc?"chiaro":"da_chiarire")+'"><span>'+schedaEsc(uiT("scheda.giornata.daChiarire"))+'</span><i aria-hidden="true"></i></button>'+
-    orariPastoHtml(ed, salva)+
+    orariPastoHtml(ed, salva)+pastoChiHtml(SC, ed, salva)+
     '<div class="pg-era"><span>'+schedaEsc(uiT("scheda.giornata.comeScritto"))+'</span><q>'+schedaEsc(String(ed.riga).split("|").map(function(x){ return x.trim(); }).filter(Boolean).join(" · "))+'</q>'+orariEraHtml(ed, salva)+'</div>'+
     '<div class="pp-msg" role="alert">'+schedaEsc(ed.msg||"")+'</div>'+
     (scarta ? '<div class="sc-av sc-chiedi" role="alert"><span>'+schedaEsc(uiT("scheda.scartare"))+'</span> <button type="button" class="sc-b sc-pri" data-sc="scarta-si">'+schedaEsc(uiT("scheda.scarta"))+'</button><button type="button" class="sc-b sc-ghost" data-sc="scarta-no">'+schedaEsc(uiT("scheda.continua"))+'</button></div>' : "")+
