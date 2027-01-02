@@ -1,0 +1,28 @@
+/* La pagina dell'invito: veste Tavola, come le pagine della condivisione (src/condividi.css). */
+@font-face{font-family:Barlow;src:url(/vendor/barlow/sito/Barlow-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/sito/Barlow-SemiBold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+0-FF,U+131,U+152-153,U+2010-2030,U+2039-203A,U+20AC,U+2116,U+2122,U+2212,U+2248,U+2264-2265}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/Barlow-Regular.woff2) format("woff2");font-weight:100 500;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+@font-face{font-family:Barlow;src:url(/vendor/barlow/Barlow-SemiBold.woff2) format("woff2");font-weight:600 900;font-display:swap;unicode-range:U+100-130,U+132-151,U+154-24F,U+1E00-1EFF}
+:root{--c1:#17233d;--c2:#52607a;--c3:#dde3ea;--c4:#93a0b5;--cb:#1d56cf;--cs:#fff;--cp:#17233d;--cpt:#fff;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--c1:#e8edf5;--c2:#a9b5c9;--c3:#2b3648;--c4:#5c6b84;--cb:#8fb1ff;--cs:#111a2b;--cp:#e8edf5;--cpt:#111a2b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cs);color:var(--c1);font:16px/20px Barlow,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:430px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 12vh) 26px calc(32px + env(safe-area-inset-bottom,0px))}
+h1,p{margin:0}
+.logo{display:block;width:145px;height:30px;margin-bottom:16px;background:url(/marchio/logo.svg) left center/contain no-repeat}
+@media (prefers-color-scheme:dark){.logo{background-image:url(/marchio/logo_su_scuro.svg)}}
+h1{font-size:27px;line-height:32px;font-weight:700;overflow-wrap:anywhere}
+.lead{margin-top:12px;font-size:17px;line-height:23px}
+.chi{margin-top:24px;color:var(--c2);font-size:15px}
+.chi b{display:block;color:var(--c1);font-size:17px;line-height:22px;overflow-wrap:anywhere}
+.bt{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin-top:24px;padding:8px 14px;border-radius:3px;border:1px solid var(--cp);background:var(--cp);color:var(--cpt);font:600 15px/18px Barlow,system-ui,sans-serif;text-decoration:none;text-align:center;cursor:pointer}
+.chi+.bt{margin-top:14px}
+.bt.n{border-color:var(--c4);background:none;color:var(--c1);margin-top:10px}
+.bt:disabled{opacity:.45;cursor:default}
+.lnk{display:inline-block;margin-top:12px;padding:10px 0;border:0;background:none;color:var(--cb);font:600 15px/18px Barlow,system-ui,sans-serif;cursor:pointer;text-align:left}
+.lnk:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--cb);outline-offset:2px}
+.nota{margin-top:14px;font-size:14px;line-height:19px;color:var(--c2)}
+.aiuto{margin-top:20px;padding-top:14px;border-top:1px solid var(--c3)}
+.aiuto .nota{margin-top:0}
+.aiuto input{width:100%;margin-top:10px;padding:9px 10px;border:1px solid var(--c4);border-radius:3px;background:none;color:var(--c1);font:16px/20px Barlow,system-ui,sans-serif}

@@ -164,6 +164,8 @@ self.addEventListener("fetch", function (e) {
   if (url.pathname === "/programma" || url.pathname.indexOf("/programma/") === 0) return;
   /* L'inventario (/i/* pagina dietro il QR, /inventario/* area): stato e conteggi cambiano, sempre dalla rete. */
   if (url.pathname === "/i" || url.pathname.indexOf("/i/") === 0 || url.pathname === "/inventario" || url.pathname.indexOf("/inventario/") === 0) return;
+  /* L'invito con un link (/invito/*): pagina d'accesso, sempre dalla rete. */
+  if (url.pathname === "/invito" || url.pathname.indexOf("/invito/") === 0) return;
   /* La cancellazione dell'account (/account/*): dati della persona e testi che devono essere quelli di oggi. Rete pura. */
   if (url.pathname === "/account" || url.pathname.indexOf("/account/") === 0) return;
   /* Il workshop (/workshop/*): bacheca delle domande e regia, sempre dalla rete (le domande cambiano ogni secondo). */
