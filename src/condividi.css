@@ -125,6 +125,32 @@ body.dark .cnd-ck input:checked{--ck:url("data:image/svg+xml,%3Csvg xmlns='http:
 .cnd-v.su .cnd-r{border-bottom:0;padding-bottom:0}
 .cnd-sotto{padding:0 0 12px;border-bottom:1px solid var(--c3)}
 .cnd-az{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+/* «Collaboratori» (02/01/2027): righe toccabili e i due fogli dell'invito, dal basso, dentro il pannello */
+.cnd-pr{display:flex;gap:12px;align-items:center;padding:9px 0 10px;border-bottom:1px solid var(--c3)}
+.cnd-pd{flex:1;min-width:0;border:0;background:none;padding:0;text-align:left;color:var(--c1);font:400 14px/18px Barlow,var(--font-ui);cursor:pointer;overflow-wrap:anywhere}
+.cnd-pd b{display:block;font-weight:600;font-size:17px;line-height:22px}
+.cnd-pd span{display:block;color:var(--c2)}
+.cnd-pd em{font-style:normal;color:var(--ca)}
+.cnd-pa{flex:none;max-width:45%;display:flex;flex-direction:column;align-items:flex-end}
+.cnd-pa .cnd-lnk{padding:8px 0;text-align:right}
+.cnd-msg:empty{display:none}
+.cnd .cnd-largo{width:100%;margin-top:12px}
+.cnd-ombra{position:absolute;top:0;right:0;bottom:0;left:0;z-index:2;background:rgba(23,35,61,.45)}
+.cnd-fg{position:absolute;right:0;bottom:0;left:0;z-index:3;max-height:calc(100% - 44px);display:flex;flex-direction:column;background:var(--cs);border-top:1px solid var(--c1);border-radius:12px 12px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
+.cnd-fg::before{content:"";flex:none;align-self:center;width:44px;height:5px;margin-top:8px;border-radius:3px;background:var(--c4)}
+.cnd-fgt{flex:none;display:flex;align-items:flex-start;gap:12px;padding:10px 18px 2px}
+.cnd-fgt h2{font-size:20px;line-height:24px;font-weight:700}
+.cnd-fgt p{font-size:14px;line-height:18px;color:var(--c2);overflow-wrap:anywhere}
+.cnd-fgc{min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 18px 18px}
+.cnd-fg .cnd-ck{grid-template-columns:1fr}
+.cnd-fg .cnd-ck label{min-height:38px;border-bottom:1px solid var(--c3)}
+.cnd-fg .cnd-lnk{display:block;padding:8px 0 0}
+.cnd-et{display:block;padding:12px 0 6px;font-weight:600;font-size:15px}
+.cnd-fg .cnd-f{display:block;width:100%;flex:none}
+.cnd-fg .cnd-err{padding:10px 0 0}
+.cnd-fgc textarea{display:block;width:100%;margin-top:8px;padding:10px 12px;border:1px solid var(--c3);border-radius:3px;background:var(--cs);background:color-mix(in srgb,var(--cb) 6%,var(--cs));border-color:color-mix(in srgb,var(--cb) 30%,var(--c3));color:var(--c1);font:400 15px/20px Barlow,var(--font-ui);resize:none}
+.cnd-fgc .cnd-due{margin-top:10px}
+.cnd-due .cnd-bt[aria-pressed=true]{background:var(--cp);border-color:var(--cp);color:var(--cpt)}
 .cnd-ex p{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14px;line-height:18px;color:var(--c2)}
 .cnd-ex span{min-width:0;overflow-wrap:anywhere}
 .cnd-ex .cnd-lnk{flex:none}
