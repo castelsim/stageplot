@@ -75,9 +75,9 @@ test("la funzione mcp NON usa il guard (altrimenti il connettore non funziona)",
   for (const f of sorgenti("mcp")) assert.equal(GUARD.test(f.s) || /rifiuta-token-oauth/.test(f.s), false, `${f.p} importa il guard`);
 });
 
-test("il censimento coincide con le funzioni protette dell'O1b (11) e della condivisione (2), delle app (2), delle proposte (1) e le non toccate (8)", () => {
+test("il censimento coincide con le funzioni protette dell'O1b (11) e della condivisione (3), delle app (2), delle proposte (1) e le non toccate (8)", () => {
   const protette = nomi.filter((n) => !(n in NON_TOCCATE));
-  assert.deepEqual(protette.sort(), ["app-leggi", "app-scrivi", "bgl-account", "bgl-avvisa", "bgl-prenota", "condiviso-invita", "condiviso-leggi", "create-consultation", "get-shared-project", "my-feedback-replies",
+  assert.deepEqual(protette.sort(), ["app-leggi", "app-scrivi", "bgl-account", "bgl-avvisa", "bgl-prenota", "condiviso-invita", "condiviso-leggi", "condiviso-link", "create-consultation", "get-shared-project", "my-feedback-replies",
     "orc-invite-notify", "orc-quote-notify", "orc-request-notify", "proposte", "save-shared-project", "submit-feedback"]);
   assert.equal(Object.keys(NON_TOCCATE).length, 8);
 });
@@ -90,7 +90,7 @@ const CON_GUARD_NEL_FILE = ["create-consultation", "get-shared-project", "my-fee
 const FORMA_GUARD = /const\s+(\w+)\s*=\s*rifiutaTokenOAuth\(\s*(\w+)\s*,\s*corsHeaders\s*\)\s*;\s*if\s*\(\s*\1\s*\)\s*return\s+\1\s*;/;
 
 test("il guard ha la forma completa (risultato restituito) e lo stesso token arriva a getUser", () => {
-  const protette = nomi.filter((n) => !(n in NON_TOCCATE) && !n.startsWith("bgl-") && n !== "condiviso-leggi" && n !== "condiviso-invita" && n !== "app-leggi" && n !== "app-scrivi" && n !== "proposte");   // la condivisione e le app hanno la porta in _shared: prove sotto
+  const protette = nomi.filter((n) => !(n in NON_TOCCATE) && !n.startsWith("bgl-") && n !== "condiviso-leggi" && n !== "condiviso-invita" && n !== "condiviso-link" && n !== "app-leggi" && n !== "app-scrivi" && n !== "proposte");   // la condivisione e le app hanno la porta in _shared: prove sotto
   assert.deepEqual([...protette].sort(), CON_GUARD_NEL_FILE, "l'elenco delle funzioni con guard nel file è cambiato: aggiornalo qui");
   for (const n of CON_GUARD_NEL_FILE) {
     const s = senzaCommenti(leggi(`${n}/index.ts`));
@@ -113,6 +113,19 @@ test("condiviso-leggi: senza token 401, poi il guard, poi lo stesso token arriva
   assert.equal((porta.match(/deps\.utente\(/g) ?? []).length, 1);
   assert.match(porta, /deps\.utente\(jwt\)/);
   assert.match(indice, /utente: async \(jwt\) => \{\s*const \{ data, error \} = await supabase\.auth\.getUser\(jwt\);/);
+});
+
+test("condiviso-link: il guard, poi lo stesso token arriva a getUser; senza utente passa solo «guarda»", () => {
+  const porta = senzaCommenti(leggi("_shared/condivisi-link.ts")), indice = senzaCommenti(leggi("condiviso-link/index.ts"));
+  assert.match(porta, /const jwt = \(req\.headers\.get\("Authorization"\)[\s\S]{0,80}?;\s*if \(jwt\) \{\s*const oauth = rifiutaTokenOAuth\(jwt, CORS_CONDIVISO\);\s*if \(oauth\) return oauth;\s*\}/);
+  assert.equal((porta.match(/deps\.utente\(/g) ?? []).length, 1);
+  assert.match(porta, /deps\.utente\(jwt\)/);
+  assert.match(porta, /if \(!uid && azione !== "guarda"\) return no\("non_autenticato", 401\);/);
+  assert.match(indice, /utente: async \(jwt\) => \{\s*const \{ data, error \} = await supabase\.auth\.getUser\(jwt\);/);
+  /* la funzione non scrive niente da sé: solo le porte del database, e il contatore */
+  const porte = [...porta.matchAll(/"(cnd_[a-z_]+|landing_throttle_hit)"/g)].map((m) => m[1]).sort();
+  assert.deepEqual([...new Set(porte)], ["cnd_link_accetta", "cnd_link_copia", "cnd_link_crea", "cnd_link_guarda", "landing_throttle_hit"]);
+  assert.doesNotMatch(indice, /\.from\(/);
 });
 
 test("app-leggi: senza token 401, poi il guard, poi lo stesso token arriva a getUser", () => {
