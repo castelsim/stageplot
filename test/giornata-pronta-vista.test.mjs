@@ -146,6 +146,9 @@ test("riga veloce: se la destinazione è scelta a mano (Pasti) la voce pronta no
   run("schedaRigaVisibile=function(){ return true; };");
   A.SC.riga = { testo: "19 cena tecnici", dest: "pasti", tentato: "", tentatoDi: "", msg: "" };
   assert.equal(A.schedaRigaDove(), "pasti");
+  A.schedaRigaSalva();
+  assert.equal(conv(), dueCene(), "gli orari restano com'erano");
+  assert.deepEqual(A.__scritte.map((x) => x[0]), ["pasti"]);
 });
 
 /* ── il cartellino ── */
