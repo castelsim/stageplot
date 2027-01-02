@@ -546,6 +546,25 @@ function esportaConta(p){
   if(!p.on) return esportaQuante(r.length);
   return on<r.length ? uiT("esp.righeDi",{n:on, t:r.length}) : esportaQuante(r.length);
 }
+/* LA CASELLA DI UNA SEZIONE (Simone, 2/1/2027): premuta prende tutte le righe, poi si toglie ciò che non si vuole mandare. «Da chiarire» e «da rileggere» comprese.
+   Da sole non entrano mai le righe private: quelle si spuntano una per una. */
+var ESPORTA_PRIVATE=/^(targa|telefono|compenso|privata|salute|codice|riservato|indivisibile)$/;
+function esportaPrendibili(p){ return p.righe.filter(function(r){ return !r.fisso && !r.blocco && !ESPORTA_PRIVATE.test(r.segno||""); }); }
+/* vuota = nessuna riga nel foglio; mista = qualcuna; piena = tutte quelle che la casella prende */
+function esportaStatoParte(p){
+  if(!p.on) return "vuota";
+  var r=p.righe.filter(function(x){ return !x.fisso; });
+  if(!r.length) return "piena";
+  if(!r.some(function(x){ return x.on; })) return "vuota";
+  return esportaPrendibili(p).every(function(x){ return x.on; }) ? "piena" : "mista";
+}
+/* le scelte dopo aver premuto la casella */
+function esportaPremiParte(p, scelte){
+  var parti=Object.assign({}, scelte.parti), righe=Object.assign({}, scelte.righe);
+  if(esportaStatoParte(p)==="piena") parti[p.id]=false;
+  else { parti[p.id]=true; esportaPrendibili(p).forEach(function(r){ righe[r.key]=true; }); }
+  return {parti:parti, righe:righe};
+}
 function esportaAperta(p){ return EX.aperte[p.id]!==undefined ? EX.aperte[p.id] : (p.on && p.righe.some(function(r){ return !!r.segno; })); }
 /* a schermo, con l'app in inglese, titoli e parole messe dall'app si leggono in inglese, come nelle finestre di prima.
    La chiave della riga e il PDF non cambiano: lì decide la lingua del documento. Il testo scritto dall'utente resta com'è. */
@@ -565,8 +584,8 @@ function esportaRigaAVista(r){
 }
 function esportaPartiHtml(c){
   return c.parti.map(function(p){
-    var ap=esportaAperta(p), bloccata=EX.preset==="a3" && p.id==="palco";
-    var h='<div class="esp-p'+(p.on?" on":"")+'"><label class="esp-pl"><input type="checkbox" data-esp="parte" data-k="'+p.id+'"'+(p.on?" checked":"")+(bloccata?" disabled":"")+'><span>'+schedaEsc(esportaNomeParte(p.id))+'</span></label>'+
+    var ap=esportaAperta(p), bloccata=EX.preset==="a3" && p.id==="palco", stato=bloccata ? "piena" : esportaStatoParte(p);
+    var h='<div class="esp-p'+(p.on?" on":"")+'"><label class="esp-pl"><input type="checkbox" data-esp="parte" data-k="'+p.id+'"'+(stato==="piena"?" checked":stato==="mista"?' data-mista="1"':"")+(bloccata?" disabled":"")+'><span>'+schedaEsc(esportaNomeParte(p.id))+'</span></label>'+
       '<button type="button" class="esp-apri" data-esp="apri" data-k="'+p.id+'" aria-expanded="'+(ap?"true":"false")+'"><span>'+schedaEsc(esportaConta(p))+'</span><i aria-hidden="true">'+(ap?"▾":"›")+'</i></button></div>';
     if(!ap) return h;
     h+='<div class="esp-sub">';
@@ -636,8 +655,9 @@ function esportaDisegna(){
   if(!EX.perUser) EX.per=esportaPerSerie(EX.preset, c);
   var gialla=esportaGialla(c), conPer=EX.preset==="teatro"||EX.preset==="service"||EX.preset==="musicisti";
   var chiede=(EX.preset==="teatro"||EX.preset==="service"||EX.preset==="musicisti") ? INVST.fogli===true : EX.preset==="fonico" && INVST.scaletta===true;
+  var manda=esportaCondivide();
   ov.innerHTML='<div class="esp-pan" role="dialog" aria-modal="true" aria-labelledby="espTit">'+
-    '<div class="esp-testa"><b id="espTit" tabindex="-1">'+schedaEsc(uiT("esp.titolo"))+'</b><button type="button" class="esp-chiudi" data-esp="chiudi">'+schedaEsc(uiT("esp.chiudi"))+'</button></div>'+
+    '<div class="esp-testa"><b id="espTit" tabindex="-1">'+schedaEsc(manda ? uiT("esp.titoloManda") : uiT("esp.titolo"))+'</b><button type="button" class="esp-chiudi" data-esp="chiudi">'+schedaEsc(uiT("esp.chiudi"))+'</button></div>'+
     '<div class="esp-corpo"><div class="esp-sin">'+
       '<div class="esp-pre" role="group" aria-label="'+schedaEsc(uiT("esp.quale"))+'">'+esportaPresetValidi().map(function(p){
         return '<button type="button" data-esp="preset" data-k="'+p+'" aria-pressed="'+(EX.preset===p?"true":"false")+'">'+schedaEsc(esportaNomePreset(p))+'</button>'; }).join("")+'</div>'+
@@ -648,8 +668,10 @@ function esportaDisegna(){
       (c.lasciate ? '<p class="esp-nota">'+schedaEsc(c.lasciate===1 ? uiT("esp.lasciata1",{n:c.lasciate}) : uiT("esp.lasciate",{n:c.lasciate}))+'</p>' : '')+
       (gialla ? '<p class="esp-gialla" role="status">'+schedaEsc(gialla)+'</p>' : '')+
     '</div><div class="esp-ante" aria-label="'+schedaEsc(uiT("foglio.anteprima"))+'"><div class="esp-foglio"'+(EX.preset==="a3"||EX.preset==="fonico" ? ' lang="it"' : '')+'>'+esportaAnteprimaHtml(c)+'</div></div></div>'+
-    '<div class="esp-piede"><span class="esp-poi'+(c.ferma||(EX.msg&&EX.msg.ko)?" ko":"")+'" role="status">'+schedaEsc(c.ferma ? uiT("esp.sulDisegno") : EX.msg ? EX.msg.testo : chiede ? uiT("esp.poi") : "")+'</span>'+
-      '<button type="button" class="esp-scarica" data-esp="scarica"'+(EX.inCorso||c.ferma?" disabled":"")+'>'+schedaEsc(EX.inCorso ? uiT("esp.genero") : uiT("esp.scarica"))+'</button></div></div>';
+    '<div class="esp-piede"><span class="esp-poi'+(c.ferma||(EX.msg&&EX.msg.ko)?" ko":"")+'" role="status">'+schedaEsc(c.ferma ? uiT("esp.sulDisegno") : EX.msg ? EX.msg.testo : chiede ? (manda ? uiT("esp.poiManda") : uiT("esp.poi")) : "")+'</span>'+
+      (manda ? '<button type="button" class="esp-solo" data-esp="solo"'+(EX.inCorso||c.ferma?" disabled":"")+'>'+schedaEsc(uiT("esp.solo"))+'</button>' : '')+
+      '<button type="button" class="esp-scarica" data-esp="scarica"'+(EX.inCorso||c.ferma?" disabled":"")+'>'+schedaEsc(EX.inCorso ? uiT("esp.genero") : manda ? uiT("esp.manda") : uiT("esp.scarica"))+'</button></div></div>';
+  Array.prototype.forEach.call(ov.querySelectorAll("input[data-mista]"), function(x){ x.indeterminate=true; });
   var s2=ov.querySelector(".esp-sin"), c2=ov.querySelector(".esp-corpo"); if(s2) s2.scrollTop=su[0]; if(c2) c2.scrollTop=su[1];
   if(fk && fk[0]){ var n=ov.querySelectorAll('[data-esp="'+fk[0]+'"]'); for(var i=0;i<n.length;i++){ if(n[i].getAttribute("data-k")===fk[1]){ try{ n[i].focus({preventScroll:true}); }catch(e){} break; } } }
   esportaImmagine(c);
@@ -690,7 +712,30 @@ function esportaFoglioPerRegistro(preset, sc, calc, ctx){
   var rimessi={}; calc.righe.forEach(function(r){ if(r.on) rimessi[r.key]=true; });
   return foglioModello(preset, sc, {ev:ctx.ev, disegno:ctx.disegno, rimessi:rimessi});
 }
-function esportaScarica(){
+/* DAL TELEFONO IL FOGLIO SI CONDIVIDE (Simone, 2/1/2027): si apre subito il pannello del telefono (WhatsApp, Mail, Stampa, File). Sul computer si scarica. */
+function esportaCondivide(){
+  if(!pdfCondivisibile()) return false;
+  try{ return navigator.canShare({files:[new File(["%PDF"], "a.pdf", {type:"application/pdf"})]}); }catch(_e){ return false; }
+}
+/* il PDF è fatto: si condivide o si scarica. fatto() registra l'uscita e si chiama solo se il foglio è uscito davvero;
+   se la persona chiude il pannello la finestra resta com'era. «scaduto»: il telefono vuole un tocco nuovo, il file aspetta nel pulsante. */
+function esportaEsci(mio, doc, nome, solo, fatto){
+  var f=solo ? null : pdfFileDaMandare(doc, nome);
+  var scarica=function(){ doc.save(nome); toastDownloaded(nome); fatto(); };
+  if(!f){ scarica(); return Promise.resolve("scaricato"); }
+  var manda=function(){
+    return pdfManda(f).then(function(esito){
+      if(esito==="condiviso"){ fatto(); return esito; }
+      if(esito==="fallito"){ scarica(); return esito; }
+      if(EX!==mio) return esito;
+      mio.inCorso=false; mio.pronto=manda;
+      mio.msg=esito==="scaduto" ? {testo:uiT("esp.pronto")} : null;
+      esportaDisegna(); return esito;
+    });
+  };
+  return manda();
+}
+function esportaScarica(solo){
   var mio=EX; if(!mio||mio.inCorso) return;
   /* il palco si rilegge adesso: se non è più quello che la finestra mostrava, non si scarica */
   var prima=esportaFirma(mio.calc, mio.ctx);
@@ -698,6 +743,9 @@ function esportaScarica(){
   var c=mio.calc=esportaCalcoloOra(), preset=mio.preset, d=new Date(), per=mio.per, firma=esportaFirma(c, mio.ctx);
   if(firma!==prima){ esportaCambiato(); return; }
   if(c.ferma){ esportaDisegna(); return; }
+  /* il file già fatto e non ancora mandato: stesso contenuto, parte nel tocco senza rifarlo */
+  if(mio.pronto && !solo){ var manda=mio.pronto; mio.pronto=null; mio.inCorso=true; manda().catch(function(){ if(EX===mio){ mio.inCorso=false; esportaDisegna(); } }); return; }
+  mio.pronto=null;
   var disegnoFermo=c.disegno ? esportaStatoPulito(state, c.disegno.via, c.disegno.nomi, c.disegno.pianta) : null;
   mio.inCorso=true; mio.msg=null; esportaDisegna();
   var finito=function(avvisi){
@@ -716,10 +764,11 @@ function esportaScarica(){
       if(EX!==mio) return;
       var ctxDopo=esportaCtx(), dopo=esportaCalcola(mio.preset, mio.sc, ctxDopo, {righe:mio.righe, parti:mio.parti, scaletta:mio.scaletta});
       if(esportaFirma(dopo, ctxDopo)!==firma){ mio.ctx=ctxDopo; esportaCambiato(); return; }
-      r.doc.save(r.nome); toastDownloaded(r.nome);
+      return esportaEsci(mio, r.doc, r.nome, solo, function(){
       if(c.documento==="scaletta_fonico" && mio.id===(window.__cloud&&window.__cloud.currentId&&window.__cloud.currentId())) try{ inviiDopoScaletta({f:"foglio", righe:inviiScalettaDaMd(c.sc.scaletta)}); }catch(_e){}
       try{ track("export",{format:"pdf-scheda-"+c.documento}); }catch(_e){}
       finito(r.avvisi);
+      });
     }).catch(errore);
     return;
   }
@@ -733,10 +782,11 @@ function esportaScarica(){
     pdfCredit(doc,{ora:pdfPieOra(), destra:192});
     var nome=fogliNomeFile(preset, M.titolo, d, true, senzaVariante);
     try{ doc.setProperties({title:nome.replace(/\.pdf$/,"")}); }catch(e){}
-    pdfSave(doc, nome);
+    return esportaEsci(mio, doc, nomeConStato(nome), solo, function(){
     try{ inviiDopoFoglio(preset, esportaFoglioPerRegistro(preset, mio.sc, c, mio.ctx)); }catch(_e){}
     try{ track("export",{format:"pdf-foglio-"+preset}); }catch(_e){}
     finito(null);
+    });
   }).catch(errore);
 }
 function esportaEventi(ov){
@@ -746,23 +796,28 @@ function esportaEventi(ov){
     var b=e.target.closest ? e.target.closest("button[data-esp]") : null; if(!b) return;
     var a=b.getAttribute("data-esp"), k=b.getAttribute("data-k");
     if(a==="chiudi") esportaChiudi();
-    else if(a==="preset"){ if(EX.preset!==k){ EX.preset=k; EX.righe={}; EX.parti={}; EX.aperte={}; EX.perUser=false; EX.msg=null; EX.scaletta=k==="fonico"?"fonico":"completa"; } esportaDisegna(); }
+    else if(a==="preset"){ if(EX.preset!==k){ EX.preset=k; EX.righe={}; EX.parti={}; EX.aperte={}; EX.perUser=false; EX.msg=null; EX.pronto=null; EX.scaletta=k==="fonico"?"fonico":"completa"; } esportaDisegna(); }
     else if(a==="apri"){ var p=EX.calc.parti.filter(function(x){ return x.id===k; })[0]; if(p){ EX.aperte[k]=!esportaAperta(p); esportaDisegna(); } }
     else if(a==="scarica") esportaScarica();
+    else if(a==="solo") esportaScarica(true);
   });
   ov.addEventListener("change", function(e){
     if(!EX||!e.target||!e.target.getAttribute) return;
     if(EX.inCorso){ esportaDisegna(); return; }   /* mentre genera non si cambia: la casella torna com'era */
     var a=e.target.getAttribute("data-esp"), k=e.target.getAttribute("data-k");
-    if(a==="parte") EX.parti[k]=!!e.target.checked;
+    if(a==="parte"){
+      var p=EX.calc.parti.filter(function(x){ return x.id===k; })[0]; if(!p) return;
+      var dopo=esportaPremiParte(p, EX); EX.parti=dopo.parti; EX.righe=dopo.righe;
+      if(!esportaPrendibili(p).length) EX.aperte[k]=true;   /* solo righe private: si apre, e si legge perché */
+    }
     else if(a==="riga") EX.righe[k]=!!e.target.checked;
     else if(a==="scal") EX.scaletta=k;
     else return;
-    EX.msg=null; esportaDisegna();
+    EX.msg=null; EX.pronto=null; esportaDisegna();   /* cambiata una spunta, il file fatto prima non vale più */
   });
   ov.addEventListener("input", function(e){
     if(!EX||!e.target||e.target.getAttribute("data-esp")!=="per") return;
-    EX.per=String(e.target.value||""); EX.perUser=true;
+    EX.per=String(e.target.value||""); EX.perUser=true; EX.pronto=null;
     var f=ov.querySelector(".esp-foglio"); if(f) f.innerHTML=esportaAnteprimaHtml(EX.calc);
   });
   /* Esc chiude solo questa finestra, non la Produzione sotto; il Tab resta dentro */
