@@ -3240,6 +3240,7 @@
   "cnd.fine": "Done",
   "cnd.eAccesso": "Sign in again and retry.",
   "cnd.eScaduto": "This invitation has expired: create a new one.",
+  "cnd.eForse": "I don’t know whether the invitation was created: check “Pending invitations” before creating another.",
   "cnd.eDaRifare": "This link can’t be rebuilt: cancel it and create a new invitation.",
   "cnd.annullaTitolo": "Cancel the invitation?",
   "cnd.annullaMsgLink": "The link stops working.",

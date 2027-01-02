@@ -65322,16 +65322,17 @@ t("INVITI · dopo l'invito le parti scelte restano", () => {
   const corpo = /function cndInvita\(\)\{[\s\S]*?\n\}/.exec(appjs)[0]; ok(!/P\.parti=\[/.test(corpo), "le caselle non tornano a quelle di partenza");
 });
 t("INVITO CON LINK · il pannello: chi può entrare, gli inviti in attesa, che cosa si può fare; senza il servizio nuovo resta quello di prima", () => {
-  const ora = new Date().toISOString(), x = (o) => Object.assign({ livello: "guarda", parti: ["palco", "orari", "scaletta"], link: true, etichetta: null, email: null, nome: null, scade_il: "2027-01-09T12:05:00Z", vede: { numero: 1 } }, o);
+  const ora = new Date().toISOString(), fa = (g) => new Date(Date.now() - g * 864e5).toISOString(), x = (o) => Object.assign({ livello: "guarda", parti: ["palco", "orari", "scaletta"], link: true, etichetta: null, email: null, nome: null, scade_il: "2027-01-09T12:05:00Z", vede: { numero: 1 } }, o);
   const lista = [x({ id: "a", stato: "attivo", etichetta: "Anna", email: "anna@esempio.test", nome: "Anna Finta", risposto_il: ora }), x({ id: "b", stato: "invitato", etichetta: "Luca", parti: ["orari", "logistica", "note"] }),
-    x({ id: "c", stato: "invitato" }), x({ id: "d", stato: "invitato", link: false, email: "dora@esempio.test" }), x({ id: "e", stato: "scaduto" }), x({ id: "f", stato: "scaduto", etichetta: "Gino" }), x({ id: "g", stato: "tolto", etichetta: "Annullato" }), x({ id: "h", stato: "uscito", email: "ugo@esempio.test", link: false })];
+    x({ id: "c", stato: "invitato" }), x({ id: "d", stato: "invitato", link: false, email: "dora@esempio.test" }), x({ id: "e", stato: "scaduto", scade_il: fa(1) }), x({ id: "f", stato: "scaduto", etichetta: "Gino", scade_il: fa(6.9) }), x({ id: "i", stato: "scaduto", etichetta: "Vecchio", scade_il: fa(7.1) }), x({ id: "j", stato: "scaduto", link: false, email: "ada@esempio.test", scade_il: fa(2) }), x({ id: "k", stato: "tolto", link: false }), x({ id: "g", stato: "tolto", etichetta: "Annullato" }), x({ id: "h", stato: "uscito", email: "ugo@esempio.test", link: false })];
   const P = (o) => Object.assign({ link: true, lista, parti: ["palco"], aperta: null, msg: "", foglio: null, email: "", nome: "", rubrica: null }, o), h = A.cndPanHtml(P());
   ok(/<h1 id="cndPanT">Collaboratori<\/h1>/.test(h), h.slice(0, 300)); ok(/Chi può entrare, 1/.test(h) && /Inviti in attesa, 3/.test(h), "conti");
   ok(/<b>Anna<\/b>/.test(h) && /anna@esempio\.test/.test(h) && /Accesso oggi alle \d\d:\d\d/.test(h) && /Stage plot, orari, scaletta/.test(h), "chi è entrato");
   ok(/data-cnd="togliRiga" data-id="a"[^>]*>Togli</.test(h), "Togli"); ok(/data-cnd="copiaLink" data-id="b"[^>]*>Copia di nuovo</.test(h) && /data-cnd="togliRiga" data-id="b"[^>]*>Annulla</.test(h), "in attesa");
   ok(/Non ancora usato<\/em>, scade il 09\/01/.test(h) && /Orari, logistica/.test(h)); ok(/<b>Invito con link<\/b>/.test(h), "senza nome");
   ok(/dora@esempio\.test/.test(h) && /non ha ancora accettato/.test(h) && /data-cnd="copiaRiga" data-id="d"/.test(h) && !/data-cnd="copiaLink" data-id="d"/.test(h), "l'invito per indirizzo già mandato resta com'era");
-  ok(/data-cnd="rifai" data-id="e"/.test(h) && /data-cnd="rifai" data-id="f"/.test(h) && /data-cnd="rifai" data-id="h"/.test(h), "scaduti e usciti si rifanno, anche senza indirizzo"); ok(!/Annullato/.test(h), "un invito annullato prima dell'uso sparisce");
+  ok(/data-cnd="rifai" data-id="f"/.test(h) && /data-cnd="rifai" data-id="h"/.test(h) && /data-cnd="rifai" data-id="j"/.test(h), "scaduti e usciti si rifanno");
+  ok(!/Vecchio/.test(h), "un invito scaduto si mostra per 7 giorni, come nell'app"); ok(!/data-id="e"|data-id="k"/.test(h), "una riga chiusa senza indirizzo né nome non dice niente: non si mostra"); ok(!/Annullato/.test(h), "un invito annullato prima dell'uso sparisce");
   ok(/Telefoni, targhe e note private li vedi solo tu\./.test(h) && /data-cnd="nuovo"[^>]*>Invita</.test(h)); ok(!/id="cndMail"|id="cndForm"/.test(h), "niente domanda dell'indirizzo"); ok(/data-cnd="link"/.test(h), "il link da guardare resta");
   const vuoto = A.cndPanHtml(P({ lista: [] })); ok(/Chi può entrare, 0/.test(vuoto) && /Ancora nessuno/.test(vuoto) && !/Inviti in attesa/.test(vuoto));
   const vecchio = A.cndPanHtml(P({ link: false, lista: [] })); ok(/id="cndMail"/.test(vecchio) && /Condividi con/.test(vecchio), "database senza la 0169: il pannello di prima");
@@ -65366,6 +65367,9 @@ t("INVITO CON LINK · errori detti in chiaro, il nome dell'invito resta testo, e
   ok(/è scaduto: crea un invito nuovo/.test(e(200, "scaduto"))); ok(/annulla e crea un invito nuovo/.test(e(200, "da_rifare"))); ok(/Entra di nuovo/.test(e(401))); ok(/Non riesco a collegarmi/.test(e(503, "riprova"))); ok(/Non riesco a collegarmi/.test(e(0)));
   const B = '<img src=x onerror="a()">', h = A.cndPanHtml({ link: true, parti: [], lista: [{ id: B, stato: "attivo", link: true, etichetta: B, email: B, parti: ["palco"] }, { id: "2", stato: "invitato", link: true, etichetta: B, parti: ["orari"] }, { id: "3", stato: "scaduto", link: true, etichetta: B, parti: ["orari"] }], aperta: null, msg: B });
   ok(!/<img/.test(h) && h.includes("&lt;img"), "resta testo"); ok(!/"a\(\)"/.test(h), "virgolette");
+  const incerto = (st, d) => A.cndEsitoIncerto(st, d);
+  ok(incerto(0, null) && incerto(503, { ok: false, errore: "riprova" }) && incerto(200, null) && incerto(200, {}) && incerto(null, null), "risposta persa o a metà: l'invito può esserci");
+  ok(!incerto(200, { ok: false, errore: "spento" }) && !incerto(401, null) && !incerto(429, { ok: false }) && !incerto(400, { ok: false }) && !incerto(200, { ok: true }), "un no chiaro non è un dubbio");
   ok(/functions\/v1\/condiviso-link"/.test(appjs) && /link:condivisoLink/.test(appjs), "la porta condiviso-link");
   ok(!/localStorage\.setItem\([^)]*(cndLink|foglio|invito\/#)/i.test(appjs), "il link dell'invito non si salva nel browser");
 });

@@ -459,11 +459,12 @@ function cndOnline(cb){
   if(C.currentId()) return window.flushCloudAutosave ? window.flushCloudAutosave(fine) : fine(true);
   C.save(function(id){ fine(!!id); }, true);
 }
-function cndChi(){
+function cndChi(poi){
   var P=CND.P; if(!P || !P.id) return;
   window.__cloud.condivisi.rpc("cnd_chi",{p_progetto:P.id},function(d){
     if(CND.P!==P) return;
     if(!d || d.ok!==true){ P.msg=cndErrore(d&&d.errore); } else if(d.attivo!==true){ CND.attivo=false; cndPanChiudi(); return; } else { P.link=d.link===true; P.lista=d.condivisi||[]; }   /* `link`: il database sa fare gli inviti con un link (0169) */
+    if(poi) poi(!!(d && d.ok===true));
     cndPanDisegna();
   });
 }
@@ -554,8 +555,11 @@ function cndCollabHtml(P){
   if(!P.lista) return msg+'<p class="cnd-no">'+esc(P.rotto?"":uiT("cnd.leggo"))+'</p>';
   var dentro=P.lista.filter(function(c){ return c.stato==="attivo"; }), attesa=P.lista.filter(function(c){ return c.stato==="invitato"; }), vivi={};
   dentro.concat(attesa).forEach(function(c){ if(c.email) vivi[c.email]=1; });
-  /* un link annullato prima che qualcuno lo usasse non è la storia di nessuno: sparisce */
-  var visti={}, fuori=P.lista.filter(function(c){ if(c.stato==="attivo"||c.stato==="invitato"||(c.link&&!c.email&&c.stato!=="scaduto")) return false; var k=c.email||c.id; if(vivi[k]||visti[k]) return false; visti[k]=1; return true; });
+  /* Fra le righe chiuse: senza indirizzo né nome non dicono niente; un link annullato prima dell'uso non è la storia di nessuno; gli scaduti restano 7 giorni, come nell'app */
+  var visti={}, settimana=Date.now()-7*864e5, fuori=P.lista.filter(function(c){
+    if(c.stato==="attivo"||c.stato==="invitato"||(!c.email && (!c.etichetta || (c.link && c.stato!=="scaduto")))) return false;
+    if(c.stato==="scaduto" && new Date(c.scade_il).getTime()<settimana) return false;
+    var k=c.email||c.id; if(vivi[k]||visti[k]) return false; visti[k]=1; return true; });
   var titolo=function(t){ return '<h2 class="cnd-h"><span>'+esc(t)+'</span></h2>'; }, persone=function(a){ return a.map(function(c){ return cndPersona(P,c); }).join(""); };
   return msg+titolo(uiT("cnd.chiPuo",{n:dentro.length}))+(dentro.length?persone(dentro):'<p class="cnd-no">'+esc(uiT("cnd.nessuno"))+'</p>')+
     (attesa.length?titolo(uiT("cnd.attesaN",{n:attesa.length}))+persone(attesa):"")+
@@ -591,6 +595,14 @@ function cndErroreLink(st, d){
   if(st!==200 || !e) return uiT("cnd.eRete");
   return e==="spento"?uiT("cnd.eSpenti"):e==="scaduto"?uiT("cnd.eScaduto"):e==="da_rifare"?uiT("cnd.eDaRifare"):cndErrore(e);
 }
+/* un no chiaro del servizio (o «entra di nuovo», o «troppi») dice che l'invito non c'è; tutto il resto lascia il dubbio */
+function cndEsitoIncerto(st, d){ return st!==401 && st!==429 && st!==400 && !(st===200 && !!d && typeof d.ok==="boolean"); }
+/* risposta persa o a metà: l'invito può esserci. Si chiude il foglio, si rilegge l'elenco e lo si dice, prima che se ne faccia un altro. */
+function cndForse(P){
+  var avviso=uiT("cnd.eForse"); P.foglio=null; P.busy=false; P.msg=avviso; cndPanDisegna();
+  var c=document.querySelector("#cndPan .cnd-c"); if(c) c.scrollTop=0;
+  cndChi(function(letto){ P.msg=letto?avviso:avviso+" "+uiT("cnd.eRete"); });
+}
 function cndLinkChiama(corpo, poi){ var C=window.__cloud; if(!C || !C.condivisi || !C.condivisi.link){ poi(0,null); return; } C.condivisi.link(corpo, poi); }
 /* la risposta di «crea» e di «copia» è la stessa: il foglio «Manda l'invito» */
 function cndArrivato(P, st, d){
@@ -606,6 +618,7 @@ function cndCrea(){
     if(!cndPanVale(P) || id!==P.id){ cndDi(uiT("cnd.nonSalvato")); return; }
     cndLinkChiama({azione:"crea", concerto:P.id, parti:parti, nome:nome}, function(st, d){
       if(CND.P!==P) return;
+      if(cndEsitoIncerto(st,d)){ cndForse(P); return; }
       if(!P.foglio){ P.busy=false; P.msg=""; cndPanDisegna(); cndChi(); return; }   /* foglio chiuso nel frattempo: l'invito, se c'è, sta in elenco */
       if(cndArrivato(P, st, d)){ P.nomeInvito=""; cndChi(); }
     });

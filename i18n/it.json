@@ -3240,6 +3240,7 @@
   "cnd.fine": "Fine",
   "cnd.eAccesso": "Entra di nuovo e riprova.",
   "cnd.eScaduto": "Questo invito è scaduto: crea un invito nuovo.",
+  "cnd.eForse": "Non so se l’invito è stato creato: guarda in «Inviti in attesa» prima di crearne un altro.",
   "cnd.eDaRifare": "Questo link non si può più ricostruire: annulla e crea un invito nuovo.",
   "cnd.annullaTitolo": "Annullare l’invito?",
   "cnd.annullaMsgLink": "Il link smette di funzionare.",

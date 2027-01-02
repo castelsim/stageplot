@@ -16,7 +16,7 @@ const prova = (n, c, extra) => { if (c) bene++; else { male.push(n); console.log
 
 const MARTA = { id: "11111111-1111-4111-8111-111111111111", email: "marta.conti@example.com", nome: "Marta Conti" };
 const CODICE = "Ab3-_6789012345678901x", LINK = "https://stageplot.it/invito/#" + CODICE;
-let COND, ACCESO = true, RISPOSTA, chiamate, porte, n;
+let COND, ACCESO = true, RISPOSTA, PERSA = false, chiamate, porte, n;
 const db = new Db();
 const messaggio = () => ({ it: "Ciao, ti ho dato accesso a un mio concerto su stageplot.it: vedi stage plot, orari e scaletta, sempre aggiornati.\n\nApri questo link ed entra con il tuo account Google:\n" + LINK + "\n\nÈ gratuito. Il link è personale e vale 7 giorni.",
   en: "Hi, I've given you access to one of my concerts on stageplot.it: you can see the stage plot, schedule and set list, always up to date.\n\nOpen this link and sign in with your Google account:\n" + LINK.replace("/#", "/?lang=en#") + "\n\nIt's free. The link is personal and valid for 7 days." });
@@ -51,6 +51,7 @@ async function contesto(telefono, lingua) {
     if (u.pathname.endsWith("/condiviso-link")) {
       if (r.request().method() === "OPTIONS") return r.fulfill({ status: 200, headers: CORS, body: "ok" });
       const [st, d] = porta({ ...JSON.parse(r.request().postData()), token: (r.request().headers().authorization || "").replace(/^Bearer /, "") });
+      if (PERSA) return r.abort();   // il servizio ha fatto il suo lavoro, la risposta non arriva
       return r.fulfill({ status: st, headers: CORS, contentType: "application/json", body: JSON.stringify(d) });
     }
     if (u.hostname !== "stageplot.it") return r.abort();
@@ -160,11 +161,24 @@ for (const tel of [true, false]) {
   prova(D + ": tolto", COND[0].stato === "tolto" && /Chi può entrare, 0/.test(await testo(m)), await testo(m));
 
   /* il servizio che dice no */
-  for (const [r, atteso] of [[[200, { ok: false, errore: "spento" }], /La condivisione con le persone non è attiva\./], [[503, { ok: false, errore: "riprova" }], /Non riesco a collegarmi\./], [[429, { ok: false, errore: "troppi_tentativi" }], /numero massimo/]]) {
+  for (const [r, atteso] of [[[200, { ok: false, errore: "spento" }], /La condivisione con le persone non è attiva\./], [[429, { ok: false, errore: "troppi_tentativi" }], /numero massimo/]]) {
     RISPOSTA = r; await m.click("#cndPan [data-cnd=nuovo]"); await m.click(".cnd-fg [data-cnd=crea]");
     await m.waitForFunction(() => !CND.P.busy && !!document.querySelector(".cnd-fg .cnd-err"));
     prova(D + ": errore " + r[0] + " detto nel foglio", atteso.test(await testo(m, ".cnd-fg")), await testo(m, ".cnd-fg"));
     await m.click(".cnd-fg .cnd-bk"); RISPOSTA = null;
+  }
+  /* la risposta persa (rilettura della #767): l'invito c'è ma non si è visto; senza avviso il secondo tentativo ne fa un altro */
+  for (const [come, prepara] of [["rete caduta", () => { PERSA = true; }], ["503", () => { RISPOSTA = [503, { ok: false, errore: "riprova" }]; }]]) {
+    await m.click("#cndPan [data-cnd=nuovo]"); await m.fill("#cndChiE", "Persa " + come);
+    const prima = { crea: porte.filter((x) => x.azione === "crea").length, chi: chiamate.filter((x) => x.fn === "cnd_chi").length };
+    prepara(); await m.click(".cnd-fg [data-cnd=crea]");
+    await m.waitForFunction(() => /Non so se l’invito è stato creato/.test(document.getElementById("cndPan").innerText), null, { timeout: 8000 }).catch(() => {});
+    PERSA = false; RISPOSTA = null;
+    t = await testo(m);
+    prova(D + ", " + come + ": si dice di guardare in «Inviti in attesa»", /Non so se l’invito è stato creato: guarda in «Inviti in attesa» prima di crearne un altro\./.test(t), t);
+    prova(D + ", " + come + ": l'elenco è riletto e il foglio si chiude", chiamate.filter((x) => x.fn === "cnd_chi").length > prima.chi && !(await m.locator(".cnd-fg").count()) && porte.filter((x) => x.azione === "crea").length === prima.crea + 1);
+    if (come === "rete caduta") { prova(D + ": l'invito creato si vede", /Persa rete caduta Non ancora usato/.test(t), t); prova(D + ": l'avviso si vede senza scorrere", await sopra(m, "#cndMsg")); }
+    if (await m.locator(".cnd-fg .cnd-bk").count()) await m.click(".cnd-fg .cnd-bk");
   }
   prova(D + ": il link non resta nel browser", !(await m.evaluate((k) => JSON.stringify({ ...localStorage, ...sessionStorage }).includes(k), CODICE)));
   await c.close();
