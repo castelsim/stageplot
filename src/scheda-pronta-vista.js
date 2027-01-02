@@ -91,7 +91,8 @@ function prontaPannelloHtml(s, vuota){
     (voci.length ? '<span class="gp-l">'+schedaEsc(uiT("scheda.pronta.voci"))+'</span><div class="gp-voci">'+vociHtml+'</div>' : "")+
     '<div class="gp-msg" role="alert">'+schedaEsc(p.msg||no||(voci.length?"":uiT("scheda.pronta.nienteDaAggiungere")))+'</div>'+
     prontaBtn("gp-prepara", s.salvando?uiT("scheda.salvando"):vuota?uiT("scheda.pronta.prepara"):uiT("scheda.pronta.aggiungi"), "sc-b sc-pri gp-vai", (s.salvando||!scelte.length)?" disabled":"")+
-    prontaBtn("gp-no", vuota?uiT("scheda.pronta.nonAdesso"):uiT("scheda.chiudi"), "gp-lnk", fermo)+'</div>';
+    /* giornata già scritta: «Non servono» manda via la riga «Mancano N voci»; se non manca niente resta «Chiudi» */
+    (vuota ? prontaBtn("gp-no", uiT("scheda.pronta.nonAdesso"), "gp-lnk", fermo) : voci.length ? prontaBtn("gp-nonservono", uiT("scheda.pronta.nonServono"), "gp-lnk", fermo) : prontaBtn("gp-no", uiT("scheda.chiudi"), "gp-lnk", fermo))+'</div>';
 }
 
 /* ── che cosa si mostra nella Giornata ──
@@ -103,7 +104,9 @@ function prontaGiornata(s){
   var chi=prontaUnione(c.scelti, c.palco), d=prontaDaAggiungere(prontaTesti(), prontaOpz(chi, c.nomi));
   if(d.errore) return niente;
   var aperta=!!(s.pronta && s.pronta.aperta);
-  var sopra=r.chi ? '<div class="gp-chice"><span>'+schedaEsc(uiT("scheda.pronta.chiCeRiga",{chi:PRONTA_CHI.filter(function(k){ return r.chi[k]; }).map(function(k){ return k==="ospiti" && c.nomi.length ? c.nomi.join(", ") : prontaChiNome(k); }).join(", ")}))+'</span>'+prontaBtn("gp-apri", uiT("scheda.pronta.cambia"), "gp-lnk")+'</div>' : "";
+  /* «Cambia» resta anche quando non si è spuntato nessuno: è il modo per riaprire il pannello */
+  var nomiChi=PRONTA_CHI.filter(function(k){ return r.chi && r.chi[k]; }).map(function(k){ return k==="ospiti" && c.nomi.length ? c.nomi.join(", ") : prontaChiNome(k); }).join(", ");
+  var sopra=r.chi || (r.offerte && !vuota) ? '<div class="gp-chice"><span>'+schedaEsc(nomiChi ? uiT("scheda.pronta.chiCeRiga",{chi:nomiChi}) : uiT("scheda.pronta.chiCeNessuno"))+'</span>'+prontaBtn("gp-apri", uiT("scheda.pronta.cambia"), "gp-lnk")+'</div>' : "";
   if(vuota){
     if(!d.mancanti.length) return niente;
     var presto=!r.offerte && !r.no && !!pianoData(schedaTestoSez("info"), state.evDate);
@@ -145,6 +148,17 @@ function prontaSalva(r, frase, poi){
     poi();
   });
 }
+/* tutto ciò che si è visto (anche ciò che si è tolto, e le voci di chi è sul palco ma non è stato spuntato) non si offre più da solo */
+function prontaViste(p, ora){
+  return prontaVoci(prontaOpz(p.chi, p.nomi, ora)).concat(prontaVoci(prontaOpz(prontaUnione(p.chi, prontaChiSono().palco), p.nomi, ora))).map(function(v){ return prontaImpronta(v.chiave); });
+}
+/* «Non servono»: nessuna riga cambia; si ricorda chi c'è e che queste voci sono già state offerte. Un attore che entra dopo si offre ancora */
+function prontaNonServono(){
+  var s=SC; if(!s||s.salvando||!prontaPuo(s)||!s.pronta||!s.pronta.chi) return;
+  var p=s.pronta;
+  prontaRicorda({chi:Object.assign({}, p.chi), offerte:(prontaRicordo().offerte||[]).concat(prontaViste(p, prontaOraNetta(prontaOraCasella(p.ora)))), no:false});
+  s.pronta=null; schedaDisegna();
+}
 function prontaPreparaTocco(){
   var s=SC; if(!s||s.salvando||!prontaPuo(s)||!s.pronta) return;
   var p=s.pronta, scritta=String(p.ora||"").trim(), ora=scritta ? prontaOraCasella(scritta) : "";
@@ -155,8 +169,7 @@ function prontaPreparaTocco(){
   if(!scelte.length) return;
   var r=prontaPrepara(prontaTesti(), opz, scelte);
   if(r.errore){ p.msg=schedaNo(r.errore); schedaDisegna(); return; }
-  /* tutto ciò che si è visto (anche ciò che si è tolto, e le voci di chi è sul palco ma non è stato spuntato) non si offre più da solo */
-  var palco=prontaChiSono().palco, viste=prontaVoci(opz).concat(prontaVoci(prontaOpz(prontaUnione(p.chi, palco), p.nomi, ora))).map(function(v){ return prontaImpronta(v.chiave); });
+  var viste=prontaViste(p, ora);
   var chi=Object.assign({}, p.chi);
   prontaSalva(r, r.aggiunte.length===1?uiT("scheda.pronta.fattoUna"):uiT("scheda.pronta.fattoN",{n:r.aggiunte.length}), function(){
     if(ora && ora!==state.evTime){ state.evTime=ora; setEventInputs(); }
@@ -179,6 +192,7 @@ function prontaClic(a, b){
   if(a==="gp-scegli"){ schedaRigaScegli(+v); return true; }
   if(a==="gp-offri"){ prontaOffri(v); return true; }
   if(a==="gp-rifiuta"){ if(prontaPuo(s)){ prontaRicorda({offerte:(prontaRicordo().offerte||[]).concat(prontaImpronta(v))}); schedaDisegna(); } return true; }
+  if(a==="gp-nonservono"){ prontaNonServono(); return true; }
   if(a==="gp-no"){
     if(schedaVuota(schedaTestoSez("convocazioni")) && prontaPuo(s)) prontaRicorda({no:true});
     s.pronta={chiusa:true}; schedaDisegna(); return true;

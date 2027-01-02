@@ -161,3 +161,31 @@ test("riga senza ora: «ora?» senza cartellino; con un altro dubbio il cartelli
   assert.equal(dove.tag, true); assert.match(A.giornataRiga(dove), /pp-k/);
   assert.equal(riga("| 19:00 | Cena da chiarire | | | |").tag, true, "con l'ora scritta il dubbio è altrove");
 });
+
+test("«Non servono» su una giornata già scritta: la riga sparisce e non torna, gli orari restano, l'attore nuovo si offre ancora", () => {
+  const scritta = tab("| 21:00 | Concerto | Tutti | | |");
+  const s = scena({ conv: scritta });
+  assert.match(vista(s).sotto, /gp-manca/);
+  btn("gp-apri");
+  assert.match(vista(s).sotto, /data-sc="gp-nonservono"/);
+  btn("gp-nonservono");
+  assert.equal(conv(), scritta); assert.equal(A.__scritte.length, 0);
+  assert.equal(vista(s).sotto, ""); assert.equal(vista(s).offerta, null);
+  assert.match(vista(s).sopra, /data-sc="gp-apri"/, "«Cambia» resta");
+  /* riaperto il progetto: il ricordo passa dal documento salvato */
+  const salvato = p(run("prepareDoc(JSON.parse(JSON.stringify(documentEnvelope('v1', [{id:'v1', name:'1', state:JSON.parse(stateToJSON())}])))).extra"));
+  const dopo = scena({ conv: scritta, doc: salvato });
+  assert.equal(vista(dopo).sotto, ""); assert.equal(vista(dopo).offerta, null);
+  dopo.sezioni[1].testo = BAND + "\n| Ospite | Nico Valeri |";
+  assert.match(vista(dopo).offerta.html, /Arrivo di Nico Valeri/);
+  assert.equal(conv(), scritta);
+});
+
+test("«Non servono» con nessuno spuntato: resta il modo per riaprire il pannello", () => {
+  const s = scena({ conv: tab("| 21:00 | Concerto | Tutti | | |"), organico: "" });
+  vista(s); btn("gp-apri"); btn("gp-nonservono");
+  assert.equal(vista(s).sotto, "");
+  assert.match(vista(s).sopra, /data-sc="gp-apri"/);
+  btn("gp-apri");
+  assert.match(vista(s).sotto, /gp-pan/);
+});

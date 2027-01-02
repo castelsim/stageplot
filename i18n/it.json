@@ -986,6 +986,8 @@
   "scheda.pronta.nienteDaAggiungere": "Non manca nessuna voce.",
   "scheda.pronta.no": "Non si può preparare questa giornata: controlla gli orari.",
   "scheda.pronta.chiCeRiga": "Chi c’è: {chi}",
+  "scheda.pronta.nonServono": "Non servono",
+  "scheda.pronta.chiCeNessuno": "Chi c’è: non indicato",
   "scheda.pronta.cambia": "Cambia",
   "scheda.pronta.mancaUna": "Manca una voce.",
   "scheda.pronta.mancaN": "Mancano {n} voci.",

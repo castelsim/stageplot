@@ -986,6 +986,8 @@
   "scheda.pronta.nienteDaAggiungere": "No entry is missing.",
   "scheda.pronta.no": "This day can’t be prepared: check the call times.",
   "scheda.pronta.chiCeRiga": "Who is there: {chi}",
+  "scheda.pronta.nonServono": "Not needed",
+  "scheda.pronta.chiCeNessuno": "Who is there: not set",
   "scheda.pronta.cambia": "Change",
   "scheda.pronta.mancaUna": "One entry is missing.",
   "scheda.pronta.mancaN": "{n} entries are missing.",

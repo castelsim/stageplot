@@ -80,6 +80,18 @@ for (const [nome, vista] of [["telefono", [375, 812, true]], ["computer", [1440,
   await p.fill("#schedaOv .pp-riga", "18 scarico"); await p.keyboard.press("Enter"); await p.waitForTimeout(400);
   ok(/\| 18:00 \| Arrivo e scarico /.test(await conv()), "riempie anche l'arrivo");
   await foto("5-riempita");
+  /* una giornata già scritta e mai preparata: «Non servono» manda via la riga, e non torna riaprendo */
+  await p.evaluate(() => { delete DOC_EXTRA.giornataPronta; const z = window.__finta.sezioni.find((x) => x.sezione === "convocazioni"); z.testo = "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 21:00 | Concerto | Tutti | | |"; z.versione++; window.__finta.rev++; window.schedaLeggi(); });
+  await p.waitForTimeout(400);
+  ok(/Mancano \d+ voci/.test(await testo()), "giornata già scritta: dice quante mancano");
+  const scritta = await conv();
+  await clic('.gp-manca [data-sc="gp-apri"]'); await p.locator('#schedaOv [data-sc="gp-nonservono"]').scrollIntoViewIfNeeded();
+  ok(await largo() <= 0, "niente scorrimento orizzontale"); await foto("6-non-servono");
+  await clic('[data-sc="gp-nonservono"]');
+  ok(!/Mancano \d+ voci/.test(await testo()) && (await conv()) === scritta, "la riga sparisce e gli orari non cambiano");
+  await p.evaluate(() => { window.schedaChiudi(true); window.schedaApri(); }); await p.waitForTimeout(500);
+  ok(!/Mancano \d+ voci/.test(await testo()) && /Cambia/.test(await testo()), "riaperta: non torna, resta «Cambia»");
+  await foto("7-riaperta");
   ok(!errori.length, "nessun errore in pagina" + (errori.length ? ": " + errori[0] : ""));
   await ctx.close();
 }
