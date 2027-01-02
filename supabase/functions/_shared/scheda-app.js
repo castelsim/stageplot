@@ -492,7 +492,7 @@ function giornataRigaConv(r){
   var sotto=[lungo?quando:"", r.chi, r.dove, r.fine?"→ "+r.fine:""].filter(Boolean);
   if(!r.chi && !r.dove && r.appunto) sotto.push(r.appunto);
   return {k:"conv", sez:"convocazioni", blocco:"giornata", n:r.n, ora:r.ora, quando:lungo?"":quando, ordine:r.ora||r.ord||"", dopo:!!r.dopo, giorno:r.giorno,
-    cosa:r.cosa||"—", sotto:sotto.join(" · "), tag:r.stato==="da_chiarire" && !giornataSoloOra(r), nota:r.nota||null,
+    cosa:r.cosa||"—", sotto:sotto.join(" · "), tag:r.stato==="da_chiarire" && !giornataSoloOra(r), soloOra:r.stato==="da_chiarire" && giornataSoloOra(r), nota:r.nota||null,
     /* nella pagina unica non c'è più la tabella intera: la Nota si legge sotto la riga anche quando ci sono chi e dove */
     appunto:produzioneUnicaAttiva() ? (r.extra||[]).filter(function(x){ return (r.chi||r.dove||x!==r.appunto) && pianoTogli(String(x)).trim(); }).join(" · ") : ""};
 }

@@ -83,7 +83,7 @@ function giornataRigaConv(r){
   var sotto=[lungo?quando:"", r.chi, r.dove, r.fine?"→ "+r.fine:""].filter(Boolean);
   if(!r.chi && !r.dove && r.appunto) sotto.push(r.appunto);
   return {k:"conv", sez:"convocazioni", blocco:"giornata", n:r.n, ora:r.ora, quando:lungo?"":quando, ordine:r.ora||r.ord||"", dopo:!!r.dopo, giorno:r.giorno,
-    cosa:r.cosa||"—", sotto:sotto.join(" · "), tag:r.stato==="da_chiarire" && !giornataSoloOra(r), nota:r.nota||null,
+    cosa:r.cosa||"—", sotto:sotto.join(" · "), tag:r.stato==="da_chiarire" && !giornataSoloOra(r), soloOra:r.stato==="da_chiarire" && giornataSoloOra(r), nota:r.nota||null,
     /* nella pagina unica non c'è più la tabella intera: la Nota si legge sotto la riga anche quando ci sono chi e dove */
     appunto:produzioneUnicaAttiva() ? (r.extra||[]).filter(function(x){ return (r.chi||r.dove||x!==r.appunto) && pianoTogli(String(x)).trim(); }).join(" · ") : ""};
 }
@@ -178,9 +178,9 @@ function giornataCambio(prima, dopo){
   return prima.ora && dopo.ora && prima.ora!==dopo.ora ? (dopo.cosa||prima.cosa||"")+" "+prima.ora+" → "+dopo.ora : "";
 }
 function giornataRiga(r, extra){
-  var sin=r.ora || r.quando || (r.tag?uiT("scheda.giornata.oraQ"):"—");
+  var dubOra=r.tag||r.soloOra, sin=r.ora || r.quando || (dubOra?uiT("scheda.giornata.oraQ"):"—");
   return '<button type="button" class="pg-r'+(r.passata?" passata":"")+(extra||"")+'" data-sc="pp" data-s="'+r.sez+'" data-b="'+r.blocco+'" data-n="'+r.n+'">'+
-    '<span class="pg-ora'+(r.ora?"":r.quando?" parola":r.tag?" dub":"")+'">'+schedaEsc(sin)+'</span><span class="pp-c"><span class="pg-t">'+schedaEsc(pianoMostraChiesto(r.cosa))+'</span>'+
+    '<span class="pg-ora'+(r.ora?"":r.quando?" parola":dubOra?" dub":"")+'">'+schedaEsc(sin)+'</span><span class="pp-c"><span class="pg-t">'+schedaEsc(pianoMostraChiesto(r.cosa))+'</span>'+
     (r.sotto?'<span class="pg-s">'+schedaEsc(pianoMostraChiesto(r.sotto))+'</span>':'')+(r.appunto?'<span class="pg-s pg-appunto">'+schedaEsc(pianoMostraChiesto(r.appunto))+'</span>':'')+(r.nota?'<span class="pp-sm">'+schedaEsc(pianoNotaTesto(r.nota))+'</span>':'')+'</span>'+
     (r.tag?'<span class="pp-k">'+schedaEsc(uiT("scheda.piano.daChiarireTag"))+'</span>':'')+'</button>';
 }
