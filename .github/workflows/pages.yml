@@ -78,6 +78,7 @@ jobs:
           supabase/functions/get-shared-project/index.ts
           supabase/functions/condiviso-leggi/index.ts
           supabase/functions/condiviso-invita/index.ts
+          supabase/functions/condiviso-link/index.ts
           supabase/functions/app-leggi/index.ts
           supabase/functions/app-scrivi/index.ts
           supabase/functions/proposte/index.ts

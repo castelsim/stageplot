@@ -79,6 +79,11 @@ verify_jwt = false
 [functions.condiviso-leggi]
 verify_jwt = false
 
+# Invito con un link (02/01/2027): crea, ricopia, guarda e accetta. Chi apre il link può non essere ancora entrato; il token lo controlla la funzione,
+# che respinge i token OAuth. Segue l'interruttore `condivisi` del titolare.
+[functions.condiviso-link]
+verify_jwt = false
+
 # La mail d'invito e «Non scrivermi più» (lotto 1c, 31/12/2026): il token lo controlla la funzione; la disiscrizione non ne ha. Spenta finché `condivisi_mail` è a 0.
 [functions.condiviso-invita]
 verify_jwt = false
