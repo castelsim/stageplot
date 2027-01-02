@@ -62221,6 +62221,24 @@ function maybeAskStageSize(explicit){
     }, function(){ if(authStill(u,g)) cb(null, "rete"); });
   }
   /* La porta del collaboratore. cb(stato, dati): 0 = rete. Un 401 rinnova la sessione e riprova UNA volta (il telefono si sveglia col token scaduto). */
+  /* la mail d'invito (lotto 1c): con la sessione normale. Nessun secondo giro automatico: un invio non si ripete da solo */
+  function condivisoInvita(corpo, cb){
+    if(!sb||!cloudUser){ cb(401, null); return; }
+    var u=cloudUser.id, g=authGeneration, chiuso=false;
+    function fine(st, d){ if(chiuso) return; chiuso=true; if(authStill(u,g)) cb(st, d); else cb(401, null); }
+    sb.auth.getSession().then(function(r){
+      var s=r&&r.data&&r.data.session; if(!s || !s.access_token){ fine(401, null); return; }
+      var stop=window.AbortController ? new AbortController() : null, t=setTimeout(function(){ if(stop) stop.abort(); fine(0, null); }, 30000);
+      fetch(SUPABASE_URL+"/functions/v1/condiviso-invita", {method:"POST", cache:"no-store", credentials:"omit", signal:stop?stop.signal:undefined,
+        headers:{"Content-Type":"application/json", apikey:SUPABASE_ANON_KEY, Authorization:"Bearer "+s.access_token}, body:JSON.stringify(corpo)}).then(function(x){
+        return x.json().then(function(d){ clearTimeout(t); fine(x.status, d); }, function(){ clearTimeout(t); fine(0, null); });
+      }, function(){ clearTimeout(t); fine(0, null); });
+    }, function(){ fine(0, null); });
+  }
+  /* «Non scrivermi più»: chi riceve non ha un account, vale il codice della mail */
+  function condivisoBasta(codice, cb){
+    fetch(SUPABASE_URL+"/functions/v1/condiviso-invita", {method:"POST", cache:"no-store", credentials:"omit", headers:{"Content-Type":"application/json", apikey:SUPABASE_ANON_KEY}, body:JSON.stringify({basta:codice})}).then(function(x){ cb(x.status); }, function(){ cb(0); });
+  }
   function condivisoLeggi(corpo, cb){
     if(!sb||!cloudUser){ cb(401, null); return; }
     var u=cloudUser.id, g=authGeneration, chiuso=false;
@@ -62286,8 +62304,8 @@ function maybeAskStageSize(explicit){
     invii: { rpc:function(fn, args, cb){ if(!/^invii_(stato|leggi|copia|impronta|foglio|segna|cambia|togli)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); } },
     /* Condivisione con le persone (1b, 0161 e 0163): le RPC con la sessione normale e la porta condiviso-leggi. Interruttore `condivisi` spento → nessuna interfaccia. */
     condivisi: {
-      rpc:function(fn, args, cb){ if(!/^cnd_(invita|cambia|togli|chi|miei|rispondi|esci)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); },
-      leggi:condivisoLeggi, esciPoi:function(poi){ signOut(poi); }, apriElenco:openModal
+      rpc:function(fn, args, cb){ if(!/^cnd_(invita|cambia|togli|chi|miei|rispondi|esci|rubrica|rubrica_salva|rubrica_togli)$/.test(String(fn))){ cb(null,"rete"); return; } schedaRpcDett(fn, args, cb); },
+      leggi:condivisoLeggi, invita:condivisoInvita, basta:condivisoBasta, esciPoi:function(poi){ signOut(poi); }, apriElenco:openModal
     },
     deptAssign: { list:deptAssignList, set:deptAssignSet, remove:deptAssignRemove,
                   invalidate:function(pid){ if(pid) delete daCache[pid]; else daCache={}; } },

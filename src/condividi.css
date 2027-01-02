@@ -103,6 +103,17 @@ body.cnd-vista.cnd-palco main{top:var(--cnd-su,100px);bottom:var(--cnd-giu,40px)
 .cnd-f::placeholder{font-size:14px;color:var(--c2);opacity:1}
 .cnd-form .cnd-f{padding:0 9px}
 .cnd-form .cnd-bt{height:42px}
+.cnd-sg{margin-top:6px;border:1px solid var(--c3);border-radius:3px}
+.cnd-sg button{display:flex;align-items:baseline;gap:10px;width:100%;min-height:36px;padding:6px 10px;border:0;border-bottom:1px solid var(--c3);border-radius:0;background:var(--cs);color:var(--c1);font:400 15px/18px Barlow,var(--font-ui);text-align:left;cursor:pointer}
+.cnd-sg button:last-child{border-bottom:0}
+.cnd-sg b{flex:none;max-width:55%;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cnd-sg span{min-width:0;font-size:13px;color:var(--c2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cnd-nuovo{display:flex;gap:8px;margin-top:6px}
+.cnd-nuovo .cnd-f{height:34px;font-size:16px;padding:0 9px}
+.cnd-due2{flex:none;display:flex;gap:12px;align-self:center}
+.cnd-corr{display:flex;flex-direction:column;gap:6px;padding:9px 0 10px;border-bottom:1px solid var(--c3)}
+.cnd-corr .cnd-f{flex:none;height:36px}
+.cnd-corr .cnd-az{margin-top:0}
 .cnd-ck{display:grid;grid-template-columns:4fr 5fr;padding:6px 0 0}
 .cnd-ck label{display:flex;align-items:center;gap:10px;min-height:34px;font-size:16px;cursor:pointer}
 .cnd-ck .larga{grid-column:1/-1}

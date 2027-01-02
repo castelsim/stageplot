@@ -70,6 +70,7 @@ jobs:
           supabase/functions/create-consultation/index.ts
           supabase/functions/get-shared-project/index.ts
           supabase/functions/condiviso-leggi/index.ts
+          supabase/functions/condiviso-invita/index.ts
           supabase/functions/app-leggi/index.ts
           supabase/functions/process-consultation-notifications/index.ts
           supabase/functions/save-shared-project/index.ts

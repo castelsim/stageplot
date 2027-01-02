@@ -202,6 +202,12 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     insert into public.orc_audit_log (action, entity, actor_id, org_id) values ('prova', 'prova', '${A.id}', '${bOrg}');
   `);
 
+  /* 0166: la rubrica di chi invita, i «No, grazie» e il registro delle mail */
+  await sql(`
+    insert into public.stageplot_collaboratori (user_id, nome, email) values ('${A.id}', 'Bruno', '${B.email}'), ('${B.id}', 'Anna', '${A.email}'), ('${B.id}', 'Carla', 'carla@example.test');
+    insert into public.stageplot_mail_no (impronta, titolare, perche) values (public.cnd_impronta_mail('${A.email}'), '${B.id}', 'rifiuto'), (repeat('1', 64), '${A.id}', 'rifiuto');
+    insert into public.stageplot_mail_inviate (invito, titolare, impronta, esito) values (gen_random_uuid(), '${A.id}', repeat('2', 64), 'inviata');`);
+
   /* il gancio per le tabelle che verranno: un passo e uno scarico finti, trovati dal nome */
   await sql(`
     create table prova.passi (uid uuid, email text, inviti bigint);
@@ -309,7 +315,8 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     const p = await rpcA("account_cancella_esporta", { p_id: aP });
     uguale([p.titolo, p.venue_image, (p.stageplot_schede as unknown[]).length], ["Concerto di Anna", "data:image/png;base64,AAAA", 1], "progetto");
     uguale((await rpcA("account_cancella_esporta", { p_id: bP })).errore, "non_trovato", "il progetto di un altro");
-    ok(!JSON.stringify(e).includes(B.id) && !JSON.stringify(e).includes(B.email), "nell'elenco non ci sono dati di altri");
+    ok(!JSON.stringify(e).includes(B.id), "nell'elenco non ci sono dati di altri");
+    uguale((e.stageplot_collaboratori as { nome: string; email: string }[]).map((c) => `${c.nome} ${c.email}`), [`Bruno ${B.email}`], "i suoi collaboratori salvati, non quelli di Bruno");
     uguale((e.inv_movimenti as Record<string, unknown>[]).map((m) => `${m.tipo} ${m.autore ?? "-"}`).sort(), [`consegna ${A.email}`, "rientro -"], "chi ha mosso gli articoli: solo se è lei");
     ok(!("mancano" in e), "non manca niente");
     await sql("create function public.account_cancella_scarico_zz_rotto(p_uid uuid) returns jsonb language sql stable as $f$ select jsonb_build_object('x', 1 / 0) $f$");
@@ -487,6 +494,9 @@ Deno.test({ name: "cancella account: nasce, sparisce del tutto, gli altri non pe
     const r = await B.cli.rpc("account_cancella_stato");
     ok(!r.error, "B è ancora dentro");
     uguale(await sql(`select count(*) from public.bgl_prenotazioni where evento_id = '${bEv}' and nome is null and stato = 'disdetta'`), "1", "la prenotazione di A sullo spettacolo di B è anonima e disdetta");
+    uguale(await sql(`select string_agg(nome, ' ') from public.stageplot_collaboratori`), "Carla", "dalla rubrica di B esce solo A; quella di A non c'è più");
+    uguale(await sql(`select count(*) from public.stageplot_mail_no where impronta = public.cnd_impronta_mail('${A.email}') and titolare = '${B.id}'`), "1", "il «No, grazie» di A resta: non si torna a scriverle");
+    uguale(await sql(`select (select count(*) from public.stageplot_mail_no)||' '||(select count(*) from public.stageplot_mail_inviate where titolare is null)`), "1 1", "i suoi blocchi vanno via, il registro resta senza di lei");
     uguale(await sql(`select autore from public.inv_movimenti where inventario_id = '${bInv}'`), "account cancellato", "il movimento resta, senza indirizzo");
     uguale(await sql(`select count(*)||' '||count(changed_by) from public.orc_condition_versions where production_id = '${bProd}' and version = 90`), "1 0", "le condizioni restano, senza autore");
   });
