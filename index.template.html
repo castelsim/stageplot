@@ -47900,7 +47900,7 @@ function schedaDisegna(){
   }
   var mxDis=s.mx&&s.mx.disegna; if(s.mx) s.mx.disegna=true;   /* togliere la casella a fuoco non è «ho finito di scrivere» */
   /* al telefono la Produzione copre la barra: «Esporta» sta nella sua testata (al computer c'è quello in alto) */
-  if(produzioneUnicaAttiva() && s.vista==="lista" && !s.foglio && !pieno && !(s.carico && !s.sezioni.length)) testa=testa.replace('<button type="button" class="sc-x"', function(x){ return schedaBtn("esporta",uiT(esportaCondivide() ? "esp.manda" : "esp.apri"),"sc-ghost esp-testa-b")+x; });
+  if(produzioneUnicaAttiva() && s.vista==="lista" && !s.foglio && !pieno && !(s.carico && !s.sezioni.length)) testa=testa.replace('<button type="button" class="sc-x"', function(x){ return schedaBtn("esporta",esportaCondivide() ? uiT("esp.manda") : uiT("esp.apri"),"sc-ghost esp-testa-b")+x; });
   ov.querySelector(".sc-head").innerHTML=testa;
   ov.querySelector(".sc-body").innerHTML=corpo+(window.matchMedia("(max-width:880px)").matches ? '<button type="button" class="sc-scrivi" data-sc="scrivici">'+schedaEsc(uiT("scheda.scrivici"))+'</button>' : '');   /* 29/12: sul telefono niente di fisso, una voce in fondo */
   giornataFoglioFuori(ov);
