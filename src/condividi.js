@@ -637,7 +637,7 @@ function cndFoglioHtml(P){
     '<button type="button" class="cnd-lnk" data-cnd="prova"'+(ok&&P.id?"":" disabled")+'>'+esc(uiT("cnd.provaComeChi"))+'</button>'+
     (x ? "" : '<label class="cnd-et" for="cndChiE">'+esc(uiT("cnd.perChi"))+'</label><input class="cnd-f" id="cndChiE" type="text" maxlength="60" autocomplete="off" value="'+esc(P.nomeInvito)+'"><p class="cnd-no">'+esc(uiT("cnd.loVediSolo"))+'</p>')+
     (P.msg?'<p class="cnd-err" role="status">'+esc(P.msg)+'</p>':"")+
-    (x ? bt("p cnd-largo","diretto",uiT("cnd.invita"),fermo) : bt("p cnd-largo","crea",uiT("cnd.creaInvito"),fermo)));
+    (CND.proposte ? '<div class="cnd-fisso">'+(x ? bt("p cnd-largo","diretto",uiT("cnd.invita"),fermo) : bt("p cnd-largo","crea",uiT("cnd.creaInvito"),fermo))+'</div>' : bt("p cnd-largo","crea",uiT("cnd.creaInvito"),fermo)));
 }
 function cndErroreLink(st, d){
   var e=d&&d.errore;

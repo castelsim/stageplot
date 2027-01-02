@@ -40,7 +40,8 @@ const CORS = { "access-control-allow-origin": "https://stageplot.it", "access-co
 const browser = await pw[process.env.PW_BROWSER || "chromium"].launch(), errori = [];
 async function contesto(telefono, lingua) {
   const ctx = await browser.newContext({ viewport: telefono ? { width: 390, height: 844 } : { width: 1440, height: 900 }, deviceScaleFactor: FOTO ? 2 : 1, isMobile: !!telefono, hasTouch: !!telefono, serviceWorkers: "block", locale: "it-IT", timezoneId: "Europe/Rome" });
-  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "https://stageplot.it" });
+  if (process.env.PW_BROWSER === "webkit") await ctx.addInitScript(() => { let t = ""; Object.defineProperty(navigator, "clipboard", { value: { writeText: (x) => { t = String(x); return Promise.resolve(); }, readText: () => Promise.resolve(t) } }); });   /* WebKit non ha il permesso: blocco appunti finto */
+  else await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "https://stageplot.it" });
   await ctx.exposeFunction("__dbRun", (st, sc) => db.run(JSON.parse(st), sc));
   await ctx.exposeFunction("__cndRpc", (fn, a) => rpc(fn, JSON.parse(a)));
   const finto = FINTO_JS.replace(/var USER=\{.*?\};/, "var USER=" + JSON.stringify({ id: MARTA.id, email: MARTA.email }) + ";").replace(/rpc:function\(fn, args\)\{.*?error:null\}\); \}/,

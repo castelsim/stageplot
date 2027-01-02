@@ -26,7 +26,8 @@ function nuovoCaso(extra) { G = { guarda: [200, { ok: true, stato: "aperto", par
 const browser = await pw[process.env.PW_BROWSER || "chromium"].launch();
 async function apri({ telefono = true, ua, dentro, url = "https://stageplot.it/invito/#" + CODICE } = {}) {
   const ctx = await browser.newContext({ viewport: telefono ? { width: 390, height: 844 } : { width: 1440, height: 900 }, deviceScaleFactor: FOTO ? 2 : 1, isMobile: !!telefono, hasTouch: !!telefono, serviceWorkers: "block", locale: "it-IT", timezoneId: "Europe/Rome", ...(ua ? { userAgent: ua } : {}) });
-  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "https://stageplot.it" });
+  if (process.env.PW_BROWSER === "webkit") await ctx.addInitScript(() => { let t = ""; Object.defineProperty(navigator, "clipboard", { value: { writeText: (x) => { t = String(x); return Promise.resolve(); }, readText: () => Promise.resolve(t) } }); });   /* WebKit non ha il permesso: blocco appunti finto */
+  else await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "https://stageplot.it" });
   if (dentro) await ctx.addInitScript((s) => { if (location.hostname === "stageplot.it" && !sessionStorage.getItem("giaMesso")) { sessionStorage.setItem("giaMesso", "1"); localStorage.setItem("sb-vsodplqkuvnsdiikvmjb-auth-token", s); } }, JSON.stringify(sessione(dentro)));
   await ctx.route("**/*", async (route) => {
     const req = route.request(), u = new URL(req.url());

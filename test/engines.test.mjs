@@ -65536,6 +65536,16 @@ t("TRE LIVELLI · chi riceve: la finestra solo se chi invita ha le proposte, con
   const X = '"><img src=x onerror=a()>', cattivo = A.cndFinestraHtml(v({ id: X, titolo: X, luogo: X, titolare: { nome: X } })); ok(!/<img/.test(cattivo) && !/"a\(\)"/.test(cattivo), "resta testo");
   ok(/v\.finestra\)\{/.test(appjs) && !/cnd_rispondi",\{p_id:v\.id, p_si:false/.test(appjs), "senza `finestra` resta l'avviso piccolo di prima");
 });
+t("TRE LIVELLI · chi ha «Modifica»: si dice che entra subito e il pulsante è «Salva», non «Manda»", () => {
+  const era = [A.CND.proposte, A.CND.V];
+  const S = (subito) => ({ si: true, modo: true, subito, msg: "", testo: "", righe: [{ sez: "orari", i: 0, riga: "a", prima: { titolo: "Prova", ora: "15:00" } }], boz: { a: { sez: "orari", omonime: 1, prima: { titolo: "Prova", ora: "15:00" }, v: { ora: "16:00" } } }, mie: [] });
+  try {
+    A.CND.proposte = true;
+    A.CND.V = { dati: { livello: "propone", titolare: { nome: "Marta Prova" } }, prp: S(false) };
+    const prima = A.prpPieHtml() + A.prpFondo("orari"); ok(/data-cnd="prpManda">Manda</.test(prima), prima); ok(/Finché non accetta, il testo non cambia|Marta/.test(prima)); ok(!/Entra subito/.test(prima));
+    A.CND.V.prp = S(true); const dopo = A.prpPieHtml() + A.prpFondo("orari"); ok(/data-cnd="prpManda">Salva</.test(dopo), dopo); ok(/Entra subito\. Marta lo vede e può annullare\./.test(dopo), dopo);
+  } finally { [A.CND.proposte, A.CND.V] = era; }
+});
 t("I TUOI PROGETTI 31/12 · «I miei» e «Condivisi con me» hanno le stesse righe: stesso «Apri» alto quanto «Esci», ruolo come testo, «Senza data» discreto", () => {
   const h = A.cndElencoHtml({ inviti: [{ id: "i", titolo: "Invito", titolare: { nome: "Marta" } }], concerti: [{ id: "c", titolo: "Prova", data: "2027-01-16", luogo: "Teatro", titolare: { nome: "Ada" } }] });
   eq((h.match(/class="cloudRiga /g) || []).length, 2, "le righe di «I miei»"); eq((h.match(/class="cloudTitolo"/g) || []).length, 2); eq((h.match(/class="cloudApri"/g) || []).length, 2);
