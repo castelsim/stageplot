@@ -76,6 +76,8 @@ const INJECTIONS = [
   /* la giornata pronta (02/01/2027): catalogo delle voci e regole pure, dopo scheda-giornata.js e scheda-orari.js; poi il catalogo nel suo marcatore */
   { marker: "/*__SCHEDA_PRONTA__*/", file: "src/scheda-pronta.js" },
   { marker: "/*__GIORNATA_VOCI__*/null", file: "src/giornata-voci.json" },
+  /* la giornata pronta, la parte che si vede (lotto 2): pannello, voce offerta, comandi */
+  { marker: "/*__SCHEDA_PRONTA_VISTA__*/", file: "src/scheda-pronta-vista.js" },
   /* la Produzione in una pagina (30/12): dopo scheda-giornata.js, di cui usa le righe */
   { marker: "/*__SCHEDA_TENDE__*/", file: "src/scheda-tende.js" },
   /* chiedi a chi lo sa (29/12/2026): il modulo, poi il catalogo dentro il suo marcatore */

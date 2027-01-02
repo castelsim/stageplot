@@ -8444,6 +8444,7 @@ function versioneNumeroNuovo(alt){
 /*__SCHEDA_GIORNATA__*/
 /*__SCHEDA_ORARI__*/
 /*__SCHEDA_PRONTA__*/
+/*__SCHEDA_PRONTA_VISTA__*/
 /*__SCHEDA_TENDE__*/
 /*__SCHEDA_DOMANDE__*/
 /*__SCHEDA_FOGLI__*/
@@ -38473,7 +38474,7 @@ function stateHasMeaningfulWork(s, ignoraPalco){
    viene scritta SEMPRE da prepareDoc (permesso unico del link), quindi contarla come contenuto
    renderebbe «pieno» ogni documento appena creato — e tornerebbero i gusci «Senza titolo»
    nell'elenco cloud che il ramo del documento vuoto esiste apposta per evitare. */
-var DOC_EXTRA_SERVIZIO={shareOpts:1, snap:1, shareLinks:1, shareLegacy:1};   /* snap (13/10/2026): l'aggancio scelto, non lavoro */
+var DOC_EXTRA_SERVIZIO={shareOpts:1, snap:1, shareLinks:1, shareLegacy:1, giornataPronta:1};   /* snap (13/10/2026): l'aggancio scelto, non lavoro */
 function docExtraHasWork(){
   return Object.keys(DOC_EXTRA||{}).some(function(k){ return !DOC_EXTRA_SERVIZIO[k]; });
 }
@@ -48031,6 +48032,7 @@ function schedaGuscio(){
   document.body.appendChild(ov);
   premutaAscolta(ov);
   ov.addEventListener("change", function(e){
+    if(e.target&&e.target.classList&&e.target.classList.contains("gp-ora")){ prontaOraScritta(e.target, true); return; }
     var x=e.target; if(!SC||!SC.foglio||!x) return;
     var che=x.getAttribute("data-fg");
     if(che==="tel") SC.foglio.tel=x.value||null;
@@ -48046,6 +48048,7 @@ function schedaGuscio(){
     var a=b.getAttribute("data-sc"), sez=b.getAttribute("data-s")||"";
     if(inviiClic(a, b)) return;
     if(vociClic(a, b)) return;
+    if(prontaClic(a, b)) return;
     if(schedaPianoClic(a, b)) return;
     if(schedaDomandaClic(a, b)) return;
     if(a==="chiudi") schedaChiudi(false);
@@ -48094,6 +48097,7 @@ function schedaGuscio(){
     if(!SC||!e.target) return;
     if(e.target.classList && e.target.classList.contains("vc-in")){ vociScrive(e.target); return; }
     if(e.target.classList && e.target.classList.contains("mx-in")){ mxDigita(e.target.value); return; }
+    if(e.target.classList && e.target.classList.contains("gp-ora")){ prontaOraScritta(e.target); return; }
     if(e.target.classList && e.target.classList.contains("pp-riga")){ schedaRigaInput(e.target.value); return; }
     if(e.target.classList && e.target.classList.contains("pp-dom-in")){ schedaDomandaTesto(e.target.value); return; }
     if(e.target.classList && e.target.classList.contains("pp-in")){ schedaVoceCampo(e.target.getAttribute("data-k"), e.target.value); return; }
@@ -49422,6 +49426,7 @@ function docVersioneSola(varId, titolo){
   if(st.venue && st.venue._sameAs!==undefined) delete st.venue._sameAs;
   st._v=SCHEMA_VERSION;
   var extra=togliChiaviCondivisione(JSON.parse(JSON.stringify(DOC_EXTRA||{})));   /* niente chiavi del link: il nuovo progetto non ha link */
+  delete extra.giornataPronta;   /* è un altro concerto: la giornata si propone da capo */
   return { titolo:tt, doc:documentEnvelope(v.id, [{ id:v.id, name:"Versione 1", state:st }], extra) };
 }
 function duplicaVersioneComeProgetto(varId, titolo){
