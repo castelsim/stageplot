@@ -68,7 +68,7 @@ test("la pagina: niente indirizzo di provenienza, fuori dai motori di ricerca, n
   assert.equal(csp, "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://vsodplqkuvnsdiikvmjb.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'");
   assert.ok(h.indexOf("Content-Security-Policy") < h.indexOf("<script"), "la regola viene prima degli script");
   const script = [...h.matchAll(/<script\b([^>]*)>/g)].map((m) => /src="([^"]+)"/.exec(m[1])?.[1]);
-  assert.deepEqual(script, ["/orchestre/src/frame.js", "/accedi/google/avvio.js", "/biglietteria/accesso.js?v=1", "/invito/invito.js?v=1"]);
+  assert.deepEqual(script, ["/orchestre/src/frame.js", "/accedi/google/avvio.js", "/biglietteria/accesso.js?v=1", "/invito/invito.js?v=1", "/biglietteria/scrivici.js?v=1"]);   // la casella «Scrivici» di tutte le pagine pubbliche: non porta via il codice (e2e)
   assert.doesNotMatch(h, /\son\w+=|<style|style="/, "niente gestori o stili nella pagina: la regola li bloccherebbe");
   assert.doesNotMatch(h, /https?:\/\/(?!vsodplqkuvnsdiikvmjb\.supabase\.co|stageplot\.it\/)/, "niente dall'esterno");
   assert.doesNotMatch(h, /<meta property="og:[^>]*#/, "l'anteprima nella chat non porta codici");

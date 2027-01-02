@@ -39,6 +39,7 @@ async function apri({ telefono = true, ua, dentro, url = "https://stageplot.it/i
         const [st, corpo] = G[q.azione] || [400, { ok: false, errore: "richiesta_non_valida" }];
         return json(st, corpo);
       }
+      if (u.pathname === "/functions/v1/submit-feedback") { richieste.push({ segnalazione: req.postData() || "" }); return json(200, { ok: true }); }
       if (u.pathname === "/auth/v1/token") return json(200, sessione(G.utente));
       if (u.pathname === "/auth/v1/user") return json(200, sessione(G.utente).user);
       if (u.pathname === "/auth/v1/logout") return json(204, {});
@@ -118,7 +119,7 @@ const nonEsce = (nome) => {
   nuovoCaso({ guarda: [200, { ok: true, stato: "scaduto" }] });
   const { ctx, page } = await apri();
   prova("scaduto", await aspetta(page, /Questo invito è scaduto\. Chiedi un link nuovo a chi ti ha invitato\./), await testo(page));
-  prova("scaduto: nessun pulsante per entrare", !(await page.getByRole("button").count()), await testo(page));
+  prova("scaduto: nessun pulsante per entrare", !(await page.locator("main").getByRole("button").count()), await testo(page));
   await ctx.close();
 }
 {
@@ -218,6 +219,24 @@ const nonEsce = (nome) => {
   nonEsce("inglese");
   await ctx.close();
 }
+/* 7. «Scrivici», come su tutte le pagine pubbliche: ciò che parte non porta il codice */
+{
+  nuovoCaso();
+  const { ctx, page } = await apri({ dentro: ANNA });
+  await aspetta(page, /Sei entrato come/);
+  const casella = await page.waitForSelector(".sg-voce:visible", { timeout: 8000 }).catch(() => null);   // sul telefono: la voce in fondo alla pagina
+  prova("c'è la casella «Scrivici»", !!casella);
+  if (casella) {
+    await foto(page, "pagina-6-scrivici-telefono");
+    await casella.click(); await page.fill("#sg-msg", "Non riesco ad accettare l'invito, mi aiutate?"); await page.click("#sg-invia");
+    for (let i = 0; i < 40 && !richieste.some((r) => r.segnalazione); i++) await page.waitForTimeout(100);
+    const s = richieste.find((r) => r.segnalazione);
+    prova("la segnalazione parte, con l'indirizzo della pagina e senza il codice", !!s && s.segnalazione.includes("https://stageplot.it/invito/") && !s.segnalazione.includes(CODICE), s && s.segnalazione);
+  }
+  nonEsce("scrivici");
+  await ctx.close();
+}
+
 /* 6. lo scuro del telefono */
 {
   nuovoCaso();
