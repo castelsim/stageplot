@@ -65371,7 +65371,7 @@ const _esTesto = (c) => c.documento ? JSON.stringify([c.sc.info, c.sc.convocazio
   : JSON.stringify(Object.assign({}, c.M, { fuori: null, numeri: null, rileggere: null, diversi: null }));
 const _esCalc = (preset, scelte, sc, ctx) => A.esportaCalcola(preset, sc || _ES(), ctx || _esCtx(), scelte);
 t("Esporta: la casella di una sezione prende tutte le righe, private escluse; ripremuta le toglie (Simone 2/1/2027)", () => {
-  const sc = _ES({ convocazioni: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 13/01 sera | Prova con l'orchestra | Diego | Teatro | da chiarire |\n| 14/01 da chiarire | Orari prove e concerto | tutti | Teatro | |\n| 14/01 10:00 | Chiamare Ugo 347 000 1122 | Ugo | Teatro | |" });
+  const sc = Object.assign(_ES(), { pasti: "", convocazioni: "| Ora | Cosa | Chi | Dove | Nota |\n|---|---|---|---|---|\n| 13/01 sera | Prova con l'orchestra | Diego | Teatro | da chiarire |\n| 14/01 da chiarire | Orari prove e concerto | tutti | Teatro | |\n| 14/01 10:00 | Chiamare Ugo 347 000 1122 | Ugo | Teatro | |" });
   const parte = (c, id) => c.parti.find((p) => p.id === id);
   let scelte = { parti: {}, righe: {} }, c = _esCalc("teatro", scelte, sc), p = parte(c, "orari");
   ok(p.on && p.righe.length === 3, "premessa: sezione di serie, tre righe"); ok(p.righe.every((r) => !r.on), "premessa: nessuna nasce spuntata");
@@ -65495,7 +65495,7 @@ t("ESPORTA · di serie i due blocchi di PDF non ci sono; con la vecchia tornano 
 });
 
 t("ESPORTA · senza rete la finestra dice che nel foglio c'è solo il palco; a scheda letta non lo dice", () => {
-  const veroSC = A.SC, doc = A.document, ov = { hidden: true, innerHTML: "", contains: () => false, querySelector: () => null, addEventListener: () => {} };
+  const veroSC = A.SC, doc = A.document, ov = { hidden: true, innerHTML: "", contains: () => false, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} };
   A.document = new Proxy(doc, { get: (x, k) => k === "getElementById" ? (id) => id === "espOv" ? ov : doc.getElementById(id) : doc[k] });
   const detto = () => ov.innerHTML.includes("La scheda non si è caricata");
   try {
